@@ -1,0 +1,6 @@
+dependencies {
+    // Flow
+    implementation project(':core')
+    annotationProcessor project(':processor')
+
+}

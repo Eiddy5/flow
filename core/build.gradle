@@ -1,0 +1,132 @@
+tasks.register('copyGradleProperties', Copy) {
+    group = "build"
+    shouldRunAfter compileJava
+
+    from '../gradle.properties'
+    into layout.buildDirectory.dir('generated/version')
+}
+
+processResources.dependsOn copyGradleProperties
+sourceSets.main.resources.srcDir layout.buildDirectory.dir('generated/version')
+
+tasks.withType(Test).configureEach {
+    systemProperty 'flow.test-classpath', sourceSets.test.runtimeClasspath.asPath
+}
+
+dependencies {
+    implementation project(':jdbc')
+    implementation project(':gen')
+    implementation libs.micronaut.data.tx.jdbc
+    implementation libs.micronaut.jdbc
+    testRuntimeOnly project(':queue')
+    testRuntimeOnly project(':executor')
+    testRuntimeOnly project(':scheduler')
+    testRuntimeOnly project(':worker')
+    testRuntimeOnly project(':indexer')
+
+    // Only the host Session contract; no HTTP server or Redis infrastructure.
+    api(libs.paas.session) { transitive = false }
+    // Public Session/User signatures expose Device, SerializableObject and JsonObject.
+    api(libs.paas.common) { transitive = false }
+    api(libs.paas.json) { transitive = false }
+    api libs.micronaut.json.core
+
+    // Flow
+    api project(':plugin-api')
+    annotationProcessor project(':processor')
+
+    // serializers
+    implementation libs.jackson.dataformat.ion
+
+    // reactor
+    api libs.reactor.core
+
+    // awaitility
+    api libs.awaitility
+
+    // Micronaut APIs exposed by native services; adapters remain implementation details.
+    api(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    api platform(libs.micrometer.bom)
+    api platform(libs.netty.bom)
+    api libs.micronaut.context
+    api libs.micronaut.data.model
+    api libs.micronaut.http
+    implementation libs.micronaut.validation.runtime
+    implementation libs.micronaut.hibernate.validator
+    implementation libs.micronaut.jackson.databind
+    implementation libs.micronaut.retry
+    implementation libs.micronaut.micrometer.core
+    implementation libs.micrometer.core
+    runtimeOnly libs.micronaut.micrometer.registry.prometheus
+    runtimeOnly libs.micronaut.tracing.opentelemetry
+    runtimeOnly libs.micronaut.reactor
+    annotationProcessor(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    annotationProcessor libs.micronaut.inject.java
+    annotationProcessor libs.micronaut.validation.processor
+
+    // utils
+    implementation libs.pebble
+    implementation libs.logback.ecs.encoder
+    implementation libs.jollyday.core
+    implementation libs.jollyday.jaxb
+    implementation libs.gitignore.reader
+    implementation libs.failsafe
+    implementation libs.caffeine
+    implementation libs.ksuid
+    api libs.httpclient5
+
+    // plugins
+    implementation libs.maven.resolver.impl
+    implementation libs.maven.resolver.supplier.mvn3
+    implementation libs.maven.resolver.connector.basic
+    implementation libs.maven.resolver.transport.file
+    implementation libs.maven.resolver.transport.apache
+
+    // scheduler
+    implementation libs.cron.utils
+
+    // schema
+    implementation (libs.jsonschema.generator) {
+        exclude group: 'com.fasterxml.jackson.core'
+    }
+    implementation libs.jsonschema.module.jakarta.validation
+    implementation libs.jsonschema.module.jackson
+    implementation libs.jsonschema.module.swagger2
+
+    // Json Diff
+    implementation (libs.json.patch) {
+        exclude group: 'com.fasterxml.jackson.core'
+    }
+
+    // Json schema validator
+    implementation libs.json.schema.validator
+
+    // micrometer
+    implementation libs.micronaut.micrometer.observation
+    implementation libs.micrometer.java21
+
+    // test
+    testAnnotationProcessor(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    testAnnotationProcessor libs.micronaut.inject.java
+    testAnnotationProcessor libs.micronaut.validation.processor
+    testImplementation libs.micronaut.test.junit5
+    testImplementation libs.assertj.core.pinned
+    testAnnotationProcessor project(':processor')
+
+
+}

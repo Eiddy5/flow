@@ -1,0 +1,43 @@
+# Flow 架构决策索引
+
+## 当前有效决策链概览
+
+- **数据库基线与触发器保留**：按 [ADR 0137](0137-provision-postgres-schema-explicitly.md)，宿主显式调用 `PostgresSchema.initialize()` 初始化 PostgreSQL，核心运行数据库包含 13 张表（`core/src/main/resources/db/postgres/`），移除增量升级与迁移历史机制；按 [ADR 0136](0136-retain-triggers-in-the-core-schema.md) 保留原生触发器和多条件窗口（其中升级部分已由 ADR 0137 修订）。
+- **公开服务、Session 与 HTTP 路由**：当前业务入口以 [ADR 0133](0133-session-aware-public-services.md) 与 [ADR 0134](0134-limit-session-to-user-service-entrypoints.md) 为准，`org.flow.core.services` 下的 `FlowService`、`ExecutionService` 和 `PluginService` 各保留唯一实现，采用 Java 25 与本地 PaaS `pass-2.0-neworg` 联合构建；`FlowService` 和 `ExecutionService` 的用户操作接收宿主 `Session`，`PluginService` 直接查询全局目录，异步执行消费命令与操作者标识，Session 开关由宿主管理。按 [ADR 0135](0135-expose-plugin-queries-through-host-paas-web.md) 增加可选的 `http` 模块，复用宿主 PaaS Web 与鉴权暴露插件查询接口。
+- **模块形态与插件契约**：当前共 13 个注册子模块。按 [ADR 0132](0132-rename-model-to-plugin-api.md)，原 `model` 更名为 `plugin-api`，公共接口、注解与枚举统一归 `org.flow.plugin.api` 及其子包；按 [ADR 0131](0131-remove-plugin-fixture.md) 移除 `plugin-fixture`，离线 Schema 导出须显式指定插件目录；按 [ADR 0129](0129-remove-tests-and-local-storage-modules.md) 移除 `tests`、`storage-local` 模块及依赖它们的测试，生产存储实现由宿主提供。
+- **持久化归属与生成对象**：按 [ADR 0130](0130-co-locate-persistence-with-owning-modules.md)，`jdbc` 仅提供不依赖 `core` 的数据库底层，删除 `queue-jdbc`、`jdbc-postgres`，专属持久化和表配置归 `core`、`queue`、`executor`、`worker`、`scheduler`、`indexer`；按 [ADR 0127](0127-use-generated-database-objects.md) 与 [ADR 0128](0128-use-generated-tables-directly.md)，`gen` 使用内部生成器和 `JooqPojo`，存储查询直接消费生成表与字段。
+- **依赖、框架与 Java 版本**：按 [ADR 0123](0123-manage-dependencies-with-version-catalog.md)、[ADR 0124](0124-scope-micronaut-dependencies-by-module.md)、[ADR 0126](0126-use-internal-micronaut.md)，外部版本由 TOML 版本目录集中管理，接入内部 Micronaut BOM 并按模块职责显式声明依赖；按 [ADR 0125](0125-use-build-selected-java-version.md)，构建遵循环境或宿主 Java 配置（当前联合构建要求 Java 25，见 ADR 0133）。
+- **原生引擎基线与裁剪**：按 [ADR 0116](0116-replace-flow-root-with-kestra-sources.md)、[ADR 0121](0121-use-native-modules-directly.md)、[ADR 0122](0122-use-flow-namespace-and-configuration.md)，由固定 Kestra 原生后端源码直接组成根 Java Library 构建，统一使用 `org.flow.*`、`org.flow` 和 `flow.*`；[ADR 0117](0117-prune-kestra-product-entrypoints.md)、[ADR 0118](0118-prune-kestra-core-product-features.md)、[ADR 0119](0119-use-postgresql-only.md)、[ADR 0120](0120-replace-worker-grpc-with-jdbc-queues.md) 完成产品入口裁剪、核心冗余特性移除、PostgreSQL 唯一后端收敛及 Worker JDBC 队列替换。
+
+## 文档定位
+
+本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0137`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../harness/kestra-source-backup.md)中查阅。
+
+阅读同一主题时按 ADR 编号和正文中的修订关系确定当前生效决策；较新的 Accepted ADR 可以修订较早决策的局部条款。目录位置和当前文件落位以 [`../project-structure.md`](../project-structure.md) 为准。
+
+## 原生引擎架构决策列表（ADR 0114–0137）
+
+- [ADR 0137](0137-provision-postgres-schema-explicitly.md)：**Accepted**，宿主显式初始化 PostgreSQL，核心运行数据库收敛为 13 张表，移除升级机制与专属迁移资源（修订 ADR 0122、0127、0130、0136 的迁移升级条款）。
+- [ADR 0136](0136-retain-triggers-in-the-core-schema.md)：**Accepted**，清理退役业务表与状态，保留原生触发器和多条件窗口（其中升级部分已由 ADR 0137 修订）。
+- [ADR 0135](0135-expose-plugin-queries-through-host-paas-web.md)：**Accepted**，新增可选 `http` 模块，由 Flow 持有插件 HTTP 路由和契约并复用宿主 PaaS Web 与鉴权。
+- [ADR 0134](0134-limit-session-to-user-service-entrypoints.md)：**Accepted**，定义与执行的用户操作使用宿主 Session，插件查询直接读取全局目录，异步执行消费命令与操作者标识，应用开关由宿主管理（修订 ADR 0133 部分条款）。
+- [ADR 0133](0133-session-aware-public-services.md)：**Accepted**，原有公开 Service 直接接收宿主 Session，不增加同名委托层；采用 Java 25 与本地 PaaS `pass-2.0-neworg` 联合构建。
+- [ADR 0132](0132-rename-model-to-plugin-api.md)：**Accepted**，`model` 更名为 `plugin-api`，统一插件 API 包名与 SPI 注册路径。
+- [ADR 0131](0131-remove-plugin-fixture.md)：**Accepted**，移除 `plugin-fixture`，离线 Schema 导出显式指定插件目录。
+- [ADR 0130](0130-co-locate-persistence-with-owning-modules.md)：**Accepted**，保留无 `core` 依赖的 `jdbc` 底层，专属持久化归所属能力模块；删除 `queue-jdbc`、`jdbc-postgres`，保留 `script`。
+- [ADR 0129](0129-remove-tests-and-local-storage-modules.md)：**Accepted**，移除 `tests`、`storage-local` 及依赖它们的测试，保留存储 SPI，由宿主提供生产存储实现。
+- [ADR 0128](0128-use-generated-tables-directly.md)：**Accepted**，存储查询直接使用生成表和字段，移除元数据复制与手写字段兜底。
+- [ADR 0127](0127-use-generated-database-objects.md)：**Accepted**，引入 `gen` 与内部 jOOQ 生成器/`JooqPojo`，允许必要 PaaS 依赖，保留原生 JSONB 和 JDBC 队列协议（修订 ADR 0126 的无 PaaS 和官方 jOOQ 条款）。
+- [ADR 0126](0126-use-internal-micronaut.md)：**Accepted**，接入内部 Micronaut 仓库与 BOM、按模块显式声明框架依赖（局部条款已由 ADR 0127、0133 修订）。
+- [ADR 0125](0125-use-build-selected-java-version.md)：**Accepted**，不在构建脚本中硬编码 Java toolchain，遵循构建选择的 JDK（当前联合构建下限由 ADR 0133 更新为 Java 25）。
+- [ADR 0124](0124-scope-micronaut-dependencies-by-module.md)：**Accepted**，按模块职责声明 Micronaut 库、处理器和测试依赖，不再全局继承整组框架（框架来源由 ADR 0126 修订）。
+- [ADR 0123](0123-manage-dependencies-with-version-catalog.md)：**Accepted**，采用 TOML 版本目录并移除独立 `platform` 模块。
+- [ADR 0122](0122-use-flow-namespace-and-configuration.md)：**Accepted**，统一 `org.flow.*` 包名、`org.flow` 制品坐标和 `flow.*` 配置前缀。
+- [ADR 0121](0121-use-native-modules-directly.md)：**Accepted**，移除 `embedded`，职责归原生模块；根 Java Library 聚合运行依赖供同一应用直接调用。
+- [ADR 0120](0120-replace-worker-grpc-with-jdbc-queues.md)：**Accepted**，Worker 直接使用 JDBC 队列原子领取与回传结果，移除 gRPC 与 Worker Controller。
+- [ADR 0119](0119-use-postgresql-only.md)：**Accepted**，删除 H2/memory 后端及多方言处理，生产和测试数据库统一为 PostgreSQL。
+- [ADR 0118](0118-prune-kestra-core-product-features.md)：**Accepted**，移除 AI/MCP、Dashboard、匿名上报、自动安装和 Docker，保留核心执行、JDBC、调度、通用扩展与三根 Schema 导出。
+- [ADR 0117](0117-prune-kestra-product-entrypoints.md)：**Accepted**，提取离线 Schema 工具，移除 CLI、WebServer 和 MySQL 后端。
+- [ADR 0116](0116-replace-flow-root-with-kestra-sources.md)：**Accepted**，完整备份旧工程，以固定 Kestra 原生源码直接替换根项目。
+- [ADR 0115](0115-migrate-kestra-core-before-business.md)：**Accepted**，先完成固定上游核心、扩展、具名数据源 JDBC 队列与导出迁移，再接入业务能力。
+- [ADR 0114](0114-evaluate-kestra-as-embedded-cses-engine.md)：前期选型研究，评估 Kestra 作为嵌入式引擎的功能相似度、同 JVM 边界与改造范围。
