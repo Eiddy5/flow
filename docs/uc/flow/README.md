@@ -79,5 +79,4 @@ UC-06、UC-09、UC-13 至 UC-18。它覆盖来不及正常关闭收尾的崩溃�
 
 用户于 2026-09-14 撤回宿主自定义 Input 扩展需求；UC-12 保留内置输入的定义、值校验和重启恢复场景。
 
-`gaps/` 保留旧流程产生的历史能力差距，不参与定义当前 UC。实际测试结果和反例由
-Test Agent 写入 `docs/test-reports/flow/`。
+实际测试结果和反例由 Test Agent 写入 `docs/test-reports/flow/`。

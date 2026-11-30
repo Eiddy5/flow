@@ -115,10 +115,9 @@ DataSource 自动创建同名 Bean；由于 PAAS 默认 Factory 对 Configuratio
 嵌入宿主提供额外无限定名 Configuration 时产生候选冲突。
 `jooq.datasources.flow` 只用于显式覆盖方言或 JOOQ Settings，不是必填配置。
 
-当前数据源所有权、公共 Repository 基础和组合增强的具体决策见
-[`ADR 0111`](../decisions/0111-unify-flow-datasource-and-compose-repository-enhancers.md)，
-运行、宿主及生成器配置示例见
-[`Flow 数据源接入`](../harness/flow-datasource.md)。
+当前数据源所有权与连接池使用见
+[`直接 Java 使用指南`](../harness/java-engine.md) 与
+[`数据库对象生成指南`](../harness/jooq-generation.md)（旧引擎公共 Repository 基础历史见旧 `ADR 0111`）。
 
 ## 2. 生成类提供的快捷能力
 
@@ -250,8 +249,7 @@ infrastructure/repositories/
 infrastructure/queues/entries/
 ```
 
-Default Dispatch Queue 的 `JsonFactory`、`Class<T>` 和 DSL 排除规则由
-[`ADR 0047`](../decisions/0047-implement-default-dispatch-queue.md) 定义，本文只约束
+Default Dispatch Queue 的 `JsonFactory`、`Class<T>` 和 DSL 排除规则由旧 `ADR 0047` 定义，本文只约束
 其 Queue Message 生成对象仍必须通过上述 `entries` 中的 Entry 使用。数据库 Queue
 Adapter 的 Event payload 统一映射到 `queues`，使用
 `queue_type + queue_name` 作为传输类别与逻辑 Queue 的查询边界；不得为 Dispatch 或
@@ -429,8 +427,7 @@ Codec 不执行 SQL、不查询关联 Entry、不装配聚合，也不实现领�
 类型若对应不同的存储格式、兼容协议、空值语义或失败约定，应保留职责明确的独立
 Codec。
 
-Entry 和 Codec 中的 JSON/JSONB 转换必须同时遵守 [`json.md`](json.md)。一般字段
-统一使用 PAAS JSON；ADR 0026 确认的特殊序列化方式也必须封装在对应 Codec 内部，
+Entry 和 Codec 中的一般字段统一使用 PAAS JSON；旧 `ADR 0026` 确认的特殊序列化方式也必须封装在对应 Codec 内部，
 不能作为 `from(...)` 或 `to(...)` 的参数传入。
 
 转换必须覆盖恢复 Domain 所需的全部字段，不能为了简化映射构造只有部分状态的
@@ -774,18 +771,16 @@ Entry 列表暴露给 Core 调用方。
 - 领域确认的业务唯一键必须由 PostgreSQL 主键或唯一索引保护；首次插入发生竞争时，
   Repository 将数据库唯一冲突转换为稳定的持久化冲突，Domain 不承担竞争检测。
 - 更新必须显式指定租户、主键或已确认的业务身份。若业务还要求发现同一已有行的
-  并发覆盖，由 Repository 根据 ADR 实现技术冲突检查；当前 Execution 使用完整快照 CAS，
-  不使用锁定读取，见 [ADR 0084](../decisions/0084-save-domain-snapshots-without-business-transactions.md)。
+  并发覆盖，由 Repository 根据 ADR 实现技术冲突检查（旧 Execution 快照 CAS 历史见 `ADR 0084`）。
 - 技术并发版本由 Repository 校验和推进；具体 ADR 允许时可随领域快照携带为
-  持久化元数据，不参与业务规则，也不能与业务版本混用。当前协议见 ADR 0097。
+  持久化元数据，不参与业务规则，也不能与业务版本混用（旧协议见 `ADR 0097`）。
 - `buildUpdateMap()` 自动排除主键，不代表更新语句可以省略主键条件。
 - 使用 CAS 时更新条数必须符合预期；不符合时按持久化协议处理不存在或并发冲突，
   不能静默忽略。
 
-事务边界见
-[`command-executor.md`](command-executor.md)，领域与 Repository 边界见
+领域与 Repository 边界见
 [`domain-object-modeling.md`](domain-object-modeling.md) 及
-[`../decisions/README.md`](../decisions/README.md) 中对应的聚合决策。
+[`../decisions/README.md`](../decisions/README.md) 中对应的架构决策。
 
 ## 12. 禁止事项
 

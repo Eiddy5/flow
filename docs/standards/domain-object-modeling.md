@@ -351,5 +351,4 @@ Repository 边界：
   timestamp、复用与重构。
 - [`README.md`](README.md)：通用规范索引和文档边界。
 - [`../decisions/README.md`](../decisions/README.md)：具体领域和架构决策索引。
-- [`command-executor.md`](command-executor.md)：项目写操作和事务模式。
 - [`uc-testing.md`](uc-testing.md)：UC 场景和验证标准。

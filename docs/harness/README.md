@@ -5,6 +5,7 @@
 命名约定依据 [ADR 0122](../decisions/0122-use-flow-namespace-and-configuration.md)。
 
 - [原生 Java 入口、具名数据源、生命周期和插件导出](java-engine.md)
+- [数据库对象生成指南](jooq-generation.md) 与 [生成脚本](generate-jooq.sh)
 - [临时 PostgreSQL 技术验收脚本](verify-flow.sh)
 - [TOML 依赖管理与版本比较](dependency-management.md)
 
@@ -15,8 +16,9 @@
 - [第二轮核心功能裁剪与验证](kestra-prune-round2.md)
 - [退出功能的源码残留清理与验证](kestra-prune-unused.md)
 - [PostgreSQL 唯一后端清理与验证](kestra-postgres-only.md)
+- [JDBC Worker 通信迁移验收](kestra-jdbc-worker.md)
 - [旧工程完整备份与恢复](kestra-source-backup.md)
 
-本目录其它早期文档与探针保留为旧 Flow 的历史证据，所引用的旧 core/server/gen、
-Pulsar、DataSourceEngine 和 Maven 发布命令应在对应备份中查阅。当前执行入口以本页
-Java 使用指南和验收脚本为准；历史记录不表示旧业务功能已经迁入。
+替换前的旧自研 Flow 早期手册与性能探针已清理；如需查阅旧 `core/server/gen`、Pulsar、
+DataSourceEngine 和旧 Maven 发布说明，请见[旧工程完整备份](kestra-source-backup.md)。
+当前执行入口以本页 Java 使用指南和验收脚本为准。

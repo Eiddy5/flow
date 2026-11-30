@@ -161,16 +161,12 @@ public record ExecutionSummary(
   采用上文 PAAS JSON 自动绑定约定时，Lombok 生成的 Setter 只是技术绑定入口，不
   改变该字段的业务不变量。
 - 使用已确认构造协议保证不变量的领域定义可以按 ADR 采用 Creator，而非无参/Setter
-  绑定；对象必须在创建返回前合法，不能要求调用方追加完成步骤。具体 Input 决策见
-  [`ADR 0089`](../decisions/0089-validate-input-during-materialization.md)。
+  绑定；对象必须在创建返回前合法，不能要求调用方追加完成步骤（历史 Input 决策见旧 `ADR 0089`）。
 - `record` 组件包含集合、Map、数组或其他可变对象时，紧凑构造方法必须防御性
   复制；访问方法不能泄漏可变引用。
 - 使用 `class` 表达值语义时，应按需要实现 `equals()`、`hashCode()` 和
   `toString()`。
-- 代码审查不能仅因类型使用 `record` 判定违规，应检查它是否满足职责条件。
-
-详细决策见
-[`ADR 0025`](../decisions/0025-allow-records-for-simple-boundary-contracts.md)。
+- 代码审查不能仅因类型使用 `record` 判定违规，应检查它是否满足职责条件（历史决策背景见旧 `ADR 0025`）。
 
 ### `final` 修饰符
 
@@ -224,8 +220,7 @@ public record ExecutionSummary(
 - 领域对象不得自行读取客户端时间，也不得接受调用方提交的审计 timestamp 作为
   服务器事实。
 - `State` 记录状态真实发生时间的方式属于 State 领域设计，不属于项目通用时间
-  规则，具体见
-  [`ADR 0017`](../decisions/0017-centralize-workflow-runtime-state-in-flow-domain.md)。
+  规则（旧引擎历史设计见 `ADR 0017`）。
 
 ### 数据库和第三方边界
 
@@ -380,12 +375,8 @@ public static <T> List<T> copyAsUnmodifiable(List<T> values) {
 - 涉及项目目录、Core 分包、Executor、Worker 或 Plugin 时，必须阅读
   [`../project-structure.md`](../project-structure.md) 和
   [`../decisions/README.md`](../decisions/README.md) 中对应的架构决策。
-- 涉及 JSON 时阅读 [`json.md`](json.md)；手写代码优先使用 `org.paas.json`，只有
-  PAAS JSON 不支持的能力才按受控边界提供自定义实现。
 - 涉及 PostgreSQL 表、约束、索引或基线文件时阅读
   [`postgresql-schema.md`](postgresql-schema.md)。
-- 涉及 Command、Handler、Session 或写事务时阅读
-  [`command-executor.md`](command-executor.md)。
-- 涉及 JOOQ、Entry 或持久化映射时阅读 [`jooq.md`](jooq.md)。
+- 涉及 JOOQ 或持久化映射时阅读 [`jooq.md`](jooq.md)。
 - 涉及 UC 测试时阅读 [`uc-testing.md`](uc-testing.md) 和
   [`.codex/agents/test/README.md`](../../.codex/agents/test/README.md)。

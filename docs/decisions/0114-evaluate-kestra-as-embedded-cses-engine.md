@@ -83,9 +83,9 @@ Route 完成后再加入可信 companyId/AuthX、宿主业务 Service 调用、�
 
 版本依据：[Kestra v2.0.5 release][k-release]、[固定版本构建属性][k-properties]。官方网站为滚动资料，涉及行为差异时以明确标出的固定源码为准。
 
-Flow 已经不是 ADR 0112 研究时的同步 Worker 状态。当前有 SUBMITTED、独立 Worker 命令与结果队列、租约/投递代次、原子 outbox 及消费后清理，见 [ADR 0113](0113-submit-worker-tasks-and-clean-consumed-outbox.md) 和 [WorkerExecutionCoordinator](../../core/src/main/java/org/cses/flow/executor/WorkerExecutionCoordinator.java)。
+Flow 已经不是旧 ADR 0112 研究时的同步 Worker 状态。当时已有 SUBMITTED、独立 Worker 命令与结果队列、租约/投递代次、原子 outbox 及消费后清理（历史记录见旧 `ADR 0113` 和旧 `WorkerExecutionCoordinator`）。
 
-[2026-10-12 批量报告](../test-reports/flow/BATCH-2026-10-12-1625.md)记录最终 576 项中 575 PASS、0 FAIL、1 SKIP；UC19 为 14 个场景通过，使用真实 PostgreSQL、Pulsar 和 JVM 强杀。报告明确保留未知外部效果对账、完整 DataPilot 外部生命周期及 Java 21 的覆盖限制。这是已有报告证据，不是本轮新验收；不能据此承诺任意业务副作用 exactly-once。
+历史 `BATCH-2026-10-12-1625` 批量报告记录最终 576 项中 575 PASS、0 FAIL、1 SKIP；UC19 为 14 个场景通过，使用真实 PostgreSQL、Pulsar 和 JVM 强杀。报告明确保留未知外部效果对账、完整 DataPilot 外部生命周期及 Java 21 的覆盖限制。这是已有报告证据，不是本轮新验收；不能据此承诺任意业务副作用 exactly-once。
 
 ## 功能相似度与差异
 
@@ -104,9 +104,9 @@ Flow 已经不是 ADR 0112 研究时的同步 Worker 状态。当前有 SUBMITTE
 
 合计 26/32，约 81%；考虑主题划分和权重的主观性，对外只使用 **80%–85% 的通用能力相似度**。宿主嵌入与租户等硬约束单独判断，不能被高平均分抵消。
 
-Flow 依据：[UC 索引](../uc/flow/README.md)、[扩展源码目录](../../core/src/main/java/org/cses/flow/extensions)、[RunContext](../../core/src/main/java/org/cses/flow/core/runner/RunContext.java)、[模板表达式](../../core/src/main/java/org/cses/flow/core/domains/expressions/TemplateExpression.java)。Kestra 依据：[核心模型][k-models]、[内置插件源码][k-plugins]、[工作流组件][k-components]。
+Flow 依据：[UC 索引](../uc/flow/README.md)、旧扩展源码目录 `org.cses.flow.extensions`、旧 `RunContext`、旧 `TemplateExpression`。Kestra 依据：[核心模型][k-models]、[内置插件源码][k-plugins]、[工作流组件][k-components]。
 
-两者的共同业务是“保存定义，触发一次运行，按任务结果推进，等待或重试，并可追溯运行事实”。CSES 的审批单、参与人、待办、业务权限仍由 CSES 持有，现有边界见 [ADR 0038](0038-keep-approval-business-in-cses.md)。采用 Kestra 不会自动提供这些业务模块。
+两者的共同业务是“保存定义，触发一次运行，按任务结果推进，等待或重试，并可追溯运行事实”。CSES 的审批单、参与人、待办、业务权限仍由 CSES 持有（历史边界见旧 `ADR 0038`）。采用 Kestra 不会自动提供这些业务模块。
 
 Kestra 的主要增量价值是现成插件生态、表达式能力、管理界面、日志/指标与运维功能；当前 Flow 原生可执行扩展主要为 Log，其余为编排与触发能力。若未来大量连接数据库、脚本、云服务，这些增量价值更大；若近期主要是 CSES 内部业务 Service 的调用与审批等待，受益会更多集中于引擎维护，而关键业务适配仍需自研。[插件开发资料][k-plugin-guide]、[架构资料][k-architecture]
 
@@ -122,7 +122,7 @@ Kestra 的 `StandAloneRunner` 可在一个 ApplicationContext/JVM 内启动多�
 
 - 生命周期：`KestraContext.Initializer.shutdown()` 会关闭其 ApplicationContext。与 CSES 共用 Context 时必须明确关闭所有权，不能原样接入。[KestraContext][k-context]
 - 依赖：Flow 当前 `micronautVersion=5.0.3.51`；Kestra v2.0.5 为 Micronaut `4.10.18`，Java toolchain 25。不能只因两者都是 Java/Micronaut 就推断二进制兼容。[Flow 构建属性](../../gradle.properties)、[Kestra 依赖平台][k-platform]、[Kestra 构建定义][k-build]
-- 数据库：Flow 明确使用 `datasources.flow` 和宿主 DataSourceEngine；Kestra 的 JDBC wrapper 注入未限定名的 DSLContext/DataSource，并自有迁移与存储装配。必须隔离数据源、迁移资源和 Bean 选择。[JDBC wrapper][k-jdbc]、[ADR 0111](0111-unify-flow-datasource-and-compose-repository-enhancers.md)
+- 数据库：Flow 明确使用 `datasources.flow` 和宿主 DataSourceEngine；Kestra 的 JDBC wrapper 注入未限定名的 DSLContext/DataSource，并自有迁移与存储装配。必须隔离数据源、迁移资源和 Bean 选择。[JDBC wrapper][k-jdbc]（历史数据源整合见旧 `ADR 0111`）
 - 插件：Kestra 的插件 ClassLoader 具有 child-first 行为，宿主业务类型不自动获得与 CSES 相同的类身份/Bean 生命周期。插件调用宿主 Service 需要一个明确的 Java 桥接边界。[PluginClassLoader][k-loader]
 - Web、安全与配置：不能原样合并两套启动配置、认证和 Controller；应由 CSES 持有入站接口与身份，再调用嵌入门面。此项是基于两项目组合根差异的工程判断，尚未实机证明具体冲突。
 
@@ -130,7 +130,7 @@ Kestra 的 `StandAloneRunner` 可在一个 ApplicationContext/JVM 内启动多�
 
 ### 2. 并行 Pause 的恢复目标不同
 
-Flow 的正式入口是 `resume(session, executionId, taskRunId, outputs)`；并行节点使用精确 TaskRun 身份，另有 `resumeWhenPaused` 接纳前置动作期间提前到达的结果。[Flow ExecutionService](../../core/src/main/java/org/cses/flow/core/services/executions/ExecutionService.java)
+Flow 的正式入口是 `resume(session, executionId, taskRunId, outputs)`；并行节点使用精确 TaskRun 身份，另有 `resumeWhenPaused` 接纳前置动作期间提前到达的结果（旧 `org.cses.flow.core.services.executions.ExecutionService`）。
 
 检查到的 Kestra `Resume` 命令没有 `taskRunId`；服务实现通过 `findFirstByState(PAUSED)` 选择暂停节点。它能表达等待外部结果，但该入口不具备 Flow 当前任意指定并行 Pause 的契约。[Resume 命令][k-resume]、[ExecutionService.resume][k-service]
 
@@ -146,7 +146,7 @@ Flow 的正式入口是 `resume(session, executionId, taskRunId, outputs)`；并
 | 影响范围 | 因果路径、跨嵌套作用域、保留无关并行分支 | 按 Kestra 的 replay 选择与后继清理规则 |
 | 宿主先提交 | 只读 planRewind、预分配新 ID、业务事务先保存绑定 | 需要重新构造宿主计划、映射与交接协议 |
 
-依据：[Flow ADR 0087](0087-derive-execution-snapshots-on-replay.md)、[Flow Execution.replay](../../core/src/main/java/org/cses/flow/core/domains/executions/Execution.java)、[Kestra ExecutionService][k-service]、[v2.0.5 HTTP 入口检查][k-replay-controller]、[Replay 官方说明][k-replay]。本地较早 snapshot 与 v2.0.5 的 Replay 前置条件有版本差异。直接 Java 调用可以绕过 HTTP 检查，但这不证明非终态 Replay 具备停止旧实例、保留无关分支身份与安全接替的完整行为。
+依据：旧 `Flow ADR 0087`、旧 `Execution.replay`、[Kestra ExecutionService][k-service]、[v2.0.5 HTTP 入口检查][k-replay-controller]、[Replay 官方说明][k-replay]。本地较早 snapshot 与 v2.0.5 的 Replay 前置条件有版本差异。直接 Java 调用可以绕过 HTTP 检查，但这不证明非终态 Replay 具备停止旧实例、保留无关分支身份与安全接替的完整行为。
 
 预分配 Execution ID 并非完全无对应：所检本地 Kestra 内部 `Create` 命令与创建服务有沿用提供 ID 的路径。这部分适配可行，但并不自动补齐 Pause、退回和双聚合原子交接。`ExecutionService.create` 本身只构造运行对象，不能直接当作已经完成持久化和可靠投递的宿主启动入口。[Create 命令][k-create]、[创建与命令发送][k-local-service]
 
@@ -154,13 +154,13 @@ Flow 的正式入口是 `resume(session, executionId, taskRunId, outputs)`；并
 
 Flow 的领域对象、Repository 查询、执行命令和 Worker 交接均带 companyId；Session 来自可信宿主上下文。CSES `feat-flow` 的 `CreateTodoTask` 会读取 Flow companyId 构造系统会话，再直接调用 TodoService，ApprovalService/TodoService 则直接依赖 Flow ExecutionService。
 
-这意味着要迁移的是整条“业务身份 → 编排实例 → 异步任务 → 宿主调用”的关联，不只是登录页面。源码入口：[BaseDomain](../../core/src/main/java/org/cses/flow/core/domains/BaseDomain.java)、[FlowQueryHandler](../../core/src/main/java/org/cses/flow/core/services/flows/queries/FlowQueryHandler.java)、[WorkerCommand](../../core/src/main/java/org/cses/flow/worker/WorkerCommand.java)。CSES 的上述类按研究基线分支只读检查，不能使用当前 feat-doc checkout 的缺失作为尚未实现的证据。
+这意味着要迁移的是整条“业务身份 → 编排实例 → 异步任务 → 宿主调用”的关联，不只是登录页面。旧引擎源码参考：`BaseDomain`、`FlowQueryHandler`、`WorkerCommand`。CSES 的上述类按研究基线分支只读检查，不能使用当前 feat-doc checkout 的缺失作为尚未实现的证据。
 
 Kestra 产品中的多租户、RBAC、SSO 属于 Enterprise 功能。OSS 源码出现 tenantId 字段不等于开源发行版提供多租户产品契约，namespace 也不是自动成立的安全边界。使用 CSES 自有认证并不免除编排查询、输出存储、触发器、子流程、异步消息和插件访问的租户隔离适配。[OSS 与 EE][k-editions]、[TenantService][k-tenant]
 
 ### 5. 恢复机制目标相近，尝试历史与副作用契约不同
 
-Flow 当前将业务 Attempt 与 deliveryGeneration 分开；租约过期后只允许声明 `canReplay=true` 的任务按原 Attempt 接管，默认拒绝未知外部效果下自动重放。Kestra 的失联重交付会记录 RESUBMITTED，并在再次运行时形成后续 Attempt。两者不能直接对齐重试次数、审计历史和业务幂等键。[Flow RunnableTask](../../core/src/main/java/org/cses/flow/core/domains/tasks/RunnableTask.java)、[Flow WorkerExecutionCoordinator](../../core/src/main/java/org/cses/flow/executor/WorkerExecutionCoordinator.java)、[Kestra TaskRun][k-taskrun]、[ADR 0112 的固定源码研究](0112-study-kestra-state-persistence-and-recovery.md)
+Flow 当时将业务 Attempt 与 deliveryGeneration 分开；租约过期后只允许声明 `canReplay=true` 的任务按原 Attempt 接管，默认拒绝未知外部效果下自动重放。Kestra 的失联重交付会记录 RESUBMITTED，并在再次运行时形成后续 Attempt。两者不能直接对齐重试次数、审计历史和业务幂等键（旧 `RunnableTask`、旧 `WorkerExecutionCoordinator`、[Kestra TaskRun][k-taskrun]、旧 `ADR 0112` 固定源码研究）。
 
 Kestra 2.x 的当前专门 HA 文档明确同时标注 OSS/EE，不能沿用“开源版无高可用”的旧结论。OSS/EE 总览中的概括容易造成不同理解，应以专门文档和固定源码核对；本轮没有进行 Kestra 多节点故障验收。同 JVM 嵌入仍共享 CSES 进程故障域，产品支持分布式 HA 不等于该部署形态天然拥有它。[HA 专门文档][k-ha]
 
@@ -228,11 +228,11 @@ flowchart TB
 
 这是能力闭包，不是保证只需这些 Gradle 模块即可启动的精确依赖清单。首次装配需沿生产路径确认 processor、生成代码、内部存储和日志等依赖；先跑通上游生产与扩展开发闭环，再裁剪完整管理 UI、无关插件及可选后端。CLI 中承担定义校验、插件管理、文档和 Schema 导出的功能必须保留或提供等价入口，不能因它不在 `core` 中就删除。保留源目录不等于必须启动其全部产品角色。2.x 的 Worker Controller/gRPC 是本版本交付协议的一部分，同 JVM 首轮验证宜保持该协议，不能直接删去后仍沿用上游恢复结论。[当前架构][k-architecture]、[Standalone 装配][k-standalone]
 
-**队列按用户最新要求完全采用 Kestra JDBC，连同持久化和运行消费协议一起迁入，取消 Flow Pulsar 队列。** 新运行链路只保留一个推进权威。JDBC 的 dispatch 领取、消费回调、删除队列记录有明确事务顺序，但执行线程切换和后续消息发送并非自动共用一个事务，仍需验证强杀窗口。相关上游边界见 [ADR 0112](0112-study-kestra-state-persistence-and-recovery.md) 和 [JdbcQueueClient][k-jdbc-queue]。目标方案会修订 ADR 0094/0111/0113 的部分实现选择；当前代码尚未切换，后续正式实施决策需明确替代范围。
+**队列按用户最新要求完全采用 Kestra JDBC，连同持久化和运行消费协议一起迁入，取消 Flow Pulsar 队列。** 新运行链路只保留一个推进权威。JDBC 的 dispatch 领取、消费回调、删除队列记录有明确事务顺序，但执行线程切换和后续消息发送并非自动共用一个事务，仍需验证强杀窗口。相关上游边界见旧 `ADR 0112` 和 [JdbcQueueClient][k-jdbc-queue]。目标方案会修订旧 ADR 0094/0111/0113 的部分实现选择；当前代码尚未切换，后续正式实施决策需明确替代范围。
 
 **Route 保留业务语义，改为 Kestra 的 FlowableTask 扩展。** 所检源码提供 childTasks、resolveNexts、resolveState、outputs、allChildTasks 和拓扑表达等入口。Route 负责解释自有路由条件、选择子任务和表达自身结果；Executor 负责分配/持久化 TaskRun、投递 Worker、推进状态。这样新增路由规则一般可以局部修改 Route，不需要在 Executor 增加业务类型分支。[FlowableTask][k-flowable]、[If 参考实现][k-if]
 
-当前 Flow Route 在未命中时返回 SKIPPED，不创建子任务；它不是把 If 的 then/else 字段改名就能完全替代的。移植应验证未命中事实、嵌套并行、循环内变量、父子身份和退回路径。Kestra If 会保存 evaluationResult 并优先复用，源码也存在输出尚未产生时重新求值的路径；自定义 Route 的条件何时求值、结果如何在重启后保持，需要明确验证，不能仅以“表达式同样为 true”判定等价。[当前 Route](../../core/src/main/java/org/cses/flow/extensions/flow/Route.java)、[If 实现][k-if]
+当前 Flow Route 在未命中时返回 SKIPPED，不创建子任务；它不是把 If 的 then/else 字段改名就能完全替代的。移植应验证未命中事实、嵌套并行、循环内变量、父子身份和退回路径。Kestra If 会保存 evaluationResult 并优先复用，源码也存在输出尚未产生时重新求值的路径；自定义 Route 的条件何时求值、结果如何在重启后保持，需要明确验证，不能仅以“表达式同样为 true”判定等价（旧 `org.cses.flow.extensions.flow.Route`、[If 实现][k-if]）。
 
 **条件可以共用表达式设施，但保留各层的含义。** Route 判断走哪些子任务；trigger.when 判断这次触发是否成立；checks 用于创建执行前的检查。所检 If 使用渲染后 truthy/falsy 转换，而 checks 的契约要求严格布尔，不能合并成一个无差别 ConditionService。当前 Route 的 `{{ vars.level }} == A` 也不能原样交给 Pebble 当作布尔表达式。若保留既有 DSL，应提供有语法约束的转换/适配并验证比较、缺值和类型规则，不能只拼接字符串。[ConditionService][k-condition-service]、[Check 契约][k-check]、[Checks 文档][k-check-doc]
 
