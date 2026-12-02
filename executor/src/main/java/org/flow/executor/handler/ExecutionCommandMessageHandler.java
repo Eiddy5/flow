@@ -135,7 +135,14 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
                     case ResumeFromBreakpoint resumeFromBreakpointCommand ->
                         executionService.resumeFromBreakpoint(execution, resumeFromBreakpointCommand.breakpoints());
                     case Resume resumeCommand ->
-                        executionService.resume(execution, flow, State.Type.RUNNING, resumeCommand.resumeInputs(), resumeCommand.resumed());
+                        executionService.resume(
+                            execution,
+                            flow,
+                            State.Type.RUNNING,
+                            resumeCommand.taskRunId(),
+                            resumeCommand.resumeInputs(),
+                            resumeCommand.resumed()
+                        );
                     case ExecutionCommand.Invalid ignored -> {
                         log.error("Invalid command for execution {}: ignoring command with eventId {}", message.executionId(), message.eventId());
                         yield null;
@@ -171,6 +178,14 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
         AsyncOperationProcessedEvent.Outcome outcome = AsyncOperationProcessedEvent.Outcome.SUCCEEDED;
         String error = null;
         try {
+            var existing = executionStateStore.findByIdWithoutAcl(command.executionId());
+            if (existing != null) {
+                requireTarget(command, existing);
+                log.debug("Execution {} already exists for tenant {} and flow {}, treating Create command {} as idempotent",
+                    command.executionId(), command.tenantId(), command.flowId(), command.eventId());
+                return Optional.empty();
+            }
+
             var processedFlow = flowMetaStore
                 .findByIdForRuntime(command.tenantId(), command.flowId(), Optional.ofNullable(command.flowRevision()))
                 .orElseThrow(() -> new FlowNotFoundException(command.executionFullId(), command.flowRevision()));

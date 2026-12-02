@@ -16,21 +16,21 @@ public record Resume(String tenantId,
     EventId eventId,
     Pause.Resumed resumed,
     @Nullable Map<String, Object> resumeInputs,
+    @Nullable String taskRunId,
     @Nullable String operationId) implements ExecutionCommand {
     public static Resume from(Execution execution, Pause.Resumed resumed) {
-        return new Resume(
-            execution.getTenantId(),
-            execution.getFlowId(),
-            execution.getId(),
-            Instant.now(),
-            EventId.create(),
-            resumed,
-            null,
-            null
-        );
+        return from(execution, null, resumed, null);
     }
 
     public static Resume from(Execution execution, Pause.Resumed resumed, @Nullable Map<String, Object> resumeInputs) {
+        return from(execution, null, resumed, resumeInputs);
+    }
+
+    public static Resume from(
+        Execution execution,
+        @Nullable String taskRunId,
+        Pause.Resumed resumed,
+        @Nullable Map<String, Object> resumeInputs) {
         return new Resume(
             execution.getTenantId(),
             execution.getFlowId(),
@@ -39,11 +39,12 @@ public record Resume(String tenantId,
             EventId.create(),
             resumed,
             resumeInputs,
+            taskRunId,
             null
         );
     }
 
     public Resume withOperationId(String operationId) {
-        return new Resume(tenantId, flowId, executionId, timestamp, eventId, resumed, resumeInputs, operationId);
+        return new Resume(tenantId, flowId, executionId, timestamp, eventId, resumed, resumeInputs, taskRunId, operationId);
     }
 }

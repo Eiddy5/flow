@@ -6,9 +6,14 @@ import java.util.Optional;
 import org.flow.core.async.AsyncOperationsConfiguration;
 import org.flow.core.executor.command.Create;
 import org.flow.core.executor.command.ExecutionCommand;
+import org.flow.core.executor.command.Resume;
 import org.flow.core.executor.command.SessionCommand;
+import org.flow.core.models.executions.Execution;
+import org.flow.core.models.executions.ExecutionKilled;
+import org.flow.core.models.executions.ExecutionKilledExecution;
 import org.flow.core.models.flows.Flow;
 import org.flow.core.models.flows.FlowId;
+import org.flow.core.models.flows.State;
 import org.flow.core.queues.BroadcastQueueInterface;
 import org.flow.core.queues.DispatchQueueInterface;
 import org.flow.core.repositories.ExecutionRepositoryInterface;
@@ -159,5 +164,58 @@ class SessionServicesTest {
     void rejectsCrossTenantCommands() {
         var create = Create.of(FlowId.of("tenant-b", "hello", 1));
         assertThrows(IllegalArgumentException.class, () -> SessionCommand.from(session("tenant-a"), create));
+    }
+
+    /** 支持外部预分配 executionId 创建、指定 taskRunId 恢复以及幂等租户级 kill。 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void supportsPreAllocatedExecutionIdTargetedResumeAndIdempotentKill() throws Exception {
+        var flows = mock(FlowService.class);
+        var repository = mock(ExecutionRepositoryInterface.class);
+        DispatchQueueInterface<ExecutionCommand> commandQueue = mock(DispatchQueueInterface.class);
+        BroadcastQueueInterface<ExecutionKilled> killQueue = mock(BroadcastQueueInterface.class);
+        var service = new ExecutionService(
+            flows, mock(StorageInterface.class), repository, mock(LogDataStoreInterface.class),
+            mock(FlowInputOutput.class), mock(ApplicationEventPublisher.class),
+            mock(FlowParsingService.class), mock(TaskOutputService.class),
+            mock(ExecutionOutputService.class), commandQueue, killQueue,
+            mock(DispatchQueueInterface.class), mock(AsyncOperationWaiter.class),
+            mock(AsyncOperationsConfiguration.class), Optional.empty()
+        );
+
+        var session = session("tenant-a");
+        var flow = Flow.builder().tenantId("tenant-a").id("approval-flow").revision(2).build();
+        when(flows.getFlowIfExecutableOrThrow(session, "approval-flow", Optional.of(2))).thenReturn(flow);
+        when(flows.validateForExecution(flow)).thenReturn(Optional.empty());
+
+        var created = service.create(session, "approval-flow", 2, "exec-fixed-001", Map.of("k", "v"));
+        assertEquals("exec-fixed-001", created.executionId());
+
+        Execution paused = Execution.builder()
+            .id("exec-fixed-001")
+            .tenantId("tenant-a")
+            .flowId("approval-flow")
+            .flowRevision(2)
+            .state(new State(State.Type.PAUSED))
+            .build();
+        when(repository.findById("tenant-a", "exec-fixed-001")).thenReturn(Optional.of(paused));
+
+        var resumed = service.resume(session, "exec-fixed-001", "tr-branch-b", Map.of("approved", true));
+        assertEquals("tr-branch-b", resumed.taskRunId());
+        var resumeJson = JacksonMapper.ofJson().writeValueAsString(resumed);
+        var restoredResume = assertInstanceOf(Resume.class, JacksonMapper.ofJson().readValue(resumeJson, ExecutionCommand.class));
+        assertEquals("tr-branch-b", restoredResume.taskRunId());
+
+        ExecutionKilledExecution killed = service.kill(session, "exec-fixed-001");
+        assertEquals("exec-fixed-001", killed.getExecutionId());
+        assertEquals("tenant-a", killed.getTenantId());
+        assertEquals(ExecutionKilled.State.REQUESTED, killed.getState());
+        verify(killQueue, times(1)).emit(killed);
+
+        // 已终态执行再次 kill 幂等不重复广播
+        Execution terminated = paused.withState(State.Type.KILLED);
+        when(repository.findById("tenant-a", "exec-fixed-001")).thenReturn(Optional.of(terminated));
+        service.kill(session, "exec-fixed-001");
+        verify(killQueue, times(1)).emit(any(ExecutionKilled.class));
     }
 }

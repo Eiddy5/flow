@@ -611,20 +611,31 @@ public class ExecutorService {
                             }
                         }
                         case Pause pause when pause.getOnPause() != null -> {
-                            // if a Pause task defines an onPause, we must create a TaskRun and a WorkerTask
-                            RunContext runContext = runContextFactory.of(executor.getFlow(), executor.getExecution());
-                            WorkerTask pauseWorkerTask = WorkerTask.builder()
-                                .data(WorkerTaskData.from(runContext))
-                                .taskRun(
-                                    TaskRun.of(
-                                        executor.getExecution(),
-                                        ResolvedTask.of(pause.getOnPause())
-                                    )
-                                )
-                                .task(pause.getOnPause())
-                                .executionKind(executor.getExecution().getKind())
-                                .build();
-                            onPauses.add(new ExecutorContext.ExecutorWorkerTask(pauseWorkerTask, runContext));
+                            boolean enteringPause = list.stream()
+                                .anyMatch(result -> result.getTaskRun().getId().equals(taskRun.getId()) && result.getTaskRun().getState().isPaused());
+                            boolean alreadyDispatched = executor.getExecution().getTaskRunList().stream()
+                                .anyMatch(child -> taskRun.getId().equals(child.getParentTaskRunId())
+                                    && pause.getOnPause().getId().equals(child.getTaskId()));
+                            if (enteringPause && !alreadyDispatched) {
+                                ResolvedTask resolvedOnPause = ResolvedTask.builder()
+                                    .task(pause.getOnPause())
+                                    .parentId(taskRun.getId())
+                                    .build();
+                                TaskRun onPauseTaskRun = TaskRun.of(executor.getExecution(), resolvedOnPause);
+                                RunContext runContext = runContextFactory.of(
+                                    executor.getFlow(),
+                                    pause.getOnPause(),
+                                    executor.getExecution(),
+                                    onPauseTaskRun
+                                );
+                                WorkerTask pauseWorkerTask = WorkerTask.builder()
+                                    .data(WorkerTaskData.from(runContext))
+                                    .taskRun(onPauseTaskRun)
+                                    .task(pause.getOnPause())
+                                    .executionKind(executor.getExecution().getKind())
+                                    .build();
+                                onPauses.add(new ExecutorContext.ExecutorWorkerTask(pauseWorkerTask, runContext));
+                            }
                         }
                         case Loop loop -> {
                             if (!loop.isMySubExecution(executor.getExecution(), taskRun)) {
