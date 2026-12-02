@@ -32,7 +32,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     public JSONB value;
     public Boolean deleted;
     public String id;
-    public String namespace;
     public String flowId;
     public StateType stateCurrent;
     public LocalDateTime startDate;
@@ -54,7 +53,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         this.value = value.value;
         this.deleted = value.deleted;
         this.id = value.id;
-        this.namespace = value.namespace;
         this.flowId = value.flowId;
         this.stateCurrent = value.stateCurrent;
         this.startDate = value.startDate;
@@ -75,7 +73,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         JSONB value,
         Boolean deleted,
         String id,
-        String namespace,
         String flowId,
         StateType stateCurrent,
         LocalDateTime startDate,
@@ -94,7 +91,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         this.value = value;
         this.deleted = deleted;
         this.id = id;
-        this.namespace = namespace;
         this.flowId = flowId;
         this.stateCurrent = stateCurrent;
         this.startDate = startDate;
@@ -164,20 +160,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
      */
     public void setId(String id) {
         this.id = id;
-    }
-
-    /**
-     * Getter for <code>executions.namespace</code>.
-     */
-    public String getNamespace() {
-        return this.namespace;
-    }
-
-    /**
-     * Setter for <code>executions.namespace</code>.
-     */
-    public void setNamespace(String namespace) {
-        this.namespace = namespace;
     }
 
     /**
@@ -407,12 +389,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         }
         else if (!this.id.equals(other.id))
             return false;
-        if (this.namespace == null) {
-            if (other.namespace != null)
-                return false;
-        }
-        else if (!this.namespace.equals(other.namespace))
-            return false;
         if (this.flowId == null) {
             if (other.flowId != null)
                 return false;
@@ -502,7 +478,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
         result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
         result = prime * result + ((this.id == null) ? 0 : this.id.hashCode());
-        result = prime * result + ((this.namespace == null) ? 0 : this.namespace.hashCode());
         result = prime * result + ((this.flowId == null) ? 0 : this.flowId.hashCode());
         result = prime * result + ((this.stateCurrent == null) ? 0 : this.stateCurrent.hashCode());
         result = prime * result + ((this.startDate == null) ? 0 : this.startDate.hashCode());
@@ -545,7 +520,6 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         map.put("value", value);
         map.put("deleted", deleted);
         map.put("id", id);
-        map.put("namespace", namespace);
         map.put("flow_id", flowId);
         map.put("state_current", stateCurrent);
         map.put("start_date", startDate);

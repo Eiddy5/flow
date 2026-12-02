@@ -271,19 +271,6 @@ public class Flow extends AbstractFlow implements HasUID {
             );
         }
 
-        // change flow namespace
-        if (!updated.getNamespace().equals(this.getNamespace())) {
-            violations.add(
-                ManualConstraintViolation.of(
-                    "Illegal namespace update",
-                    updated,
-                    Flow.class,
-                    "flow.namespace",
-                    updated.getNamespace()
-                )
-            );
-        }
-
         if (!violations.isEmpty()) {
             return Optional.of(new ConstraintViolationException(violations));
         } else {

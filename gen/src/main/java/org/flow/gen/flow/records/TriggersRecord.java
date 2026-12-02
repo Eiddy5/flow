@@ -50,59 +50,45 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     }
 
     /**
-     * Setter for <code>triggers.namespace</code>.
-     */
-    public void setNamespace(String value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>triggers.namespace</code>.
-     */
-    public String getNamespace() {
-        return (String) get(2);
-    }
-
-    /**
      * Setter for <code>triggers.flow_id</code>.
      */
     public void setFlowId(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>triggers.flow_id</code>.
      */
     public String getFlowId() {
-        return (String) get(3);
+        return (String) get(2);
     }
 
     /**
      * Setter for <code>triggers.trigger_id</code>.
      */
     public void setTriggerId(String value) {
-        set(4, value);
+        set(3, value);
     }
 
     /**
      * Getter for <code>triggers.trigger_id</code>.
      */
     public String getTriggerId() {
-        return (String) get(4);
+        return (String) get(3);
     }
 
     /**
      * Setter for <code>triggers.execution_id</code>.
      */
     public void setExecutionId(String value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>triggers.execution_id</code>.
      */
     public String getExecutionId() {
-        return (String) get(5);
+        return (String) get(4);
     }
 
     /**
@@ -115,7 +101,7 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
      */
     @Deprecated
     public void setFulltext(Object value) {
-        set(6, value);
+        set(5, value);
     }
 
     /**
@@ -128,147 +114,147 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
      */
     @Deprecated
     public Object getFulltext() {
-        return get(6);
+        return get(5);
     }
 
     /**
      * Setter for <code>triggers.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(7, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>triggers.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(7);
+        return (String) get(6);
     }
 
     /**
      * Setter for <code>triggers.worker_id</code>.
      */
     public void setWorkerId(String value) {
-        set(8, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>triggers.worker_id</code>.
      */
     public String getWorkerId() {
-        return (String) get(8);
+        return (String) get(7);
     }
 
     /**
      * Setter for <code>triggers.disabled</code>.
      */
     public void setDisabled(Boolean value) {
-        set(9, value);
+        set(8, value);
     }
 
     /**
      * Getter for <code>triggers.disabled</code>.
      */
     public Boolean getDisabled() {
-        return (Boolean) get(9);
+        return (Boolean) get(8);
     }
 
     /**
      * Setter for <code>triggers.vnode</code>.
      */
     public void setVnode(Integer value) {
-        set(10, value);
+        set(9, value);
     }
 
     /**
      * Getter for <code>triggers.vnode</code>.
      */
     public Integer getVnode() {
-        return (Integer) get(10);
+        return (Integer) get(9);
     }
 
     /**
      * Setter for <code>triggers.locked</code>.
      */
     public void setLocked(Boolean value) {
-        set(11, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>triggers.locked</code>.
      */
     public Boolean getLocked() {
-        return (Boolean) get(11);
+        return (Boolean) get(10);
     }
 
     /**
      * Setter for <code>triggers.next_evaluation_epoch</code>.
      */
     public void setNextEvaluationEpoch(Long value) {
-        set(12, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>triggers.next_evaluation_epoch</code>.
      */
     public Long getNextEvaluationEpoch() {
-        return (Long) get(12);
+        return (Long) get(11);
     }
 
     /**
      * Setter for <code>triggers.next_evaluation_date</code>.
      */
     public void setNextEvaluationDate(OffsetDateTime value) {
-        set(13, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>triggers.next_evaluation_date</code>.
      */
     public OffsetDateTime getNextEvaluationDate() {
-        return (OffsetDateTime) get(13);
+        return (OffsetDateTime) get(12);
     }
 
     /**
      * Setter for <code>triggers.last_triggered_date</code>.
      */
     public void setLastTriggeredDate(OffsetDateTime value) {
-        set(14, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>triggers.last_triggered_date</code>.
      */
     public OffsetDateTime getLastTriggeredDate() {
-        return (OffsetDateTime) get(14);
+        return (OffsetDateTime) get(13);
     }
 
     /**
      * Setter for <code>triggers.type</code>.
      */
     public void setType(String value) {
-        set(15, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>triggers.type</code>.
      */
     public String getType() {
-        return (String) get(15);
+        return (String) get(14);
     }
 
     /**
      * Setter for <code>triggers.source_disabled</code>.
      */
     public void setSourceDisabled(Boolean value) {
-        set(16, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>triggers.source_disabled</code>.
      */
     public Boolean getSourceDisabled() {
-        return (Boolean) get(16);
+        return (Boolean) get(15);
     }
 
     // -------------------------------------------------------------------------
@@ -294,12 +280,11 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     /**
      * Create a detached, initialised TriggersRecord
      */
-    public TriggersRecord(String key, JSONB value, String namespace, String flowId, String triggerId, String executionId, Object fulltext, String tenantId, String workerId, Boolean disabled, Integer vnode, Boolean locked, Long nextEvaluationEpoch, OffsetDateTime nextEvaluationDate, OffsetDateTime lastTriggeredDate, String type, Boolean sourceDisabled) {
+    public TriggersRecord(String key, JSONB value, String flowId, String triggerId, String executionId, Object fulltext, String tenantId, String workerId, Boolean disabled, Integer vnode, Boolean locked, Long nextEvaluationEpoch, OffsetDateTime nextEvaluationDate, OffsetDateTime lastTriggeredDate, String type, Boolean sourceDisabled) {
         super(TriggersTable.TRIGGERS);
 
         setKey(key);
         setValue(value);
-        setNamespace(namespace);
         setFlowId(flowId);
         setTriggerId(triggerId);
         setExecutionId(executionId);
@@ -327,7 +312,6 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
         if (value != null) {
             setKey(value.key);
             setValue(value.value);
-            setNamespace(value.namespace);
             setFlowId(value.flowId);
             setTriggerId(value.triggerId);
             setExecutionId(value.executionId);
@@ -349,7 +333,6 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
         TriggersObject object = new TriggersObject();
         object.key = getKey();
         object.value = getValue();
-        object.namespace = getNamespace();
         object.flowId = getFlowId();
         object.triggerId = getTriggerId();
         object.executionId = getExecutionId();
@@ -376,7 +359,6 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
         TriggersObject pojo = new TriggersObject();
         pojo.key = getKey();
         pojo.value = getValue();
-        pojo.namespace = getNamespace();
         pojo.flowId = getFlowId();
         pojo.triggerId = getTriggerId();
         pojo.executionId = getExecutionId();

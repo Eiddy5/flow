@@ -489,7 +489,7 @@ public class WorkerTaskProcessor extends AbstractWorkerJobProcessor<WorkerTask> 
                 runContext.assets().emitted().forEach(emit -> bundles.add(new AssetsInOut(emit.inputs(), emit.outputs())));
 
                 if (!bundles.isEmpty()) {
-                    taskRun = taskRun.withAssetEmits(withDefaultInputNamespace(bundles, taskRun.getNamespace()));
+                    taskRun = taskRun.withAssetEmits(bundles);
                 }
             }
         } catch (ConstraintViolationException e) {
@@ -515,26 +515,6 @@ public class WorkerTaskProcessor extends AbstractWorkerJobProcessor<WorkerTask> 
             .filter(violation -> violation.getPropertyPath().toString().startsWith(propertyPathPrefix))
             .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
             .collect(Collectors.joining(", "));
-    }
-
-    /**
-     * A declared asset input without a namespace belongs to the flow referencing it, and left null it is
-     * filtered out of the view of every user whose asset permission is scoped to namespaces rather than
-     * global. Outputs are untouched here: an omitted output namespace must reach {@link Asset#toUpdated}
-     * as {@code null} so it keeps the stored asset's namespace instead of being silently rewritten to the
-     * flow's own.
-     */
-    private static List<AssetsInOut> withDefaultInputNamespace(List<AssetsInOut> bundles, String namespace) {
-        return bundles.stream()
-            .map(
-                bundle -> new AssetsInOut(
-                    bundle.getInputs().stream()
-                        .map(input -> input.namespace() == null ? input.withNamespace(namespace) : input)
-                        .toList(),
-                    bundle.getOutputs()
-                )
-            )
-            .toList();
     }
 
     private List<TaskRunAttempt> addAttempt(WorkerTask workerTask, TaskRunAttempt taskRunAttempt) {

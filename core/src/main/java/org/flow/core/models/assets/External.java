@@ -19,7 +19,6 @@ public class External extends Asset {
     @JsonCreator
     public External(
         String tenantId,
-        String namespace,
         String id,
         String displayName,
         String description,
@@ -27,6 +26,6 @@ public class External extends Asset {
         Instant created,
         Instant updated,
         boolean deleted) {
-        super(tenantId, namespace, id, ASSET_TYPE, displayName, description, metadata, created, updated, deleted);
+        super(tenantId, id, ASSET_TYPE, displayName, description, metadata, created, updated, deleted);
     }
 }

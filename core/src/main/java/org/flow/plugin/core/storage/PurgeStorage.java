@@ -31,16 +31,9 @@ import lombok.experimental.SuperBuilder;
     description = """
         **Irreversible.** Always start with `dryRun: true` and review the counters before re-running with `dryRun: false`.
 
-        When using per-namespace dedicated storage (EE), this task must be configured for each namespace to be able to \
-        clean the dedicated storage.
-
         Deletes execution files whose last-modified timestamp falls between `startDate` and `endDate`. The primary use \
         case is reclaiming files left behind by flows that no longer exist — files that `PurgeExecutions` cannot reach \
         because there is no execution record to delete.
-
-        `namespace` matching is recursive: `namespace: org.flow` also purges sub-namespaces such as \
-        `org.flow.team`. Omit `namespace` to purge across every namespace under the tenant. A sub-namespace \
-        configured with its own dedicated storage is not reached by recursion — target it explicitly.
 
         Set `endDate` to (or before) your `PurgeExecutions` retention window so that only files belonging to \
         already-purged executions are deleted."""
@@ -48,16 +41,14 @@ import lombok.experimental.SuperBuilder;
 @Plugin(
     examples = {
         @Example(
-            title = "Delete execution storage files older than 7 days for a namespace.",
+            title = "Delete execution storage files older than 7 days.",
             full = true,
             code = """
                 id: purge_storage
-                namespace: system
 
                 tasks:
                   - id: purge
                     type: org.flow.plugin.core.storage.PurgeStorage
-                    namespace: company.team
                     endDate: "{{ now() | dateAdd(-7, 'DAYS') }}"
                     dryRun: false
                 """
@@ -71,15 +62,7 @@ import lombok.experimental.SuperBuilder;
 )
 public class PurgeStorage extends Task implements RunnableTask<PurgeStorage.Output>, SystemTask {
     @Schema(
-        title = "Namespace whose execution storage files should be purged.",
-        description = "Recursive: sub-namespaces are also purged (e.g. `org.flow` reaches `org.flow.team`), except sub-namespaces with their own dedicated storage, which must be targeted explicitly. Omit to purge across every namespace under the tenant."
-    )
-    @PluginProperty(group = "main")
-    private Property<String> namespace;
-
-    @Schema(
-        title = "The flow ID to be purged.",
-        description = "Requires `namespace` to also be set."
+        title = "The flow ID to be purged."
     )
     @PluginProperty(group = "main")
     private Property<String> flowId;
@@ -111,30 +94,18 @@ public class PurgeStorage extends Task implements RunnableTask<PurgeStorage.Outp
         StoragePurgeService storagePurgeService = ((DefaultRunContext) runContext).services().additionalService(StoragePurgeService.class);
 
         var flowInfo = runContext.flowInfo();
-        String rNamespace = runContext.render(this.namespace).as(String.class).orElse(null);
         String rFlowId = runContext.render(this.flowId).as(String.class).orElse(null);
         ZonedDateTime rStartDate = runContext.render(this.startDate).as(String.class).map(ZonedDateTime::parse).orElse(null);
         ZonedDateTime rEndDate = TypeConverter.toZonedDateTime(runContext.render(this.endDate).as(String.class).orElseThrow());
         boolean rDryRun = runContext.render(this.dryRun).as(Boolean.class).orElseThrow();
 
-        // Reject before the ACL check so the user sees the actual mistake, not an "all namespaces" denial.
-        if (rFlowId != null && rNamespace == null) {
-            throw new IllegalArgumentException("'namespace' is required when 'flowId' is set.");
-        }
-
-        if (rNamespace == null) {
-            runContext.acl().allowAllNamespaces().check();
-        } else if (!rNamespace.equals(flowInfo.namespace())) {
-            runContext.acl().allowNamespace(rNamespace).check();
-        }
-
         runContext.logger().info(
-            "Starting PurgeStorage (dryRun={}) scope=[namespace={}, flowId={}] window=[{}, {}]",
-            rDryRun, rNamespace, rFlowId, rStartDate, rEndDate
+            "Starting PurgeStorage (dryRun={}) scope=[flowId={}] window=[{}, {}]",
+            rDryRun, rFlowId, rStartDate, rEndDate
         );
 
         StoragePurgeService.StoragePurgeResult result = storagePurgeService.purgeByLastModified(
-            flowInfo.tenantId(), rNamespace, rFlowId, rStartDate, rEndDate, rDryRun
+            flowInfo.tenantId(), rFlowId, rStartDate, rEndDate, rDryRun
         );
 
         runContext.logger().info(

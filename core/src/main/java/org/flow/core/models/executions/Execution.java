@@ -32,7 +32,6 @@ import org.flow.core.services.LabelService;
 import org.flow.core.test.flow.TaskFixture;
 import org.flow.core.utils.IdUtils;
 import org.flow.core.utils.ListUtils;
-import org.flow.core.validations.TenantId;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.LoggingEvent;
@@ -60,14 +59,10 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
     @NotNull
     @With
     @Hidden
-    @TenantId
     String tenantId;
 
     @NotNull
     String id;
-
-    @NotNull
-    String namespace;
 
     @NotNull
     String flowId;
@@ -198,7 +193,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         Execution execution = builder()
             .id(IdUtils.create())
             .tenantId(flow.getTenantId())
-            .namespace(flow.getNamespace())
             .flowId(flow.getId())
             .flowRevision(flow.getRevision())
             .state(new State())
@@ -262,7 +256,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             this.id,
-            this.namespace,
             this.flowId,
             this.flowRevision,
             this.taskRunList,
@@ -289,7 +282,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             this.id,
-            this.namespace,
             this.flowId,
             this.flowRevision,
             this.taskRunList,
@@ -331,7 +323,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             this.id,
-            this.namespace,
             this.flowId,
             this.flowRevision,
             newTaskRunList,
@@ -358,7 +349,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             this.id,
-            this.namespace,
             this.flowId,
             this.flowRevision,
             this.taskRunList,
@@ -400,7 +390,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             childExecutionId != null ? childExecutionId : this.getId(),
-            this.namespace,
             this.flowId,
             this.flowRevision,
             taskRunList,
@@ -433,7 +422,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return new Execution(
             this.tenantId,
             IdUtils.create(),
-            this.namespace,
             this.flowId,
             this.flowRevision,
             null,
@@ -863,8 +851,8 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
     public FailedExecutionWithLog failedExecutionFromExecutor(Exception e) {
         if (log.isWarnEnabled()) {
             log.warn(
-                "[namespace: {}] [flow: {}] [execution: {}] Flow failed from executor in {} with exception '{}'",
-                this.getNamespace(),
+                "[tenant: {}] [flow: {}] [execution: {}] Flow failed from executor in {} with exception '{}'",
+                this.getTenantId(),
                 this.getFlowId(),
                 this.getId(),
                 this.getState().humanDuration(),

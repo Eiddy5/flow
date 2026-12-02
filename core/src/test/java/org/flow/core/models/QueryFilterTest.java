@@ -52,12 +52,12 @@ public class QueryFilterTest {
 
     @Test
     void shouldThrowExceptionWhenFieldIsNotSupportedForPromotionTargets() {
-        QueryFilter filter = QueryFilter.builder().field(Field.NAMESPACE).operation(Op.EQUALS).value("org.flow").build();
+        QueryFilter filter = QueryFilter.builder().field(Field.FLOW_ID).operation(Op.EQUALS).value("my-flow").build();
         InvalidQueryFiltersException e = assertThrows(
             InvalidQueryFiltersException.class,
             () -> QueryFilter.validateQueryFilters(List.of(filter), Resource.PROMOTION_TARGETS)
         );
-        assertThat(e.getMessage()).contains("NAMESPACE", "PROMOTION_TARGETS");
+        assertThat(e.getMessage()).contains("FLOW_ID", "PROMOTION_TARGETS");
     }
 
     static Stream<Arguments> validOperationFilters() {
@@ -77,21 +77,6 @@ public class QueryFilterTest {
                     Op.NOT_EQUALS,
                     Op.IN,
                     Op.NOT_IN
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.FLOW,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS,
-                    Op.REGEX,
-                    Op.PREFIX
                 )
             ),
 
@@ -238,21 +223,6 @@ public class QueryFilterTest {
                     Op.STARTS_WITH,
                     Op.ENDS_WITH,
                     Op.CONTAINS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.NAMESPACE,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.CONTAINS,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.REGEX,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.PREFIX
                 )
             ),
 
@@ -580,15 +550,6 @@ public class QueryFilterTest {
             ),
 
             buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.BINDING,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS
-                )
-
-            ),
-
-            buildQueryFiltersForOperations(
                 Field.TYPE, Resource.BINDING,
                 Set.of(
                     Op.EQUALS,
@@ -628,21 +589,6 @@ public class QueryFilterTest {
                 Set.of(
                     Op.EQUALS,
                     Op.NOT_EQUALS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.APP,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS,
-                    Op.REGEX,
-                    Op.PREFIX
                 )
             ),
 
@@ -701,21 +647,6 @@ public class QueryFilterTest {
                 Set.of(
                     Op.EQUALS,
                     Op.NOT_EQUALS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.AUDIT_LOG,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS,
-                    Op.REGEX,
-                    Op.PREFIX
                 )
             ),
 
@@ -869,7 +800,7 @@ public class QueryFilterTest {
     void shouldThrowExceptionWhenRegexIsCatastrophic() {
         // Given a REGEX filter prone to catastrophic backtracking
         QueryFilter filter = QueryFilter.builder()
-            .field(Field.NAMESPACE)
+            .field(Field.FLOW_ID)
             .operation(Op.REGEX)
             .value("(a+)+")
             .build();
@@ -887,7 +818,7 @@ public class QueryFilterTest {
     void shouldThrowExceptionWhenRegexSyntaxIsInvalid(String pattern) {
         // Given a REGEX filter that is not a syntactically valid regular expression
         QueryFilter filter = QueryFilter.builder()
-            .field(Field.NAMESPACE)
+            .field(Field.FLOW_ID)
             .operation(Op.REGEX)
             .value(pattern)
             .build();
@@ -913,9 +844,9 @@ public class QueryFilterTest {
     void shouldNotThrowExceptionWhenRegexIsSafe() {
         // Given a safe REGEX filter
         QueryFilter filter = QueryFilter.builder()
-            .field(Field.NAMESPACE)
+            .field(Field.FLOW_ID)
             .operation(Op.REGEX)
-            .value("org\\.flow\\..*")
+            .value("flow-.*")
             .build();
 
         // When / Then
@@ -953,16 +884,6 @@ public class QueryFilterTest {
                     Op.CONTAINS,
                     Op.REGEX,
                     Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.FLOW,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO
                 )
             ),
 
@@ -1108,16 +1029,6 @@ public class QueryFilterTest {
                     Op.LESS_THAN_OR_EQUAL_TO,
                     Op.REGEX,
                     Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.NAMESPACE,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO
                 )
             ),
 
@@ -1496,17 +1407,6 @@ public class QueryFilterTest {
             ),
 
             buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.BINDING,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO
-                )
-
-            ),
-
-            buildQueryFiltersForOperations(
                 Field.TYPE, Resource.BINDING,
                 Set.of(
                     Op.PREFIX,
@@ -1581,16 +1481,6 @@ public class QueryFilterTest {
             ),
 
             buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.APP,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO
-                )
-            ),
-
-            buildQueryFiltersForOperations(
                 Field.FLOW_ID, Resource.APP,
                 Set.of(
                     Op.GREATER_THAN,
@@ -1644,16 +1534,6 @@ public class QueryFilterTest {
                     Op.CONTAINS,
                     Op.REGEX,
                     Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.NAMESPACE, Resource.AUDIT_LOG,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO
                 )
             ),
 

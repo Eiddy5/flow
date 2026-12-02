@@ -46,7 +46,7 @@ public interface TriggerRepositoryInterface {
      * @param tenantId the tenant identifier - cannot be {@code null}
      * @return the list of matching trigger states.
      */
-    ArrayListTotal<TriggerState> find(Pageable from, String query, String tenantId, String namespace, String flowId, String workerId);
+    ArrayListTotal<TriggerState> find(Pageable from, String query, String tenantId, String flowId, String workerId);
 
     /**
      * Searches for all trigger states matching the given tenant and filters.

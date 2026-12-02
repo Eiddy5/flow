@@ -67,11 +67,6 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
     public final TableField<TriggersRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
 
     /**
-     * The column <code>triggers.namespace</code>.
-     */
-    public final TableField<TriggersRecord, String> NAMESPACE = createField(DSL.name("namespace"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
      * The column <code>triggers.flow_id</code>.
      */
     public final TableField<TriggersRecord, String> FLOW_ID = createField(DSL.name("flow_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
@@ -100,7 +95,7 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
     /**
      * The column <code>triggers.tenant_id</code>.
      */
-    public final TableField<TriggersRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<TriggersRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>triggers.worker_id</code>.
@@ -178,7 +173,7 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_TRIGGER_NEXT_EVALUATION_DATE, Indexes.IDX_TRIGGER_SCHEDULER, Indexes.TRIGGERS__TENANT, Indexes.TRIGGERS_EXECUTION_ID);
+        return Arrays.asList(Indexes.IDX_TRIGGER_NEXT_EVALUATION_DATE, Indexes.IDX_TRIGGER_SCHEDULER, Indexes.TRIGGERS__TENANT, Indexes.TRIGGERS__TENANT__FLOW_ID, Indexes.TRIGGERS_EXECUTION_ID);
     }
 
     @Override

@@ -14,7 +14,6 @@ import org.flow.core.models.flows.State;
 import org.flow.core.models.tasks.ResolvedTask;
 import org.flow.core.models.tasks.retrys.AbstractRetry;
 import org.flow.core.utils.IdUtils;
-import org.flow.core.validations.TenantId;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,7 +29,6 @@ import lombok.*;
 public class TaskRun implements TenantInterface {
     @NotNull
     @Hidden
-    @TenantId
     String tenantId;
 
     @NotNull
@@ -38,9 +36,6 @@ public class TaskRun implements TenantInterface {
 
     @NotNull
     String executionId;
-
-    @NotNull
-    String namespace;
 
     @NotNull
     String flowId;
@@ -117,7 +112,6 @@ public class TaskRun implements TenantInterface {
             this.tenantId,
             this.id,
             this.executionId,
-            this.namespace,
             this.flowId,
             this.taskId,
             this.parentTaskRunId,
@@ -146,7 +140,6 @@ public class TaskRun implements TenantInterface {
             this.tenantId,
             this.id,
             this.executionId,
-            this.namespace,
             this.flowId,
             this.taskId,
             this.parentTaskRunId,
@@ -172,7 +165,6 @@ public class TaskRun implements TenantInterface {
             this.tenantId,
             this.id,
             this.executionId,
-            this.namespace,
             this.flowId,
             this.taskId,
             this.parentTaskRunId,
@@ -195,7 +187,6 @@ public class TaskRun implements TenantInterface {
             .tenantId(this.getTenantId())
             .id(remapTaskRunId.get(this.getId()))
             .executionId(executionId != null ? executionId : this.getExecutionId())
-            .namespace(this.getNamespace())
             .flowId(this.getFlowId())
             .taskId(this.getTaskId())
             .parentTaskRunId(this.getParentTaskRunId() != null ? remapTaskRunId.getOrDefault(this.getParentTaskRunId(), this.getParentTaskRunId()) : null)
@@ -212,7 +203,6 @@ public class TaskRun implements TenantInterface {
             .tenantId(execution.getTenantId())
             .id(IdUtils.create())
             .executionId(execution.getId())
-            .namespace(execution.getNamespace())
             .flowId(execution.getFlowId())
             .taskId(resolvedTask.getTask().getId())
             .parentTaskRunId(resolvedTask.getParentId())

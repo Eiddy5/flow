@@ -201,7 +201,7 @@ public class FlowTriggerService {
         // keep the outputs of every execution that satisfied a condition, so they are all exposed once the trigger fires
         boolean satisfiesACondition = results.containsValue(true);
         if (satisfiesACondition) {
-            updatedWindow = updatedWindow.withOutputs(execution.getNamespace(), execution.getFlowId(), executionOutputs);
+            updatedWindow = updatedWindow.withOutputs(execution.getFlowId(), executionOutputs);
         }
         multipleConditionStateStore.save(txContext, updatedWindow);
 
@@ -258,8 +258,7 @@ public class FlowTriggerService {
             // conditional Flow trigger loop): drop the trigger instead of creating another execution,
             // and surface it where the user is already looking rather than failing silently.
             runContext.logger().warn(
-                "Flow trigger on '{}.{}' was not evaluated: the execution chain exceeded the maximum depth of {}. You can increase the maximum depth by setting the 'flow.execution.depth.max-depth' property.",
-                flow.getNamespace(),
+                "Flow trigger on '{}' was not evaluated: the execution chain exceeded the maximum depth of {}. You can increase the maximum depth by setting the 'flow.execution.depth.max-depth' property.",
                 flow.getId(),
                 executionDepthConfiguration.maxDepth()
             );

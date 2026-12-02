@@ -27,7 +27,6 @@ import io.micronaut.core.annotation.Nullable;
 public record WorkerTriggerData(
     // --- Trigger + flow identity ---
     String tenantId,
-    String namespace,
     String flowId,
     ZonedDateTime date,
     @Nullable Integer flowRevision,
@@ -67,7 +66,6 @@ public record WorkerTriggerData(
 
         return new WorkerTriggerData(
             triggerContext.getTenantId(),
-            triggerContext.getNamespace(),
             triggerContext.getFlowId(),
             triggerContext.getDate(),
             flow.getRevision(),

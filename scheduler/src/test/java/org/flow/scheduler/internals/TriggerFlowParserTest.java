@@ -24,7 +24,6 @@ class TriggerFlowParserTest {
 
     private final FlowWithSource flow = FlowWithSource.builder()
         .tenantId("main")
-        .namespace("org.flow.tests")
         .id("trigger-flow-parser")
         .triggers(List.of(Schedule.builder().id("schedule").type(Schedule.class.getName()).cron("* * * * *").build()))
         .build();

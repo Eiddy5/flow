@@ -30,5 +30,5 @@ tasks:
   - id: override-labels
     type: org.flow.plugin.core.execution.Labels
     labels:
-      overriddenFlowLabelKey: "{{ flow.namespace ~ '.' ~ flow.id }}"
+      overriddenFlowLabelKey: "{{ flow.id }}"
       overriddenExecutionLabelKey: "{{ taskrun.id }}"

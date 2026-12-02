@@ -83,7 +83,6 @@ public class FlowParsingService {
         try {
             return parseFlow(
                 flow.getTenantId(),
-                flow.getNamespace(),
                 flow.getRevision(),
                 flow.isDeleted(),
                 source,
@@ -108,7 +107,7 @@ public class FlowParsingService {
      */
     public FlowWithSource parse(@Nullable final String tenantId, final String source, final boolean strictParsing) throws FlowProcessingException {
         try {
-            return parseFlow(tenantId, null, null, false, source, strictParsing);
+            return parseFlow(tenantId, null, false, source, strictParsing);
         } catch (ConstraintViolationException e) {
             throw new FlowProcessingException(e);
         } catch (JsonProcessingException e) {
@@ -177,12 +176,10 @@ public class FlowParsingService {
      * versioned plugin classes when a stored flow is loaded for runtime.
      *
      * @param tenantId the Tenant ID.
-     * @param namespace the namespace.
      * @param mapFlow the flow as a map.
      * @return the flow map, with plugin versions injected.
      */
     public Map<String, Object> injectPluginVersions(@Nullable final String tenantId,
-        final String namespace,
         final Map<String, Object> mapFlow) throws FlowProcessingException {
         return mapFlow;
     }
@@ -191,7 +188,6 @@ public class FlowParsingService {
      * Parses the given flow source into a {@link FlowWithSource}, injecting plugin versions.
      *
      * @param tenantId the tenant identifier.
-     * @param namespace the namespace.
      * @param revision the flow revision.
      * @param source the flow source.
      * @return a new {@link FlowWithSource}.
@@ -199,28 +195,27 @@ public class FlowParsingService {
      * @throws ConstraintViolationException when parsing flow.
      */
     private FlowWithSource parseFlow(@Nullable final String tenantId,
-        @Nullable String namespace,
         @Nullable Integer revision,
         final boolean isDeleted,
         final String source,
         final boolean strictParsing) throws ConstraintViolationException, JsonProcessingException, FlowProcessingException {
-        Map<String, Object> mapFlow = readFlowAsMap(tenantId, namespace, source);
+        Map<String, Object> mapFlow = readFlowAsMap(tenantId, source);
         return parseFlowFromMap(mapFlow, tenantId, revision, isDeleted, source, strictParsing);
     }
 
     /**
-     * Reads the given flow source into its map representation, resolving the namespace from the source when absent
-     * and injecting plugin versions. Protected so editions can parse once and transform the map before it is
-     * deserialized through {@link #parseFlowFromMap}.
+     * Reads the given flow source into its map representation, discarding any deprecated {@code namespace}
+     * field and injecting plugin versions. Protected so editions can parse once and transform the map
+     * before it is deserialized through {@link #parseFlowFromMap}.
      *
      * @throws JsonProcessingException when the source is not valid YAML.
      * @throws FlowProcessingException when injecting plugin versions fails.
      */
     protected Map<String, Object> readFlowAsMap(@Nullable final String tenantId,
-        @Nullable final String namespace,
         final String source) throws JsonProcessingException, FlowProcessingException {
         Map<String, Object> mapFlow = YAML_MAPPER.readValue(source, JacksonMapper.MAP_TYPE_REFERENCE);
-        return injectPluginVersions(tenantId, namespace == null ? Objects.toString(mapFlow.get("namespace"), null) : namespace, mapFlow);
+        mapFlow.remove("namespace");
+        return injectPluginVersions(tenantId, mapFlow);
     }
 
     /**

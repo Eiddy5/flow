@@ -3,6 +3,7 @@ package org.flow.core.test;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import org.flow.core.models.HasSource;
 import org.flow.core.models.HasUID;
@@ -10,7 +11,6 @@ import org.flow.core.models.SoftDeletable;
 import org.flow.core.models.TenantInterface;
 import org.flow.core.test.flow.UnitTest;
 import org.flow.core.utils.IdUtils;
-import org.flow.core.validations.TenantId;
 import org.flow.core.validations.TestSuiteValidation;
 
 import io.swagger.v3.oas.annotations.Hidden;
@@ -26,6 +26,7 @@ import lombok.experimental.SuperBuilder;
 @ToString
 @EqualsAndHashCode
 @TestSuiteValidation
+@JsonIgnoreProperties(value = "namespace")
 public class TestSuite implements HasUID, TenantInterface, SoftDeletable<TestSuite>, HasSource {
 
     @NotNull
@@ -34,15 +35,9 @@ public class TestSuite implements HasUID, TenantInterface, SoftDeletable<TestSui
     private String id;
 
     @Hidden
-    @TenantId
     private String tenantId;
 
     private String description;
-
-    @NotNull
-    @Pattern(regexp = "^[a-z0-9][a-z0-9._-]*")
-    @Size(min = 1, max = 150)
-    private String namespace;
 
     @NotNull
     @Pattern(regexp = "^[a-zA-Z0-9][a-zA-Z0-9._-]*")
@@ -67,7 +62,6 @@ public class TestSuite implements HasUID, TenantInterface, SoftDeletable<TestSui
     public String uid() {
         return IdUtils.fromParts(
             tenantId,
-            namespace,
             id
         );
     }
@@ -77,7 +71,6 @@ public class TestSuite implements HasUID, TenantInterface, SoftDeletable<TestSui
             newTestSuite.getId(),
             this.tenantId,
             newTestSuite.getDescription(),
-            newTestSuite.getNamespace(),
             newTestSuite.getFlowId(),
             newSource,
             newTestSuite.getTestCases(),

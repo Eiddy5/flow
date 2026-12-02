@@ -6,9 +6,9 @@ import org.flow.core.models.HasUID;
 import org.flow.core.models.executions.Execution;
 import org.flow.core.queues.event.DispatchEvent;
 
-public record ExecutionEvent(String tenantId, String namespace, String flowId, String executionId, Instant eventDate, ExecutionEventType eventType) implements HasUID, DispatchEvent {
+public record ExecutionEvent(String tenantId, String flowId, String executionId, Instant eventDate, ExecutionEventType eventType) implements HasUID, DispatchEvent {
     public ExecutionEvent(Execution execution, ExecutionEventType eventType) {
-        this(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId(), Instant.now(), eventType);
+        this(execution.getTenantId(), execution.getFlowId(), execution.getId(), Instant.now(), eventType);
     }
 
     @Override

@@ -564,7 +564,6 @@ public class DefaultServiceLivenessCoordinator extends AbstractServiceLivenessTa
     private void notifyTriggerWorkerLost(TransactionContext txContext, WorkerTriggerRunning workerTriggerRunning) {
         TriggerId triggerId = TriggerId.of(
             workerTriggerRunning.getData().tenantId(),
-            workerTriggerRunning.getData().namespace(),
             workerTriggerRunning.getData().flowId(),
             workerTriggerRunning.getTrigger().getId()
         );

@@ -18,7 +18,6 @@ class AssetValidationTest {
     @Test
     void shouldAcceptCrnFormattedIdWithColons() {
         Custom asset = Custom.builder()
-            .namespace("org.flow")
             .id("crn:aws:s3:eu-west-1:123456789012:bucket")
             .type("MY_OWN_ASSET_TYPE")
             .build();
@@ -29,7 +28,6 @@ class AssetValidationTest {
     @Test
     void shouldAcceptPlainId() {
         Custom asset = Custom.builder()
-            .namespace("org.flow")
             .id("my-asset_1.0")
             .type("MY_OWN_ASSET_TYPE")
             .build();
@@ -40,7 +38,6 @@ class AssetValidationTest {
     @Test
     void shouldRejectIdStartingWithColon() {
         Custom asset = Custom.builder()
-            .namespace("org.flow")
             .id(":crn:aws:s3:bucket")
             .type("MY_OWN_ASSET_TYPE")
             .build();
@@ -53,7 +50,6 @@ class AssetValidationTest {
     @Test
     void shouldRejectIdWithWhitespace() {
         Custom asset = Custom.builder()
-            .namespace("org.flow")
             .id("crn:aws s3:bucket")
             .type("MY_OWN_ASSET_TYPE")
             .build();

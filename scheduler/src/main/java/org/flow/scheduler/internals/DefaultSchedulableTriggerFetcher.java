@@ -78,7 +78,6 @@ public class DefaultSchedulableTriggerFetcher implements SchedulableTriggerFetch
                 Optional<FlowWithSource> maybeFlowTrigger = flowMetaStore.find(
                     FlowId.of(
                         triggerState.getTenantId(),
-                        triggerState.getNamespace(),
                         triggerState.getFlowId(),
                         null
                     )

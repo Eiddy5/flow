@@ -95,8 +95,7 @@ public class ConditionService {
 
     private void logException(FlowInterface flow, Object condition, RunContext runContext, Exception e) {
         runContext.logger().warn(
-            "[namespace: {}] [flow: {}] [condition: {}] Evaluate Condition Failed with error '{}'",
-            flow.getNamespace(),
+            "[flow: {}] [condition: {}] Evaluate Condition Failed with error '{}'",
             flow.getId(),
             condition.toString(),
             e.getMessage(),

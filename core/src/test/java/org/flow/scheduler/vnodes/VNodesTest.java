@@ -19,8 +19,8 @@ class VNodesTest {
 
     @Test
     void shouldComputeSameHashForBothTriggerAndFlow() {
-        int vNode1 = VNodes.computeVNodeFromTrigger(TriggerId.of("tenant", "namespace", "flow", "trigger"), 16);
-        int vNode2 = VNodes.computeVNodeFromFlow(FlowId.of("tenant", "namespace", "flow", null), 16);
+        int vNode1 = VNodes.computeVNodeFromTrigger(TriggerId.of("tenant", "flow", "trigger"), 16);
+        int vNode2 = VNodes.computeVNodeFromFlow(FlowId.of("tenant", "flow", null), 16);
 
         assertThat(vNode1).isEqualTo(vNode2);
     }

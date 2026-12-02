@@ -31,8 +31,8 @@ public class Version {
     @Min(1)
     private Integer keepAmount;
 
-    List<FlowWithSource> revisionsToPurge(String tenantId, String namespace, String flowId, FlowRepositoryInterface flowRepository) {
-        List<FlowWithSource> revisions = flowRepository.findRevisions(tenantId, namespace, flowId, false);
+    List<FlowWithSource> revisionsToPurge(String tenantId, String flowId, FlowRepositoryInterface flowRepository) {
+        List<FlowWithSource> revisions = flowRepository.findRevisions(tenantId, flowId, false);
         if (revisions.size() <= 1) {
             return List.of();
         }

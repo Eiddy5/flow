@@ -15,7 +15,6 @@ final class Fixtures {
     static Flow flow() {
         return Flow.builder()
             .tenantId("tenant")
-            .namespace("namespace")
             .id(IdUtils.create())
             .tasks(List.of(Log.builder().id("log").type(Log.class.getName()).message("Hello World").build()))
             .build();
@@ -24,7 +23,6 @@ final class Fixtures {
     static Flow flowWithQuotas(Quota quota) {
         return Flow.builder()
             .tenantId("tenant")
-            .namespace("namespace")
             .id(IdUtils.create())
             .tasks(List.of(Log.builder().id("log").type(Log.class.getName()).message("Hello World").build()))
             .quotas(List.of(quota))

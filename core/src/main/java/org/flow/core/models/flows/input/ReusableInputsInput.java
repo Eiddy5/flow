@@ -35,13 +35,6 @@ public class ReusableInputsInput extends Input<Void> {
     private String ref;
 
     @Schema(
-        title = "The namespace where the reusable inputs block is defined.",
-        description = "Optional, defaults to the flow's namespace. Resolution walks the namespace hierarchy, " +
-            "so a block defined in a parent namespace is usable from its child namespaces."
-    )
-    private String namespace;
-
-    @Schema(
         title = "Pin a specific revision of the reusable inputs block.",
         description = "Optional, defaults to the latest revision."
     )

@@ -164,7 +164,7 @@ class JdbcQueuePersistenceTest {
         org.mockito.Mockito.when(session.getUser()).thenReturn(user);
         org.mockito.Mockito.when(user.getId()).thenReturn("actor-session");
         var create = org.flow.core.executor.command.Create.of(
-            org.flow.core.models.flows.FlowId.of("tenant-session", "test", "flow-session", 1));
+            org.flow.core.models.flows.FlowId.of("tenant-session", "flow-session", 1));
         var command = org.flow.core.executor.command.SessionCommand.from(session, create);
         client.publish(queueName, null, command.key(), JacksonMapper.ofJson().writeValueAsString(command));
         List<org.flow.core.executor.command.ExecutionCommand> received = new ArrayList<>();

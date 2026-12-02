@@ -7,7 +7,6 @@ import java.util.*;
 
 import org.jooq.Condition;
 
-import org.flow.core.contexts.configuration.SystemFlowsConfiguration;
 import org.flow.core.events.CrudEvent;
 import org.flow.core.models.QueryFilter;
 import org.flow.core.models.executions.Execution;
@@ -24,9 +23,8 @@ import jakarta.inject.Named;
 public class PostgresExecutionRepository extends AbstractJdbcExecutionRepository {
     @Inject
     public PostgresExecutionRepository(@Named("executions") PostgresRepository<Execution> repository,
-        ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher,
-        SystemFlowsConfiguration systemFlowsConfiguration) {
-        super(repository, eventPublisher, systemFlowsConfiguration);
+        ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher) {
+        super(repository, eventPublisher);
     }
 
     /**

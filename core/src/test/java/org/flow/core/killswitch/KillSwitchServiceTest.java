@@ -39,7 +39,6 @@ class KillSwitchServiceTest {
     void evaluateExecution() {
         Execution execution = Execution.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.test")
             .flowId("test")
             .build();
 
@@ -57,7 +56,6 @@ class KillSwitchServiceTest {
         TaskRun taskRun = TaskRun.builder()
             .id(IdUtils.create())
             .executionId(IdUtils.create())
-            .namespace("org.flow.test")
             .flowId("test")
             .build();
 

@@ -271,11 +271,10 @@ public class ExecutionEventMessageHandler implements ExecutorMessageHandler<Exec
                             {
                                 Execution subExecution = subflowExecution.getExecution();
                                 String msg = subExecution.getState().getCurrent() == State.Type.RESTARTED ? String.format(
-                                    "Restarted execution [[link execution=\"%s\" flowId=\"%s\" namespace=\"%s\"]]", subExecution.getId(), subExecution.getFlowId(), subExecution.getNamespace()
+                                    "Restarted execution [[link execution=\"%s\" flowId=\"%s\"]]", subExecution.getId(), subExecution.getFlowId()
                                 )
                                     : String.format(
-                                        "Created new execution [[link execution=\"%s\" flowId=\"%s\" namespace=\"%s\"]]", subExecution.getId(), subExecution.getFlowId(),
-                                        subExecution.getNamespace()
+                                        "Created new execution [[link execution=\"%s\" flowId=\"%s\"]]", subExecution.getId(), subExecution.getFlowId()
                                     );
 
                                 log.info(msg);

@@ -18,10 +18,10 @@ public class FileSizeFunction extends AbstractFileFunction {
     private static final String ERROR_MESSAGE = "The 'fileSize' function expects an argument 'path' that is a path to the internal storage URI.";
 
     @Override
-    protected Object fileFunction(EvaluationContext context, URI path, String namespace, String tenantId, Map<String, Object> args) throws IOException {
+    protected Object fileFunction(EvaluationContext context, URI path, String tenantId, Map<String, Object> args) throws IOException {
         return switch (path.getScheme()) {
             case StorageContext.FLOW_SCHEME -> {
-                FileAttributes fileAttributes = storageInterface.get().getAttributes(tenantId, namespace, path);
+                FileAttributes fileAttributes = storageInterface.get().getAttributes(tenantId, path);
                 yield fileAttributes.getSize();
             }
             case LocalPath.FILE_SCHEME -> {

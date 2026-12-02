@@ -40,7 +40,6 @@ public class SchedulerEndpoint {
             .map(
                 context -> new SchedulerEndpointSchedule(
                     context.flow().getId(),
-                    context.flow().getNamespace(),
                     context.flow().getRevision(),
                     context.trigger(),
                     context.triggerState().getNextEvaluationDate().atZone(ZoneId.systemDefault())
@@ -65,7 +64,6 @@ public class SchedulerEndpoint {
     @AllArgsConstructor
     public static class SchedulerEndpointSchedule {
         private final String flowId;
-        private final String namespace;
         private final Integer revision;
         private final AbstractTrigger trigger;
         private final ZonedDateTime next;

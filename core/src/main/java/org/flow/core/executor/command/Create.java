@@ -92,10 +92,6 @@ public record Create(
         return executionFullId().tenantId();
     }
 
-    @Override
-    public String namespace() {
-        return executionFullId().namespace();
-    }
 
     @Override
     public String flowId() {

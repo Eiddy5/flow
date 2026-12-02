@@ -95,7 +95,7 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
     }
 
     private String baseLoggerName(LogEntry logEntry) {
-        return "flow." + logEntry.getTenantId() + "." + logEntry.getNamespace() + "." + logEntry.getFlowId();
+        return "flow." + logEntry.getTenantId() + "." + logEntry.getFlowId();
     }
 
     private static List<LogEntry> logEntry(ILoggingEvent event, String message, org.slf4j.event.Level level, LogEntry logEntry) {
@@ -122,7 +122,6 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
         for (String s : split) {
             result.add(
                 LogEntry.builder()
-                    .namespace(logEntry.getNamespace())
                     .tenantId(logEntry.getTenantId())
                     .flowId(logEntry.getFlowId())
                     .taskId(logEntry.getTaskId())
@@ -299,7 +298,6 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
         LogEntry boundLogEntry = LogEntry.builder()
             .tenantId(this.logEntry.getTenantId())
             .executionId(this.logEntry.getExecutionId())
-            .namespace(this.logEntry.getNamespace())
             .flowId(this.logEntry.getFlowId())
             .executionKind(this.logEntry.getExecutionKind())
             .taskId(dynamicTaskRun.getTaskId())

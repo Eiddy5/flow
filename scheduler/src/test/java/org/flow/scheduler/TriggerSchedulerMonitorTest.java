@@ -117,7 +117,6 @@ class TriggerSchedulerMonitorTest {
     private static TriggerState lockedTriggerOf(String triggerId, TriggerType type) {
         return TriggerState.builder()
             .tenantId("tenant")
-            .namespace("org.flow.unittest")
             .flowId("flow")
             .triggerId(triggerId)
             .updatedAt(Instant.now().minusSeconds(120))

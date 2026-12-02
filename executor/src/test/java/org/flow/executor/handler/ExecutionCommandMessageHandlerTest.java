@@ -85,9 +85,9 @@ class ExecutionCommandMessageHandlerTest {
             killSwitchService,
             killSwitchActionService
         );
-        createCommand = Create.of(new ExecutionId("tenant", "ns", "flow-id", "exec-1", null))
+        createCommand = Create.of(new ExecutionId("tenant", "flow-id", "exec-1", null))
             .withOperationId("op-1");
-        sourceExecution = mockExecution("source-exec-id", "tenant", "ns", "flow-id");
+        sourceExecution = mockExecution("source-exec-id", "tenant", "flow-id");
         replayCommand = Replay.from(sourceExecution, "new-exec-id", null, null, null)
             .withOperationId("op-2");
     }
@@ -99,7 +99,7 @@ class ExecutionCommandMessageHandlerTest {
         var processedFlow = ProcessedFlow.of(flow);
         var execution = executionWithState(State.Type.CREATED);
         var context = mock(ExecutorContext.class);
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.of(processedFlow));
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.of(processedFlow));
         when(executionService.create(eq(createCommand), eq(processedFlow))).thenReturn(execution);
         when(killSwitchService.evaluate(execution)).thenReturn(EvaluationType.PASS);
         when(executionEventMessageHandler.handle(any())).thenReturn(Optional.of(context));
@@ -112,14 +112,14 @@ class ExecutionCommandMessageHandlerTest {
         verify(asyncOperationService).emitProcessedIfAsync(createCommand, "tenant", "exec-1", Outcome.SUCCEEDED, null);
         // the new execution snapshots the flow labels and variables, so it must never be built from the
         // raw flow — that dropped policy-injected labels on every non-triggered execution
-        verify(flowMetaStore, never()).findById(any(), any(), any(), any());
+        verify(flowMetaStore, never()).findById(any(), any(), any());
     }
 
     @Test
     void shouldEmitFailedOutcomeWhenFlowNotFound() {
         // Bug #1: FlowNotFoundException previously escaped the try/finally, so emitProcessedIfAsync
         // was never called and the controller would time out with a 504 instead of a clean error.
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.empty());
 
         // When — must not throw
         assertThatCode(() -> handler.handle(createCommand)).doesNotThrowAnyException();
@@ -135,7 +135,7 @@ class ExecutionCommandMessageHandlerTest {
         var flow = mock(FlowWithSource.class);
         var processedFlow = ProcessedFlow.of(flow);
         var execution = mock(Execution.class); // state stubs not needed — exception fires before getState()
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.of(processedFlow));
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.of(processedFlow));
         when(executionService.create(eq(createCommand), eq(processedFlow))).thenReturn(execution);
         doThrow(new RuntimeException("DB unavailable")).when(executionStateStore).create(execution);
 
@@ -151,7 +151,7 @@ class ExecutionCommandMessageHandlerTest {
         var flow = mock(FlowWithSource.class);
         var processedFlow = ProcessedFlow.of(flow);
         var execution = executionWithState(State.Type.CREATED);
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.of(processedFlow));
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.of(processedFlow));
         when(executionService.create(eq(createCommand), eq(processedFlow))).thenReturn(execution);
         when(killSwitchService.evaluate(execution)).thenReturn(EvaluationType.PASS);
         when(executionEventMessageHandler.handle(any())).thenThrow(new RuntimeException("handler error"));
@@ -166,12 +166,12 @@ class ExecutionCommandMessageHandlerTest {
         // Given
         var flow = mock(FlowWithSource.class);
         var processedFlow = ProcessedFlow.of(flow);
-        var execution = mockExecution("exec-1", "tenant", "ns", "flow-id");
+        var execution = mockExecution("exec-1", "tenant", "flow-id");
         when(execution.getState().isTerminated()).thenReturn(true);
         when(execution.getState().getCurrent()).thenReturn(State.Type.KILLED);
         when(execution.withState(State.Type.KILLED)).thenReturn(execution);
         when(execution.addLabel(any())).thenReturn(execution);
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.of(processedFlow));
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.of(processedFlow));
         when(executionService.create(eq(createCommand), eq(processedFlow))).thenReturn(execution);
         when(killSwitchService.evaluate(execution)).thenReturn(EvaluationType.KILL);
 
@@ -190,12 +190,12 @@ class ExecutionCommandMessageHandlerTest {
         // Given
         var flow = mock(FlowWithSource.class);
         var processedFlow = ProcessedFlow.of(flow);
-        var execution = mockExecution("exec-1", "tenant", "ns", "flow-id");
+        var execution = mockExecution("exec-1", "tenant", "flow-id");
         when(execution.getState().isTerminated()).thenReturn(true);
         when(execution.getState().getCurrent()).thenReturn(State.Type.CANCELLED);
         when(execution.withState(State.Type.CANCELLED)).thenReturn(execution);
         when(execution.addLabel(any())).thenReturn(execution);
-        when(flowMetaStore.findByIdForRuntime(any(), any(), any(), any())).thenReturn(Optional.of(processedFlow));
+        when(flowMetaStore.findByIdForRuntime(any(), any(), any())).thenReturn(Optional.of(processedFlow));
         when(executionService.create(eq(createCommand), eq(processedFlow))).thenReturn(execution);
         when(killSwitchService.evaluate(execution)).thenReturn(EvaluationType.CANCEL);
 
@@ -215,9 +215,8 @@ class ExecutionCommandMessageHandlerTest {
         var command = mock(ExecutionCommand.class);
         when(command.executionId()).thenReturn("exec-1");
         when(command.tenantId()).thenReturn("tenant");
-        when(command.namespace()).thenReturn("ns");
         when(command.flowId()).thenReturn("flow-id");
-        var execution = mockExecution("exec-1", "tenant", "ns", "flow-id");
+        var execution = mockExecution("exec-1", "tenant", "flow-id");
         when(killSwitchService.evaluate(command)).thenReturn(EvaluationType.IGNORE);
         when(executionStateStore.findByIdWithoutAcl("exec-1")).thenReturn(execution);
 
@@ -235,9 +234,8 @@ class ExecutionCommandMessageHandlerTest {
         var command = mock(ExecutionCommand.class);
         when(command.executionId()).thenReturn("exec-1");
         when(command.tenantId()).thenReturn("tenant");
-        when(command.namespace()).thenReturn("ns");
         when(command.flowId()).thenReturn("flow-id");
-        var execution = mockExecution("exec-1", "tenant", "ns", "flow-id");
+        var execution = mockExecution("exec-1", "tenant", "flow-id");
         when(execution.getState().getCurrent()).thenReturn(State.Type.RUNNING);
         when(killSwitchService.evaluate(command)).thenReturn(EvaluationType.KILL);
         when(executionStateStore.findByIdWithoutAcl("exec-1")).thenReturn(execution);
@@ -256,9 +254,8 @@ class ExecutionCommandMessageHandlerTest {
         var command = mock(ExecutionCommand.class);
         when(command.executionId()).thenReturn("exec-1");
         when(command.tenantId()).thenReturn("tenant");
-        when(command.namespace()).thenReturn("ns");
         when(command.flowId()).thenReturn("flow-id");
-        var execution = mockExecution("exec-1", "tenant", "ns", "flow-id");
+        var execution = mockExecution("exec-1", "tenant", "flow-id");
         when(execution.getState().getCurrent()).thenReturn(State.Type.RUNNING);
         when(killSwitchService.evaluate(command)).thenReturn(EvaluationType.CANCEL);
         when(executionStateStore.findByIdWithoutAcl("exec-1")).thenReturn(execution);
@@ -277,7 +274,7 @@ class ExecutionCommandMessageHandlerTest {
     void replayShouldEmitSucceededOutcomeOnHappyPath() throws Exception {
         // Given
         var flow = mock(FlowWithSource.class);
-        var newExecution = mockExecution("new-exec-id", "tenant", "ns", "flow-id");
+        var newExecution = mockExecution("new-exec-id", "tenant", "flow-id");
         var context = mock(ExecutorContext.class);
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(sourceExecution);
         when(flowMetaStore.findByExecutionForRuntime(any())).thenReturn(Optional.of(flow));
@@ -322,7 +319,7 @@ class ExecutionCommandMessageHandlerTest {
     void replayShouldEmitFailedOutcomeWhenStateStoreCreateFails() throws Exception {
         // Given
         var flow = mock(FlowWithSource.class);
-        var newExecution = mockExecution("new-exec-id", "tenant", "ns", "flow-id");
+        var newExecution = mockExecution("new-exec-id", "tenant", "flow-id");
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(sourceExecution);
         when(flowMetaStore.findByExecutionForRuntime(any())).thenReturn(Optional.of(flow));
         when(executionService.replay(any(), any(), any(), any(), any(), eq(true), eq("new-exec-id")))
@@ -340,7 +337,7 @@ class ExecutionCommandMessageHandlerTest {
     void replayShouldReturnExecutorContextWhenKillSwitchIsKill() throws Exception {
         // Given
         var flow = mock(FlowWithSource.class);
-        var newExecution = mockExecution("new-exec-id", "tenant", "ns", "flow-id");
+        var newExecution = mockExecution("new-exec-id", "tenant", "flow-id");
         when(newExecution.getState().isTerminated()).thenReturn(true);
         when(newExecution.getState().getCurrent()).thenReturn(State.Type.KILLED);
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(sourceExecution);
@@ -366,7 +363,7 @@ class ExecutionCommandMessageHandlerTest {
     void replayShouldPersistIgnoredExecutionAndReturnEmptyWhenKillSwitchIsIgnore() throws Exception {
         // Given
         var flow = mock(FlowWithSource.class);
-        var newExecution = mockExecution("new-exec-id", "tenant", "ns", "flow-id");
+        var newExecution = mockExecution("new-exec-id", "tenant", "flow-id");
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(sourceExecution);
         when(flowMetaStore.findByExecutionForRuntime(any())).thenReturn(Optional.of(flow));
         when(executionService.replay(any(), eq(flow), isNull(), isNull(), any(), eq(true), eq("new-exec-id")))
@@ -388,10 +385,10 @@ class ExecutionCommandMessageHandlerTest {
         // Given
         var commandWithRevision = replayCommand.withRevision(3);
         var flow = mock(FlowWithSource.class);
-        var newExecution = mockExecution("new-exec-id", "tenant", "ns", "flow-id");
+        var newExecution = mockExecution("new-exec-id", "tenant", "flow-id");
         var context = mock(ExecutorContext.class);
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(sourceExecution);
-        when(flowMetaStore.findByIdForRuntime("tenant", "ns", "flow-id", Optional.of(3))).thenReturn(Optional.of(ProcessedFlow.of(flow)));
+        when(flowMetaStore.findByIdForRuntime("tenant", "flow-id", Optional.of(3))).thenReturn(Optional.of(ProcessedFlow.of(flow)));
         when(executionService.replay(any(), eq(flow), isNull(), eq(3), any(), eq(true), eq("new-exec-id")))
             .thenReturn(newExecution);
         when(executionEventMessageHandler.handle(any())).thenReturn(Optional.of(context));
@@ -403,8 +400,8 @@ class ExecutionCommandMessageHandlerTest {
         assertThat(result).contains(context);
         // the replayed execution snapshots the flow labels and variables, so the pinned revision must be
         // resolved as the executor will run it
-        verify(flowMetaStore).findByIdForRuntime("tenant", "ns", "flow-id", Optional.of(3));
-        verify(flowMetaStore, never()).findById(any(), any(), any(), any());
+        verify(flowMetaStore).findByIdForRuntime("tenant", "flow-id", Optional.of(3));
+        verify(flowMetaStore, never()).findById(any(), any(), any());
     }
 
     // ---- helpers ----
@@ -420,7 +417,7 @@ class ExecutionCommandMessageHandlerTest {
     /** 重放不能借助不带 ACL 的状态仓储读取其他租户的来源执行。 */
     @Test
     void rejectsCrossTenantReplaySource() {
-        var otherTenantExecution = mockExecution("source-exec-id", "another-tenant", "ns", "flow-id");
+        var otherTenantExecution = mockExecution("source-exec-id", "another-tenant", "flow-id");
         when(executionStateStore.findByIdWithoutAcl("source-exec-id")).thenReturn(otherTenantExecution);
         assertThat(handler.handle(new SessionCommand(replayCommand, "actor-1"))).isEmpty();
         verifyNoInteractions(executionService, flowMetaStore);
@@ -435,7 +432,7 @@ class ExecutionCommandMessageHandlerTest {
         when(killSwitchService.evaluate(pause)).thenReturn(EvaluationType.PASS);
         when(executionStateStore.lock(eq("source-exec-id"), any())).thenAnswer(invocation -> {
             java.util.function.Function<Execution, ExecutorContext> action = invocation.getArgument(1);
-            return Optional.ofNullable(action.apply(mockExecution("source-exec-id", "another-tenant", "ns", "flow-id")));
+            return Optional.ofNullable(action.apply(mockExecution("source-exec-id", "another-tenant", "flow-id")));
         });
         assertThat(handler.handle(new SessionCommand(pause, "actor-1"))).isEmpty();
         verifyNoInteractions(executionService, flowMetaStore);
@@ -443,13 +440,12 @@ class ExecutionCommandMessageHandlerTest {
             eq(Outcome.FAILED), anyString());
     }
 
-    private Execution mockExecution(String execId, String tenantId, String namespace, String flowId) {
+    private Execution mockExecution(String execId, String tenantId, String flowId) {
         var state = mock(State.class);
         when(state.isCreated()).thenReturn(false);
         var execution = mock(Execution.class);
         when(execution.getId()).thenReturn(execId);
         when(execution.getTenantId()).thenReturn(tenantId);
-        when(execution.getNamespace()).thenReturn(namespace);
         when(execution.getFlowId()).thenReturn(flowId);
         when(execution.getState()).thenReturn(state);
         return execution;

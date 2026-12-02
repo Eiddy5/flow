@@ -17,7 +17,6 @@ import org.flow.core.secret.SecretNotFoundException;
 import org.flow.core.secret.SecretObject;
 import org.flow.core.secret.SecretService;
 import org.flow.core.serializers.JacksonMapper;
-import org.flow.core.services.NamespaceService;
 
 import io.pebbletemplates.pebble.error.PebbleException;
 import io.pebbletemplates.pebble.template.EvaluationContext;
@@ -34,7 +33,6 @@ public class SecretFunction implements FlowFunction {
 
     private static final ObjectMapper OBJECT_MAPPER = JacksonMapper.ofJson();
     private static final String SUBKEY_ARG = "subkey";
-    private static final String NAMESPACE_ARG = "namespace";
     private static final String KEY_ARG = "key";
     private static final String FULL_ARG = "full";
     private static final String VALUE_KEY = "value";
@@ -43,29 +41,18 @@ public class SecretFunction implements FlowFunction {
     @Inject
     private Provider<SecretService> secretService;
 
-    @Inject
-    private Provider<NamespaceService> namespaceService;
-
     @Override
     public List<String> getArgumentNames() {
-        return List.of(KEY_ARG, NAMESPACE_ARG, SUBKEY_ARG, FULL_ARG);
+        return List.of(KEY_ARG, SUBKEY_ARG, FULL_ARG);
     }
 
     @SuppressWarnings("unchecked")
     @Override
     public Object execute(Map<String, Object> args, PebbleTemplate self, EvaluationContext context, int lineNumber) {
         String key = getSecretKey(args, self, lineNumber);
-        String namespace = (String) args.get(NAMESPACE_ARG);
 
         Map<String, String> flow = (Map<String, String>) context.getVariable("flow");
-        String flowNamespace = flow.get(NAMESPACE_ARG);
-        String flowTenantId = flow.get("tenantId");
-
-        if (namespace == null) {
-            namespace = flowNamespace;
-        } else {
-            namespaceService.get().checkAllowedNamespace(flowTenantId, namespace, flowTenantId, flowNamespace);
-        }
+        String flowTenantId = flow != null ? flow.get("tenantId") : null;
 
         final String subkey = (String) args.get(SUBKEY_ARG);
         final boolean full = Boolean.TRUE.equals(args.get(FULL_ARG));
@@ -76,7 +63,7 @@ public class SecretFunction implements FlowFunction {
 
         try {
             if (full) {
-                SecretObject secretObject = secretService.get().findSecretObject(flowTenantId, namespace, key);
+                SecretObject secretObject = secretService.get().findSecretObject(flowTenantId, key);
                 consumeSecret(context, secretObject.value());
 
                 Map<String, Object> result = new LinkedHashMap<>();
@@ -88,7 +75,7 @@ public class SecretFunction implements FlowFunction {
                 return result;
             }
 
-            String secret = secretService.get().findSecret(flowTenantId, namespace, key);
+            String secret = secretService.get().findSecret(flowTenantId, key);
 
             if (subkey != null && !subkey.isEmpty()) {
                 try {
@@ -131,7 +118,6 @@ public class SecretFunction implements FlowFunction {
     public Map<String, String> getArgumentDefaults() {
         HashMap<String, String> defaults = new HashMap<>();
         defaults.put(KEY_ARG, "'MY_SECRET'");
-        defaults.put(NAMESPACE_ARG, "flow.namespace");
         defaults.put(SUBKEY_ARG, null);
         defaults.put(FULL_ARG, null);
         return defaults;

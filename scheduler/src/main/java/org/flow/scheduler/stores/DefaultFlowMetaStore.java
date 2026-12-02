@@ -32,9 +32,9 @@ public class DefaultFlowMetaStore implements FlowMetaStore {
         // so saving a draft does not silently disable existing schedules; with an explicit
         // revision (existing trigger state already bound to it) we honor the bound version.
         if (flowId.getRevision() == null) {
-            return this.flowRepository.findByIdWithSourceForExecutionWithoutAcl(flowId.getTenantId(), flowId.getNamespace(), flowId.getId());
+            return this.flowRepository.findByIdWithSourceForExecutionWithoutAcl(flowId.getTenantId(), flowId.getId());
         }
-        return this.flowRepository.findByIdWithSourceWithoutAcl(flowId.getTenantId(), flowId.getNamespace(), flowId.getId(), Optional.of(flowId.getRevision()));
+        return this.flowRepository.findByIdWithSourceWithoutAcl(flowId.getTenantId(), flowId.getId(), Optional.of(flowId.getRevision()));
     }
 
     /** {@inheritDoc} **/

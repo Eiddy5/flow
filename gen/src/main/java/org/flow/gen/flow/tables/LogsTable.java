@@ -68,11 +68,6 @@ public class LogsTable extends TableImpl<LogsRecord> {
     public final TableField<LogsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
 
     /**
-     * The column <code>logs.namespace</code>.
-     */
-    public final TableField<LogsRecord, String> NAMESPACE = createField(DSL.name("namespace"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
      * The column <code>logs.flow_id</code>.
      */
     public final TableField<LogsRecord, String> FLOW_ID = createField(DSL.name("flow_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
@@ -126,7 +121,7 @@ public class LogsTable extends TableImpl<LogsRecord> {
     /**
      * The column <code>logs.tenant_id</code>.
      */
-    public final TableField<LogsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<LogsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>logs.execution_kind</code>.
@@ -164,7 +159,7 @@ public class LogsTable extends TableImpl<LogsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.LOGS_EXECUTION_ID__TASK_ID, Indexes.LOGS_EXECUTION_ID__TASKRUN_ID, Indexes.LOGS_FULLTEXT, Indexes.LOGS_TENANT_NAMESPACE_FLOW_ID_TIMESTAMP, Indexes.LOGS_TENANT_NAMESPACE_TIMESTAMP, Indexes.LOGS_TENANT_TIMESTAMP);
+        return Arrays.asList(Indexes.LOGS_EXECUTION_ID__TASK_ID, Indexes.LOGS_EXECUTION_ID__TASKRUN_ID, Indexes.LOGS_FULLTEXT, Indexes.LOGS_TENANT_FLOW_ID_TIMESTAMP, Indexes.LOGS_TENANT_TIMESTAMP);
     }
 
     @Override

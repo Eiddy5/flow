@@ -39,7 +39,7 @@ public class WorkerJobErrorHandler {
                 var data = job.has("data") ? job.path("data") : job.path("triggerContext");
                 String triggerId = data.has("triggerId") ? data.path("triggerId").asText() : job.path("trigger").path("id").asText();
                 triggers.send(new TriggerEvaluated(TriggerId.of(data.path("tenantId").asText(null),
-                    data.path("namespace").asText(), data.path("flowId").asText(), triggerId), null));
+                    data.path("flowId").asText(), triggerId), null));
             }
         } catch (IOException e) {
             log.error("Unable to recover the identity of an unreadable worker job", e);

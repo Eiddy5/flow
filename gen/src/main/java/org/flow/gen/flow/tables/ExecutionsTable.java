@@ -78,11 +78,6 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
     public final TableField<ExecutionsRecord, String> ID = createField(DSL.name("id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
 
     /**
-     * The column <code>executions.namespace</code>.
-     */
-    public final TableField<ExecutionsRecord, String> NAMESPACE = createField(DSL.name("namespace"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
      * The column <code>executions.flow_id</code>.
      */
     public final TableField<ExecutionsRecord, String> FLOW_ID = createField(DSL.name("flow_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
@@ -116,7 +111,7 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
     /**
      * The column <code>executions.tenant_id</code>.
      */
-    public final TableField<ExecutionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<ExecutionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>executions.trigger_execution_id</code>.
@@ -184,7 +179,7 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.EXECUTIONS_END_DATE, Indexes.EXECUTIONS_FULLTEXT, Indexes.EXECUTIONS_NAMESPACE__FLOW_ID, Indexes.EXECUTIONS_PARENT_ID, Indexes.EXECUTIONS_START_DATE, Indexes.EXECUTIONS_STATE_CURRENT, Indexes.EXECUTIONS_STATE_DURATION, Indexes.EXECUTIONS_TRIGGER_EXECUTION_ID, Indexes.IDX_EXECUTIONS_TRIGGER_ID);
+        return Arrays.asList(Indexes.EXECUTIONS_END_DATE, Indexes.EXECUTIONS_FULLTEXT, Indexes.EXECUTIONS_PARENT_ID, Indexes.EXECUTIONS_START_DATE, Indexes.EXECUTIONS_STATE_CURRENT, Indexes.EXECUTIONS_STATE_DURATION, Indexes.EXECUTIONS_TENANT__FLOW_ID, Indexes.EXECUTIONS_TRIGGER_EXECUTION_ID, Indexes.IDX_EXECUTIONS_TRIGGER_ID);
     }
 
     @Override

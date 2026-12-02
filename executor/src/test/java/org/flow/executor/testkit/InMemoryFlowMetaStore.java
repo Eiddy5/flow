@@ -19,13 +19,7 @@ public class InMemoryFlowMetaStore implements FlowMetaStoreInterface {
     private final Map<String, FlowWithSource> flows = new ConcurrentHashMap<>();
 
     public void register(FlowWithSource flow) {
-        flows.put(key(flow.getTenantId(), flow.getNamespace(), flow.getId()), flow);
-    }
-
-    @Override
-    public boolean isNamespaceExists(String tenant, String namespace) {
-        return flows.values().stream()
-            .anyMatch(flow -> flow.getTenantId().equals(tenant) && flow.getNamespace().startsWith(namespace));
+        flows.put(key(flow.getTenantId(), flow.getId()), flow);
     }
 
     @Override
@@ -34,35 +28,34 @@ public class InMemoryFlowMetaStore implements FlowMetaStoreInterface {
     }
 
     @Override
-    public Optional<FlowInterface> findById(String tenantId, String namespace, String id, Optional<Integer> revision) {
-        return Optional.ofNullable(flows.get(key(tenantId, namespace, id)));
+    public Optional<FlowInterface> findById(String tenantId, String id, Optional<Integer> revision) {
+        return Optional.ofNullable(flows.get(key(tenantId, id)));
     }
 
     @Override
     public Optional<FlowInterface> findByExecution(Execution execution) {
         // unlike the interface default, does not require a flow revision on the execution:
         // fixture flows are registered as single latest versions
-        return Optional.ofNullable(flows.get(key(execution.getTenantId(), execution.getNamespace(), execution.getFlowId())));
+        return Optional.ofNullable(flows.get(key(execution.getTenantId(), execution.getFlowId())));
     }
 
     @Override
     public Optional<FlowWithSource> findByExecutionForRuntime(Execution execution) {
-        return Optional.ofNullable(flows.get(key(execution.getTenantId(), execution.getNamespace(), execution.getFlowId())));
+        return Optional.ofNullable(flows.get(key(execution.getTenantId(), execution.getFlowId())));
     }
 
     @Override
-    public Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision) {
-        return Optional.ofNullable(flows.get(key(tenantId, namespace, id)))
+    public Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String id, Optional<Integer> revision) {
+        return Optional.ofNullable(flows.get(key(tenantId, id)))
             .map(flow -> new ProcessedFlow(flow, null));
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision, String fromTenant, String fromNamespace,
-        String fromId) {
-        return Optional.ofNullable(flows.get(key(tenantId, namespace, id)));
+    public Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String id, Optional<Integer> revision, String fromTenant, String fromId) {
+        return Optional.ofNullable(flows.get(key(tenantId, id)));
     }
 
-    private static String key(String tenantId, String namespace, String id) {
-        return tenantId + "|" + namespace + "|" + id;
+    private static String key(String tenantId, String id) {
+        return tenantId + "|" + id;
     }
 }

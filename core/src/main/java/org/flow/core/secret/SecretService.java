@@ -49,7 +49,7 @@ public class SecretService<META> {
             );
     }
 
-    public String findSecret(String tenantId, String namespace, String key) throws SecretNotFoundException, IOException {
+    public String findSecret(String tenantId, String key) throws SecretNotFoundException, IOException {
         String secret = decodedSecrets.get(key.toUpperCase());
         if (secret == null) {
             throw new SecretNotFoundException("Cannot find secret for key '" + key + "'.");
@@ -59,10 +59,9 @@ public class SecretService<META> {
 
     /**
      * Finds the secret in full mode, as a value plus metadata.
-     * The default returns the value with empty metadata. Multi-field secret managers override this to add metadata.
      */
-    public SecretObject findSecretObject(String tenantId, String namespace, String key) throws SecretNotFoundException, IOException {
-        return new SecretObject(findSecret(tenantId, namespace, key));
+    public SecretObject findSecretObject(String tenantId, String key) throws SecretNotFoundException, IOException {
+        return new SecretObject(findSecret(tenantId, key));
     }
 
     public ArrayListTotal<META> list(Pageable pageable, String tenantId, List<QueryFilter> filters) throws IOException {
@@ -88,11 +87,7 @@ public class SecretService<META> {
         );
     }
 
-    public Map<String, Set<String>> inheritedSecrets(String tenantId, String namespace) throws IOException {
-        return Map.of(namespace, decodedSecrets.keySet());
-    }
-
-    public Map<String, Set<String>> ownAndInheritedSecrets(String tenantId, String namespace) throws IOException {
-        return inheritedSecrets(tenantId, namespace);
+    public Set<String> inheritedSecrets(String tenantId) throws IOException {
+        return decodedSecrets.keySet();
     }
 }

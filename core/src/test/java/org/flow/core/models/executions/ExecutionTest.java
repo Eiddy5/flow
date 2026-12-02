@@ -353,7 +353,6 @@ class ExecutionTest {
         final Execution executionNew = new Execution(
             "foo",
             "id",
-            "namespace",
             "flowId",
             1,
             Collections.emptyList(),
@@ -396,7 +395,6 @@ class ExecutionTest {
         Return cancelled = Return.builder().id("cancelled").type(Return.class.getName()).build();
         Flow flow = Flow.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.test")
             .tasks(List.of(failed, cancelled))
             .build();
         Execution execution = Execution.builder()
@@ -418,7 +416,6 @@ class ExecutionTest {
     private static Flow flowWithTask(String taskId) {
         return Flow.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.test")
             .tasks(List.of(Return.builder().id(taskId).type(Return.class.getName()).build()))
             .build();
     }

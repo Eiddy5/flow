@@ -30,7 +30,7 @@ public class StatefulTriggerService {
     }
 
     public static Map<String, Entry> readState(RunContext runContext, String key, Optional<Duration> ttl) {
-        try (var input = runContext.storage().getFile(stateUri(runContext.flowInfo().namespace(), key))) {
+        try (var input = runContext.storage().getFile(stateUri(runContext.flowInfo().id(), key))) {
             Cursor cursor = JacksonMapper.ofJson().readValue(input, Cursor.class);
             Instant now = Instant.now();
             if (cursor.expiresAt() != null && !cursor.expiresAt().isAfter(now)) {
@@ -52,15 +52,15 @@ public class StatefulTriggerService {
         try {
             Cursor cursor = new Cursor(ttl.map(Instant.now()::plus).orElse(null), List.copyOf(state.values()));
             var bytes = JacksonMapper.ofJson().writeValueAsBytes(cursor);
-            runContext.storage().putFile(new ByteArrayInputStream(bytes), stateUri(runContext.flowInfo().namespace(), key));
+            runContext.storage().putFile(new ByteArrayInputStream(bytes), stateUri(runContext.flowInfo().id(), key));
         } catch (Exception e) {
             runContext.logger().warn("Failed to write state for trigger cursor {}", key, e);
         }
     }
 
-    private static URI stateUri(String namespace, String key) {
+    private static URI stateUri(String flowId, String key) {
         String digest = Hashing.sha256().hashString(key, StandardCharsets.UTF_8).toString();
-        return URI.create(StorageContext.namespaceRootUri(namespace) + "_trigger_state/" + digest + ".json");
+        return URI.create(StorageContext.flowRootUri(flowId) + "_trigger_state/" + digest + ".json");
     }
 
     public static StateUpdate computeAndUpdateState(Map<String, Entry> state, Entry candidate, StatefulTriggerInterface.On on) {
@@ -97,7 +97,7 @@ public class StatefulTriggerService {
         return false;
     }
 
-    public static String defaultKey(String ns, String flowId, String triggerId) {
-        return String.join("_", ns, flowId, triggerId);
+    public static String defaultKey(String flowId, String triggerId) {
+        return String.join("_", flowId, triggerId);
     }
 }

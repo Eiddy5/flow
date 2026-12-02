@@ -22,7 +22,7 @@ public class FromJsonFunction implements FlowFunction {
 
     @Override
     public Map<String, String> getArgumentDefaults() {
-        return Map.of("json", ReadFileFunction.NAME + "('json/namespace/file')");
+        return Map.of("json", ReadFileFunction.NAME + "('json/file')");
     }
 
     @Override

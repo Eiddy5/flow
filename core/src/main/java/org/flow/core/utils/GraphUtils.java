@@ -73,7 +73,7 @@ public class GraphUtils {
                     Collectors.toMap(
                         TriggerState::getTriggerId,
                         Function.identity(),
-                        (a, b) -> a.getNamespace().length() <= b.getNamespace().length() ? a : b
+                        (a, b) -> a
                     )
                 )
             )

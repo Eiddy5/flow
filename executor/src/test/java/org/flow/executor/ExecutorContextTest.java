@@ -22,7 +22,6 @@ class ExecutorContextTest {
             .build();
         var flow = Flow.builder()
             .id("test-flow")
-            .namespace("org.flow.test")
             .tasks(List.of(task))
             .build();
         return Execution.newExecution(flow, Collections.emptyList());

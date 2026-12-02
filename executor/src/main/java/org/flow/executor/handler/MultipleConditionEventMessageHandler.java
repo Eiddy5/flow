@@ -49,7 +49,7 @@ public class MultipleConditionEventMessageHandler implements MessageHandler<Mult
             .forEach(exec ->
             {
                 try {
-                    Create cmd = Create.of(new ExecutionId(exec.getTenantId(), exec.getNamespace(), exec.getFlowId(), exec.getId(), exec.getFlowRevision()))
+                    Create cmd = Create.of(new ExecutionId(exec.getTenantId(), exec.getFlowId(), exec.getId(), exec.getFlowRevision()))
                         .withKind(exec.getKind())
                         .withTrigger(exec.getTrigger())
                         .withLabels(exec.getLabels())

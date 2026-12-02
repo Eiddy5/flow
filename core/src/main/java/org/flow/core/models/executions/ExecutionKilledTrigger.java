@@ -26,15 +26,12 @@ public class ExecutionKilledTrigger extends ExecutionKilled implements TenantInt
     @Builder.Default
     protected String type = "trigger";
 
-    String namespace;
-
     String flowId;
 
     String triggerId;
 
     public boolean isEqual(TriggerId triggerId) {
         return (triggerId.getTenantId() == null || Objects.equals(triggerId.getTenantId(), this.tenantId)) &&
-            triggerId.getNamespace().equals(this.namespace) &&
             triggerId.getFlowId().equals(this.flowId) &&
             triggerId.getTriggerId().equals(this.triggerId);
     }
@@ -43,7 +40,6 @@ public class ExecutionKilledTrigger extends ExecutionKilled implements TenantInt
     public String uid() {
         return IdUtils.fromParts(
             this.getTenantId(),
-            this.getNamespace(),
             this.getFlowId(),
             this.getTriggerId()
         );

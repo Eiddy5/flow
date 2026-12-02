@@ -43,7 +43,6 @@ final class SchedulableExecutionFactory {
         Execution execution = Execution.builder()
             .id(runContext.getTriggerExecutionId())
             .tenantId(triggerContext.getTenantId())
-            .namespace(triggerContext.getNamespace())
             .flowId(triggerContext.getFlowId())
             .flowRevision(conditionContext.getFlow().getRevision())
             .variables(conditionContext.getFlow().getVariables()) // TODO needed ??

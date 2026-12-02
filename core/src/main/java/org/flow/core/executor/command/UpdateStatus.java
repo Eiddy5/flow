@@ -9,7 +9,6 @@ import org.flow.core.models.flows.State;
 import jakarta.annotation.Nullable;
 
 public record UpdateStatus(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -19,7 +18,6 @@ public record UpdateStatus(String tenantId,
     public static UpdateStatus from(Execution execution, State.Type state) {
         return new UpdateStatus(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -30,6 +28,6 @@ public record UpdateStatus(String tenantId,
     }
 
     public UpdateStatus withOperationId(String operationId) {
-        return new UpdateStatus(tenantId, namespace, flowId, executionId, timestamp, eventId, state, operationId);
+        return new UpdateStatus(tenantId, flowId, executionId, timestamp, eventId, state, operationId);
     }
 }

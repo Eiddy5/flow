@@ -32,7 +32,7 @@ import lombok.experimental.SuperBuilder;
 @Schema(
     title = "Purge execution and trigger logs.",
     description = """
-        Deletes logs in bulk by namespace/flow/execution filters and optional level/date ranges. Requires namespace authorization when targeting other namespaces.
+        Deletes logs in bulk by flow/execution filters and optional level/date ranges.
 
         For performance, use this instead of per-execution deletions; consider keeping ERROR logs by filtering `logLevels`."""
 )
@@ -43,7 +43,6 @@ import lombok.experimental.SuperBuilder;
             full = true,
             code = """
                     id: purge
-                    namespace: system
 
                     tasks:
                       - id: purge_logs
@@ -56,7 +55,6 @@ import lombok.experimental.SuperBuilder;
             full = true,
             code = """
                     id: purge
-                    namespace: system
 
                     tasks:
                       - id: purge
@@ -73,14 +71,7 @@ import lombok.experimental.SuperBuilder;
 )
 public class PurgeLogs extends Task implements RunnableTask<PurgeLogs.Output>, SystemTask {
     @Schema(
-        title = "Namespace of logs that need to be purged",
-        description = "If `flowId` isn't provided, this is a namespace prefix, else the namespace of the flow."
-    )
-    private Property<String> namespace;
-
-    @Schema(
-        title = "The flow ID of the logs to be purged",
-        description = "You need to provide the `namespace` property if you want to purge flow logs."
+        title = "The flow ID of the logs to be purged"
     )
     private Property<String> flowId;
 
@@ -126,14 +117,7 @@ public class PurgeLogs extends Task implements RunnableTask<PurgeLogs.Output>, S
     public Output run(RunContext runContext) throws Exception {
         ExecutionLogService logService = ((DefaultRunContext) runContext).services().additionalService(ExecutionLogService.class);
 
-        // validate that this namespace is authorized on the target namespace / all namespaces
         var flowInfo = runContext.flowInfo();
-        if (namespace == null) {
-            runContext.acl().allowAllNamespaces().check();
-        } else if (!flowInfo.namespace().equals(runContext.render(namespace).as(String.class).orElse(null))) {
-            runContext.acl().allowNamespace(runContext.render(namespace).as(String.class).orElse(null)).check();
-        }
-
         var logLevelsRendered = runContext.render(this.logLevels).asList(Level.class);
         var renderedDate = runContext.render(startDate).as(String.class).orElse(null);
         boolean execLogs = runContext.render(purgeExecutionLogs).as(Boolean.class).orElse(true);
@@ -141,7 +125,6 @@ public class PurgeLogs extends Task implements RunnableTask<PurgeLogs.Output>, S
 
         var purgeResult = logService.purge(
             flowInfo.tenantId(),
-            runContext.render(namespace).as(String.class).orElse(null),
             runContext.render(flowId).as(String.class).orElse(null),
             runContext.render(executionId).as(String.class).orElse(null),
             logLevelsRendered.isEmpty() ? null : logLevelsRendered,

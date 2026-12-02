@@ -140,47 +140,38 @@ abstract public class PluginUtilsService {
     }
 
     /**
-     * This helper method will allow gathering the execution information from a task parameters:
+     * This helper method will allow gathering the execution information from task parameters:
      * - If executionId is null, it is fetched from the runContext variables (a.k.a. current execution).
-     * - If executionId is not null but namespace and flowId are null, namespace and flowId will be fetched from the runContext variables.
-     * - Otherwise, all params must be set
-     * It will then check that the namespace is allowed to access the target namespace.
+     * - If executionId is not null but flowId is null, flowId will be fetched from the runContext variables.
+     * - Otherwise, flowId must be rendered.
      * <p>
      * It will throw IllegalArgumentException for any incompatible set of variables.
      */
     @SuppressWarnings("unchecked")
-    public static ExecutionInfo executionFromTaskParameters(RunContext runContext, String namespace, String flowId, String executionId) throws IllegalVariableEvaluationException {
+    public static ExecutionInfo executionFromTaskParameters(RunContext runContext, String flowId, String executionId) throws IllegalVariableEvaluationException {
         var flowInfo = runContext.flowInfo();
 
         String realTenantId = flowInfo.tenantId();
         String realExecutionId;
-        String realNamespace;
         String realFlowId;
         if (executionId != null) {
             realExecutionId = runContext.render(executionId);
 
-            if (namespace != null && flowId != null) {
-                realNamespace = runContext.render(namespace);
+            if (flowId != null) {
                 realFlowId = runContext.render(flowId);
-                // validate that the flow exists: a.k.a access is authorized by this namespace
-                runContext.acl().allowNamespace(realNamespace).check();
-            } else if (namespace != null || flowId != null) {
-                throw new IllegalArgumentException("Both `namespace` and `flowId` must be set when `executionId` is set.");
             } else {
-                realNamespace = flowInfo.namespace();
                 realFlowId = flowInfo.id();
             }
 
         } else {
-            if (namespace != null || flowId != null) {
-                throw new IllegalArgumentException("`namespace` and `flowId` should only be set when `executionId` is set.");
+            if (flowId != null) {
+                throw new IllegalArgumentException("`flowId` should only be set when `executionId` is set.");
             }
             realExecutionId = (String) new HashMap<>((Map<String, Object>) runContext.getVariables().get("execution")).get("id");
-            realNamespace = flowInfo.namespace();
             realFlowId = flowInfo.id();
         }
 
-        return new ExecutionInfo(realTenantId, realNamespace, realFlowId, realExecutionId);
+        return new ExecutionInfo(realTenantId, realFlowId, realExecutionId);
     }
 
     /**
@@ -252,6 +243,6 @@ abstract public class PluginUtilsService {
         createInputFilesInternal(runContext, workingDirectory, inputFiles, Map.of(), false);
     }
 
-    public record ExecutionInfo(String tenantId, String namespace, String flowId, String id) {
+    public record ExecutionInfo(String tenantId, String flowId, String id) {
     }
 }

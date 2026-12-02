@@ -31,7 +31,7 @@ public final class ExecutionService {
         Map<String, Object> templateRenderMap = new HashMap<>();
         templateRenderMap.put("duration", executionContext.state().humanDuration());
         templateRenderMap.put("startDate", executionContext.state().startDate());
-        templateRenderMap.put("link", uriProvider.executionUrl(executionContext.tenantId(), executionContext.namespace(), executionContext.flowId(), executionContext.id()));
+        templateRenderMap.put("link", uriProvider.executionUrl(executionContext.tenantId(), executionContext.flowId(), executionContext.id()));
         templateRenderMap.put("execution", JacksonMapper.toMap(executionContext));
 
         runContext.render(executionInterface.getCustomMessage())
@@ -61,7 +61,6 @@ public final class ExecutionService {
 
         return new ExecutionContext(
             (String) executionMap.get("tenantId"),
-            (String) triggerVar.get("namespace"),
             (String) triggerVar.get("flowId"),
             (String) triggerVar.get("executionId"),
             new ExecutionContextState(
@@ -83,7 +82,6 @@ public final class ExecutionService {
 
         return new ExecutionContext(
             (String) flowMap.get("tenantId"),
-            (String) flowMap.get("namespace"),
             (String) flowMap.get("id"),
             (String) executionMap.get("id"),
             new ExecutionContextState(
@@ -119,7 +117,7 @@ public final class ExecutionService {
         return executionId.equals(executionVars.get("id"));
     }
 
-    private record ExecutionContext(String tenantId, String namespace, String flowId, String id, ExecutionContextState state, ExecutionContextTask firstFailed, ExecutionContextTask lastTask) {
+    private record ExecutionContext(String tenantId, String flowId, String id, ExecutionContextState state, ExecutionContextTask firstFailed, ExecutionContextTask lastTask) {
     }
 
     private record ExecutionContextState(String current, String startDate, String endDate) {

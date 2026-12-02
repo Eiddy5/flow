@@ -76,31 +76,17 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
     }
 
     /**
-     * Setter for <code>flows.namespace</code>.
-     */
-    public void setNamespace(String value) {
-        set(4, value);
-    }
-
-    /**
-     * Getter for <code>flows.namespace</code>.
-     */
-    public String getNamespace() {
-        return (String) get(4);
-    }
-
-    /**
      * Setter for <code>flows.revision</code>.
      */
     public void setRevision(Integer value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>flows.revision</code>.
      */
     public Integer getRevision() {
-        return (Integer) get(5);
+        return (Integer) get(4);
     }
 
     /**
@@ -113,7 +99,7 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
      */
     @Deprecated
     public void setFulltext(Object value) {
-        set(6, value);
+        set(5, value);
     }
 
     /**
@@ -126,77 +112,77 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
      */
     @Deprecated
     public Object getFulltext() {
-        return get(6);
+        return get(5);
     }
 
     /**
      * Setter for <code>flows.source_code</code>.
      */
     public void setSourceCode(String value) {
-        set(7, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>flows.source_code</code>.
      */
     public String getSourceCode() {
-        return (String) get(7);
+        return (String) get(6);
     }
 
     /**
      * Setter for <code>flows.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(8, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>flows.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(8);
+        return (String) get(7);
     }
 
     /**
      * Setter for <code>flows.updated</code>.
      */
     public void setUpdated(String value) {
-        set(9, value);
+        set(8, value);
     }
 
     /**
      * Getter for <code>flows.updated</code>.
      */
     public String getUpdated() {
-        return (String) get(9);
+        return (String) get(8);
     }
 
     /**
      * Setter for <code>flows.draft</code>.
      */
     public void setDraft(Boolean value) {
-        set(10, value);
+        set(9, value);
     }
 
     /**
      * Getter for <code>flows.draft</code>.
      */
     public Boolean getDraft() {
-        return (Boolean) get(10);
+        return (Boolean) get(9);
     }
 
     /**
      * Setter for <code>flows.disabled</code>.
      */
     public void setDisabled(Boolean value) {
-        set(11, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>flows.disabled</code>.
      */
     public Boolean getDisabled() {
-        return (Boolean) get(11);
+        return (Boolean) get(10);
     }
 
     // -------------------------------------------------------------------------
@@ -222,14 +208,13 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
     /**
      * Create a detached, initialised FlowsRecord
      */
-    public FlowsRecord(String key, JSONB value, Boolean deleted, String id, String namespace, Integer revision, Object fulltext, String sourceCode, String tenantId, String updated, Boolean draft, Boolean disabled) {
+    public FlowsRecord(String key, JSONB value, Boolean deleted, String id, Integer revision, Object fulltext, String sourceCode, String tenantId, String updated, Boolean draft, Boolean disabled) {
         super(FlowsTable.FLOWS);
 
         setKey(key);
         setValue(value);
         setDeleted(deleted);
         setId(id);
-        setNamespace(namespace);
         setRevision(revision);
         setFulltext(fulltext);
         setSourceCode(sourceCode);
@@ -252,7 +237,6 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
             setValue(value.value);
             setDeleted(value.deleted);
             setId(value.id);
-            setNamespace(value.namespace);
             setRevision(value.revision);
             setFulltext(value.fulltext);
             setSourceCode(value.sourceCode);
@@ -269,7 +253,6 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
         object.value = getValue();
         object.deleted = getDeleted();
         object.id = getId();
-        object.namespace = getNamespace();
         object.revision = getRevision();
         object.fulltext = getFulltext();
         object.sourceCode = getSourceCode();
@@ -291,7 +274,6 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
         pojo.value = getValue();
         pojo.deleted = getDeleted();
         pojo.id = getId();
-        pojo.namespace = getNamespace();
         pojo.revision = getRevision();
         pojo.fulltext = getFulltext();
         pojo.sourceCode = getSourceCode();

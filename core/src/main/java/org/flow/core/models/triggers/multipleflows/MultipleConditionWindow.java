@@ -18,8 +18,6 @@ import lombok.Value;
 public class MultipleConditionWindow implements HasUID {
     String tenantId;
 
-    String namespace;
-
     String flowId;
 
     String conditionId;
@@ -32,13 +30,12 @@ public class MultipleConditionWindow implements HasUID {
 
     Map<String, Object> outputs;
 
-    /** {@inheritDoc **/
+    /** {@inheritDoc} **/
     @Override
     @JsonIgnore
     public String uid() {
         return IdUtils.fromParts(
             this.tenantId,
-            this.namespace,
             this.flowId,
             this.conditionId
         );
@@ -47,7 +44,6 @@ public class MultipleConditionWindow implements HasUID {
     public static String uid(FlowId flow, String conditionId) {
         return IdUtils.fromParts(
             flow.getTenantId(),
-            flow.getNamespace(),
             flow.getId(),
             conditionId
         );
@@ -72,7 +68,6 @@ public class MultipleConditionWindow implements HasUID {
 
         return new MultipleConditionWindow(
             this.tenantId,
-            this.namespace,
             this.flowId,
             this.conditionId,
             this.start,
@@ -83,11 +78,10 @@ public class MultipleConditionWindow implements HasUID {
     }
 
     /**
-     * Stores the outputs of an execution that satisfied a condition of this window, under its namespace and flow ID,
+     * Stores the outputs of an execution that satisfied a condition of this window, under its flow ID,
      * replacing the ones of a previous execution of the same flow.
      */
-    @SuppressWarnings("unchecked")
-    public MultipleConditionWindow withOutputs(String executionNamespace, String executionFlowId, Map<String, Object> executionOutputs) {
+    public MultipleConditionWindow withOutputs(String executionFlowId, Map<String, Object> executionOutputs) {
         if (executionOutputs == null || executionOutputs.isEmpty()) {
             return this;
         }
@@ -97,16 +91,10 @@ public class MultipleConditionWindow implements HasUID {
             finalOutputs.putAll(outputs);
         }
 
-        Map<String, Object> namespaceOutputs = new HashMap<>();
-        if (finalOutputs.get(executionNamespace) instanceof Map<?, ?> existing) {
-            namespaceOutputs.putAll((Map<String, Object>) existing);
-        }
-        namespaceOutputs.put(executionFlowId, executionOutputs);
-        finalOutputs.put(executionNamespace, namespaceOutputs);
+        finalOutputs.put(executionFlowId, executionOutputs);
 
         return new MultipleConditionWindow(
             this.tenantId,
-            this.namespace,
             this.flowId,
             this.conditionId,
             this.start,

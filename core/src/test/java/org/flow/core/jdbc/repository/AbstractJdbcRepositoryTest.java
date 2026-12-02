@@ -28,7 +28,6 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
     @Test
     void defaultConditions() {
         Map<QueryFilter.Field, Field<String>> columns = Map.of(
-            QueryFilter.Field.NAMESPACE, Tables.EXECUTIONS.NAMESPACE,
             QueryFilter.Field.FLOW_ID, Tables.EXECUTIONS.FLOW_ID,
             QueryFilter.Field.ID, Tables.EXECUTIONS.ID,
             QueryFilter.Field.KIND, Tables.EXECUTIONS.KIND,
@@ -69,13 +68,13 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
         ExecutionsTable configuredTable = Tables.EXECUTIONS.rename(DSL.name("flow_schema", "Execution Rows"));
         generatedTable = configuredTable;
 
-        assertThat(getColumnField(QueryFilter.Field.NAMESPACE)).isSameAs(configuredTable.NAMESPACE);
+        assertThat(getColumnField(QueryFilter.Field.FLOW_ID)).isSameAs(configuredTable.FLOW_ID);
         assertThat(keyField()).isSameAs(configuredTable.KEY);
         assertThat(valueField()).isSameAs(configuredTable.VALUE);
         assertThat(tenantIdField()).isSameAs(configuredTable.TENANT_ID);
         assertThat(deletedField()).isSameAs(configuredTable.DELETED);
-        assertThat(getConditionOnField(QueryFilter.Field.NAMESPACE, "team", QueryFilter.Op.EQUALS, null))
-            .isEqualTo(configuredTable.NAMESPACE.eq("team"));
+        assertThat(getConditionOnField(QueryFilter.Field.FLOW_ID, "team", QueryFilter.Op.EQUALS, null))
+            .isEqualTo(configuredTable.FLOW_ID.eq("team"));
     }
 
     @Test
@@ -108,25 +107,25 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
     @Test
     void shouldUseIsNullWhenEqualsValueIsNull() {
         // Given
-        Field<String> column = Tables.EXECUTIONS.NAMESPACE;
+        Field<String> column = Tables.EXECUTIONS.FLOW_ID;
 
         // When / Then — EQUALS null must generate IS NULL, not col = NULL
-        assertThat(this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.EQUALS, null))
+        assertThat(this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.EQUALS, null))
             .isEqualTo(column.isNull());
 
         // When / Then — NOT_EQUALS null must generate IS NOT NULL
-        assertThat(this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.NOT_EQUALS, null))
+        assertThat(this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.NOT_EQUALS, null))
             .isEqualTo(column.isNotNull());
     }
 
     @Test
     void shouldThrowWhenNullValueIsUsedWithGreaterThanOrLessThan() {
         // Given / When / Then
-        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.GREATER_THAN, null))
+        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.GREATER_THAN, null))
             .isInstanceOf(InvalidQueryFiltersException.class)
             .hasMessageContaining("GREATER_THAN operation requires a non-null value");
 
-        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.LESS_THAN, null))
+        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.LESS_THAN, null))
             .isInstanceOf(InvalidQueryFiltersException.class)
             .hasMessageContaining("LESS_THAN operation requires a non-null value");
     }
@@ -134,11 +133,11 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
     @Test
     void shouldThrowWhenNullValueIsUsedWithInOrNotIn() {
         // Given / When / Then
-        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.IN, null))
+        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.IN, null))
             .isInstanceOf(InvalidQueryFiltersException.class)
             .hasMessageContaining("IN operation requires a non-null value");
 
-        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.NAMESPACE, null, QueryFilter.Op.NOT_IN, null))
+        assertThatThrownBy(() -> this.getConditionOnField(QueryFilter.Field.FLOW_ID, null, QueryFilter.Op.NOT_IN, null))
             .isInstanceOf(InvalidQueryFiltersException.class)
             .hasMessageContaining("NOT_IN operation requires a non-null value");
     }
@@ -149,7 +148,7 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
 
         assertThatThrownBy(
             () -> this.getConditionOnField(
-                QueryFilter.Field.NAMESPACE,
+                QueryFilter.Field.FLOW_ID,
                 invalidValue,
                 QueryFilter.Op.STARTS_WITH,
                 null
@@ -164,18 +163,18 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
         // Given — a value containing SQL LIKE metacharacters
         String wildcardValue = "%";
         String underscoreValue = "_";
-        Field<String> column = Tables.EXECUTIONS.NAMESPACE;
+        Field<String> column = Tables.EXECUTIONS.FLOW_ID;
 
         // When / Then — CONTAINS: metacharacter must be escaped, not treated as a wildcard
-        assertThat(this.getConditionOnField(QueryFilter.Field.NAMESPACE, wildcardValue, QueryFilter.Op.CONTAINS, null))
+        assertThat(this.getConditionOnField(QueryFilter.Field.FLOW_ID, wildcardValue, QueryFilter.Op.CONTAINS, null))
             .isEqualTo(column.contains(wildcardValue));
 
         // When / Then — STARTS_WITH: % in value must not produce an open-ended match
-        assertThat(this.getConditionOnField(QueryFilter.Field.NAMESPACE, wildcardValue, QueryFilter.Op.STARTS_WITH, null))
+        assertThat(this.getConditionOnField(QueryFilter.Field.FLOW_ID, wildcardValue, QueryFilter.Op.STARTS_WITH, null))
             .isEqualTo(column.startsWith(wildcardValue));
 
         // When / Then — ENDS_WITH: _ in value must not act as a single-char wildcard
-        assertThat(this.getConditionOnField(QueryFilter.Field.NAMESPACE, underscoreValue, QueryFilter.Op.ENDS_WITH, null))
+        assertThat(this.getConditionOnField(QueryFilter.Field.FLOW_ID, underscoreValue, QueryFilter.Op.ENDS_WITH, null))
             .isEqualTo(column.endsWith(underscoreValue));
     }
 

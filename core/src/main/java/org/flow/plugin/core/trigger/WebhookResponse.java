@@ -12,7 +12,6 @@ import org.flow.core.models.flows.State;
 public record WebhookResponse(
     String tenantId,
     String id,
-    String namespace,
     String flowId,
     Integer flowRevision,
     ExecutionTrigger trigger,
@@ -30,7 +29,6 @@ public record WebhookResponse(
         return new WebhookResponse(
             execution.getTenantId(),
             execution.getId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getFlowRevision(),
             execution.getTrigger(),

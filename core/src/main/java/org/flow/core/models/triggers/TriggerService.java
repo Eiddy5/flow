@@ -125,7 +125,6 @@ public abstract class TriggerService {
         List<Label> executionLabels = buildLabels(id, trigger, conditionContext, executionTrigger.getVariables());
         return Execution.builder()
             .id(id)
-            .namespace(context.getNamespace())
             .flowId(context.getFlowId())
             .tenantId(context.getTenantId())
             .flowRevision(conditionContext.getFlow().getRevision())

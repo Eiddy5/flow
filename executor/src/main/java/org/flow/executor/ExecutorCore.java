@@ -448,7 +448,7 @@ public class ExecutorCore {
                 !execution.getTrigger().getType().equals(org.flow.plugin.core.trigger.Flow.class.getName()) &&
                 !execution.getTrigger().getType().equals(org.flow.plugin.core.flow.Subflow.class.getName())
         ) {
-            TriggerId triggerId = TriggerId.of(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getTrigger().getId());
+            TriggerId triggerId = TriggerId.of(execution.getTenantId(), execution.getFlowId(), execution.getTrigger().getId());
             triggerEventQueue.send(new TriggerExecutionTerminated(triggerId, execution.getId(), execution.getState().getCurrent()));
         }
     }

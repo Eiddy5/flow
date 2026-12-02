@@ -93,19 +93,18 @@ public class FlowService {
     private FlowMetaStoreInterface flowMetaStore;
 
     /**
-     * 校验并创建当前会话租户的流程，保存后更新触发器和运行缓存。
+     * 校验并创建当前会话租户的流程，自动按会话企业绑定租户，保存后更新触发器和运行缓存。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param flow 带 YAML 源码的流程定义，租户必须与会话一致；保留 draft 标志
+     * @param flow 带 YAML 源码的流程定义，租户将统一按会话企业填充；保留 draft 标志
      * @return 已保存并分配版本的流程
-     * @throws IllegalArgumentException 流程租户不匹配或源码为空
+     * @throws IllegalArgumentException 源码为空
      * @throws FlowProcessingException 定义解析或校验失败
      * @throws QueueException 保存后的运行通知入队失败
      */
     public <S extends Session<U>, U extends SessionUser> FlowWithSource create(S session, GenericFlow flow) throws FlowProcessingException, QueueException {
-        requireFlowTenant(session, flow);
+        GenericFlow boundFlow = bindFlowTenant(session, flow);
         // FIXME validation is done both here and in the repo
-        Objects.requireNonNull(flow, "Cannot create null flow");
-        if (flow.getSource() == null || flow.getSource().isBlank()) {
+        if (boundFlow.getSource() == null || boundFlow.getSource().isBlank()) {
             throw new IllegalArgumentException("Cannot create flow with null or blank source");
         }
 
@@ -113,13 +112,13 @@ public class FlowService {
         // for drafts: they are allowed to be saved invalid and will fail at execution time instead.
         // Use flow.isDraft() (set from the API draft flag) rather than the parsed value,
         // since the draft flag is not part of the YAML source.
-        if (!flow.isDraft()) {
-            FlowWithSource parsed = flowParsingService.parse(flow.getTenantId(), flow.getSource(), true);
+        if (!boundFlow.isDraft()) {
+            FlowWithSource parsed = flowParsingService.parse(boundFlow.getTenantId(), boundFlow.getSource(), true);
             modelValidator.validate(flowParsingService.parseForValidation(parsed));
             throwOnCyclicDependency(parsed);
         }
 
-        FlowWithSource created = flowRepository.create(flow);
+        FlowWithSource created = flowRepository.create(boundFlow);
 
         // Notify the scheduler and flow metastore.
         impactDownstreamConsumers(created);
@@ -128,22 +127,21 @@ public class FlowService {
     }
 
     /**
-     * 从会话租户重新加载旧版本并更新流程，保存后发布运行通知。
+     * 从会话租户重新加载旧版本并更新流程，自动按会话企业绑定租户，保存后发布运行通知。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param flow 待保存定义，租户必须与会话一致；不接受调用方提供旧版本对象
+     * @param flow 待保存定义，租户将统一按会话企业填充；不接受调用方提供旧版本对象
      * @return 保存后的流程版本
-     * @throws IllegalArgumentException 流程租户不匹配或源码为空
+     * @throws IllegalArgumentException 源码为空
      * @throws NoSuchElementException 当前租户不存在目标流程
      * @throws FlowProcessingException 定义解析或校验失败
      * @throws QueueException 保存后的运行通知入队失败
      */
     public <S extends Session<U>, U extends SessionUser> FlowWithSource update(S session, GenericFlow flow) throws FlowProcessingException, QueueException {
-        requireFlowTenant(session, flow);
-        FlowInterface previous = flowRepository.findById(SessionUtil.company(session), flow.getNamespace(), flow.getId(), Optional.empty())
+        GenericFlow boundFlow = bindFlowTenant(session, flow);
+        FlowInterface previous = flowRepository.findById(boundFlow.getTenantId(), boundFlow.getId(), Optional.empty())
             .orElseThrow(() -> new NoSuchElementException("流程不存在"));
         // FIXME validation is done both here and in the repo
-        Objects.requireNonNull(flow, "Cannot create null flow");
-        if (flow.getSource() == null || flow.getSource().isBlank()) {
+        if (boundFlow.getSource() == null || boundFlow.getSource().isBlank()) {
             throw new IllegalArgumentException("Cannot create flow with null or blank source");
         }
         Objects.requireNonNull(previous, "Cannot update a flow with null previous");
@@ -152,13 +150,13 @@ public class FlowService {
         // for drafts: they are allowed to be saved invalid and will fail at execution time instead.
         // Use flow.isDraft() (set from the API draft flag) rather than the parsed value,
         // since the draft flag is not part of the YAML source.
-        if (!flow.isDraft()) {
-            FlowWithSource parsed = flowParsingService.parse(flow.getTenantId(), flow.getSource(), true);
+        if (!boundFlow.isDraft()) {
+            FlowWithSource parsed = flowParsingService.parse(boundFlow.getTenantId(), boundFlow.getSource(), true);
             modelValidator.validate(flowParsingService.parseForValidation(parsed));
             throwOnCyclicDependency(parsed);
         }
 
-        FlowWithSource updated = flowRepository.update(flow, previous);
+        FlowWithSource updated = flowRepository.update(boundFlow, previous);
 
         // impact downstream consumers: topology, scheduler and flow metastore
         impactDownstreamConsumers(updated);
@@ -169,15 +167,14 @@ public class FlowService {
     /**
      * 删除会话租户的指定流程并通知运行组件；目标在服务内部按租户重新查询。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 流程命名空间，不能为 null
      * @param id 流程标识，不能为 null
      * @return 仓储保存的删除版本
      * @throws NoSuchElementException 当前租户不存在目标流程
      * @throws RuntimeException 保存后的运行通知失败
      */
-    public <S extends Session<U>, U extends SessionUser> FlowWithSource delete(S session, String namespace, String id) {
+    public <S extends Session<U>, U extends SessionUser> FlowWithSource delete(S session, String id) {
         SessionUtil.user(session);
-        FlowWithSource flow = flowRepository.findByIdWithSource(SessionUtil.company(session), namespace, id, Optional.empty())
+        FlowWithSource flow = flowRepository.findByIdWithSource(SessionUtil.company(session), id, Optional.empty())
             .orElseThrow(() -> new NoSuchElementException("流程不存在"));
         FlowWithSource deleted = flowRepository.delete(flow);
 
@@ -220,17 +217,19 @@ public class FlowService {
     }
 
     /**
-     * 检查会话和流程对象的租户一致性，不修改传入对象。
+     * 校验会话有效并将流程对象的租户统一绑定为会话企业，不修改传入对象。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param flow 待检查流程，不能为 null
-     * @throws IllegalArgumentException 流程租户与会话不一致
+     * @param flow 待绑定流程，不能为 null
+     * @return 租户已绑定为当前会话企业的流程副本
      */
-    private <S extends Session<U>, U extends SessionUser> void requireFlowTenant(S session, GenericFlow flow) {
+    private <S extends Session<U>, U extends SessionUser> GenericFlow bindFlowTenant(S session, GenericFlow flow) {
         SessionUtil.user(session);
-        Objects.requireNonNull(flow, "flow");
-        if (!SessionUtil.company(session).equals(flow.getTenantId())) {
-            throw new IllegalArgumentException("流程租户与 Session 不一致");
+        Objects.requireNonNull(flow, "Cannot create null flow");
+        String tenantId = SessionUtil.company(session);
+        if (tenantId.equals(flow.getTenantId())) {
+            return flow;
         }
+        return flow.toBuilder().tenantId(tenantId).build();
     }
 
     // overridden in EE
@@ -243,7 +242,7 @@ public class FlowService {
     }
 
     private void recomputeTriggers(FlowWithSource flow) {
-        var previous = flow.getRevision() <= 1 ? null : flowRepository.findById(flow.getTenantId(), flow.getNamespace(), flow.getId(), Optional.of(flow.getRevision() - 1)).orElse(null);
+        var previous = flow.getRevision() <= 1 ? null : flowRepository.findById(flow.getTenantId(), flow.getId(), Optional.of(flow.getRevision() - 1)).orElse(null);
 
         // If the previous revision was soft-deleted, the scheduler already dropped its
         // trigger state on TriggerDeleted. Re-creating the flow must emit TriggerCreated
@@ -349,9 +348,8 @@ public class FlowService {
                     }
                 } catch (IllegalVariableEvaluationException e) {
                     log.debug(
-                        "[tenant: {}] [namespace: {}] [flow: {}] Failed to evaluate check condition. Cause.: {}",
+                        "[tenant: {}] [flow: {}] Failed to evaluate check condition. Cause.: {}",
                         flow.getTenantId(),
-                        flow.getNamespace(),
                         flow.getId(),
                         e.getMessage(),
                         e
@@ -394,7 +392,7 @@ public class FlowService {
 
                 Integer sentRevision = flow.getRevision();
                 if (sentRevision != null) {
-                    Integer lastRevision = Optional.ofNullable(flowRepository.lastRevision(tenantId, flow.getNamespace(), flow.getId())).orElse(0);
+                    Integer lastRevision = Optional.ofNullable(flowRepository.lastRevision(tenantId, flow.getId())).orElse(0);
                     constraintsBuilder.outdated(!sentRevision.equals(lastRevision + 1));
                 }
 
@@ -403,7 +401,6 @@ public class FlowService {
                 constraintsBuilder.warnings(warnings(parsedFlow, tenantId));
                 constraintsBuilder.infos(relocations(source).stream().map(relocation -> relocation.from() + " is replaced by " + relocation.to()).toList());
                 constraintsBuilder.flow(flow.getId());
-                constraintsBuilder.namespace(flow.getNamespace());
 
                 modelValidator.validate(parsedFlow);
                 throwOnCyclicDependency(parsedFlow);
@@ -458,7 +455,6 @@ public class FlowService {
 
         Optional<FlowWithSource> maybeExisting = flowRepository.findByIdWithSource(
             flow.getTenantId(),
-            flow.getNamespace(),
             flow.getId(),
             Optional.empty(),
             true
@@ -490,17 +486,6 @@ public class FlowService {
     /**
      * 按会话租户查询流程，其他租户的数据不在返回范围内。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 查询选择条件，不能为 null
-     * @return 匹配的流程；无匹配时为空结果
-     */
-    public <S extends Session<U>, U extends SessionUser> List<FlowWithSource> findByNamespaceWithSource(S session, String namespace) {
-        SessionUtil.user(session);
-        return flowRepository.findByNamespaceWithSource(SessionUtil.company(session), namespace);
-    }
-
-    /**
-     * 按会话租户查询流程，其他租户的数据不在返回范围内。
-     * @param session 具有企业和操作者的宿主会话，不能为 null
      * @return 匹配的流程；无匹配时为空结果
      */
     public <S extends Session<U>, U extends SessionUser> List<Flow> findAll(S session) {
@@ -511,37 +496,24 @@ public class FlowService {
     /**
      * 按会话租户查询流程，其他租户的数据不在返回范围内。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 查询选择条件，不能为 null
-     * @return 匹配的流程；无匹配时为空结果
-     */
-    public <S extends Session<U>, U extends SessionUser> List<Flow> findByNamespace(S session, String namespace) {
-        SessionUtil.user(session);
-        return flowRepository.findByNamespace(SessionUtil.company(session), namespace);
-    }
-
-    /**
-     * 按会话租户查询流程，其他租户的数据不在返回范围内。
-     * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 查询选择条件，不能为 null
      * @param flowId 查询选择条件，不能为 null
      * @return 匹配的流程；无匹配时为空结果
      */
-    public <S extends Session<U>, U extends SessionUser> Optional<Flow> findById(S session, String namespace, String flowId) {
+    public <S extends Session<U>, U extends SessionUser> Optional<Flow> findById(S session, String flowId) {
         SessionUtil.user(session);
-        return flowRepository.findById(SessionUtil.company(session), namespace, flowId);
+        return flowRepository.findById(SessionUtil.company(session), flowId);
     }
 
     /**
      * 查询会话租户指定流程的版本。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 流程命名空间，不能为 null
      * @param flowId 流程标识，不能为 null
      * @param revision 指定版本，null 表示最新版本
      * @return 匹配流程；当前租户无匹配时为空
      */
-    public <S extends Session<U>, U extends SessionUser> Optional<Flow> findById(S session, String namespace, String flowId, Integer revision) {
+    public <S extends Session<U>, U extends SessionUser> Optional<Flow> findById(S session, String flowId, Integer revision) {
         SessionUtil.user(session);
-        return flowRepository.findById(SessionUtil.company(session), namespace, flowId, Optional.ofNullable(revision));
+        return flowRepository.findById(SessionUtil.company(session), flowId, Optional.ofNullable(revision));
     }
 
     public Stream<FlowInterface> keepLastVersion(Stream<FlowInterface> stream) {
@@ -648,20 +620,19 @@ public class FlowService {
         {
             String regex = ".*\\{\\{.+}}.*"; // regex to check if string contains pebble
             String subflowId = subflow.getFlowId();
-            String namespace = subflow.getNamespace();
-            if ((subflowId != null && subflowId.matches(regex)) || (namespace != null && namespace.matches(regex))) {
+            if (subflowId != null && subflowId.matches(regex)) {
                 return;
             }
-            if (subflowId == null || namespace == null) {
+            if (subflowId == null) {
                 // those fields are mandatory so the mandatory validation will apply
                 return;
             }
-            Optional<Flow> optional = flowRepository.findById(tenantId, subflow.getNamespace(), subflow.getFlowId());
+            Optional<Flow> optional = flowRepository.findById(tenantId, subflow.getFlowId());
 
             if (optional.isEmpty()) {
-                violations.add("The subflow '" + subflow.getFlowId() + "' not found in namespace '" + subflow.getNamespace() + "'.");
+                violations.add("The subflow '" + subflow.getFlowId() + "' not found.");
             } else if (optional.get().isDisabled()) {
-                violations.add("The subflow '" + subflow.getFlowId() + "' is disabled in namespace '" + subflow.getNamespace() + "'.");
+                violations.add("The subflow '" + subflow.getFlowId() + "' is disabled.");
             }
         });
 
@@ -732,23 +703,23 @@ public class FlowService {
     /**
      * Adds every unconditional Subflow-task and Flow-trigger {@code dependsOn} edge {@code flow}
      * contributes to the cross-flow graph, keyed by {@link FlowInterface#uidWithoutRevision()}, and
-     * records a {@code namespace.id} display name for each node touched.
+     * records the flow id as display name for each node touched.
      */
     private static void addUnconditionalEdges(Flow flow, Map<String, List<String>> edges, Map<String, String> displayNames) {
         String from = flow.uidWithoutRevision();
-        displayNames.put(from, flow.getNamespace() + "." + flow.getId());
+        displayNames.put(from, flow.getId());
 
         flow.allTasksWithChilds().stream()
             .filter(task -> task instanceof ExecutableTask<?>)
             .filter(FlowService::isUnconditionalSubflowTask)
             .map(task -> ((ExecutableTask<?>) task).subflowId())
-            .filter(subflowId -> subflowId.namespace() != null && subflowId.flowId() != null)
-            .filter(subflowId -> !PebbleUtil.containsOpeningBlockDelimiter(subflowId.namespace()) && !PebbleUtil.containsOpeningBlockDelimiter(subflowId.flowId()))
+            .filter(subflowId -> subflowId.flowId() != null)
+            .filter(subflowId -> !PebbleUtil.containsOpeningBlockDelimiter(subflowId.flowId()))
             .forEach(subflowId ->
             {
-                String to = FlowId.uidWithoutRevision(flow.getTenantId(), subflowId.namespace(), subflowId.flowId());
+                String to = FlowId.uidWithoutRevision(flow.getTenantId(), subflowId.flowId());
                 edges.computeIfAbsent(from, k -> new ArrayList<>()).add(to);
-                displayNames.putIfAbsent(to, subflowId.namespace() + "." + subflowId.flowId());
+                displayNames.putIfAbsent(to, subflowId.flowId());
             });
 
         ListUtils.emptyOnNull(flow.getTriggers()).stream()
@@ -757,12 +728,12 @@ public class FlowService {
             .filter(FlowService::isUnconditionalFlowTrigger)
             .flatMap(trigger -> ListUtils.emptyOnNull(trigger.getDependsOn()).stream())
             .filter(FlowService::isUnconditionalDependency)
-            .filter(dependency -> dependency.getNamespace() != null && dependency.getFlowId() != null)
+            .filter(dependency -> dependency.getFlowId() != null)
             .forEach(dependency ->
             {
-                String depFrom = FlowId.uidWithoutRevision(flow.getTenantId(), dependency.getNamespace(), dependency.getFlowId());
+                String depFrom = FlowId.uidWithoutRevision(flow.getTenantId(), dependency.getFlowId());
                 edges.computeIfAbsent(depFrom, k -> new ArrayList<>()).add(from);
-                displayNames.putIfAbsent(depFrom, dependency.getNamespace() + "." + dependency.getFlowId());
+                displayNames.putIfAbsent(depFrom, dependency.getFlowId());
             });
     }
 
@@ -1003,34 +974,21 @@ public class FlowService {
         return source + String.format("\ndisabled: %s", disabled);
     }
 
-    // Used in Git plugin
-    /**
-     * 按会话租户查询流程，其他租户的数据不在返回范围内。
-     * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespacePrefix 查询选择条件，不能为 null
-     * @return 匹配的流程；无匹配时为空结果
-     */
-    public <S extends Session<U>, U extends SessionUser> List<Flow> findByNamespacePrefix(S session, String namespacePrefix) {
-        SessionUtil.user(session);
-        return flowRepository.findByNamespacePrefix(SessionUtil.company(session), namespacePrefix);
-    }
-
     /**
      * 在会话租户中选择可执行流程；未指定版本时排除草稿。
      * @param session 具有企业和操作者的宿主会话，不能为 null
-     * @param namespace 流程命名空间，不能为 null
      * @param id 流程标识，不能为 null
      * @param revision 指定版本，empty 表示最新可执行版本，不能为 null
      * @return 选中的可执行流程
      * @throws NoSuchElementException 流程不存在或已删除
      * @throws IllegalStateException 流程禁用或定义无效
      */
-    public <S extends Session<U>, U extends SessionUser> Flow getFlowIfExecutableOrThrow(S session, String namespace, String id, Optional<Integer> revision) {
+    public <S extends Session<U>, U extends SessionUser> Flow getFlowIfExecutableOrThrow(S session, String id, Optional<Integer> revision) {
         SessionUtil.user(session);
         String tenant = SessionUtil.company(session);
         if (revision.isPresent()) {
             // For a specific revision, check if the flow has not been deleted: the deletion will only occur on the last revision.
-            Optional<Flow> latest = flowRepository.findByIdWithoutAcl(tenant, namespace, id, Optional.empty());
+            Optional<Flow> latest = flowRepository.findByIdWithoutAcl(tenant, id, Optional.empty());
             if (latest.isEmpty() || latest.get().isDeleted()) {
                 throw new NoSuchElementException("Requested Flow is not found.");
             }
@@ -1039,8 +997,8 @@ public class FlowService {
         // When no revision is specified, we resolve to the latest non-draft revision: drafts are
         // only executable when the caller passes the revision explicitly.
         Optional<Flow> optional = revision.isPresent()
-            ? flowRepository.findByIdWithoutAcl(tenant, namespace, id, revision)
-            : flowRepository.findByIdForExecutionWithoutAcl(tenant, namespace, id);
+            ? flowRepository.findByIdWithoutAcl(tenant, id, revision)
+            : flowRepository.findByIdForExecutionWithoutAcl(tenant, id);
         // A delete appends a revision flagged deleted, so the tombstone is reachable only through
         // an explicit revision; the no-revision lookup above already filters it out.
         if (optional.isEmpty() || optional.get().isDeleted()) {

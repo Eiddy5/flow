@@ -16,7 +16,6 @@ import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.models.triggers.TriggerId;
 import org.flow.core.queues.event.DispatchEvent;
 import org.flow.core.utils.IdUtils;
-import org.flow.core.validations.TenantId;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -30,11 +29,7 @@ import lombok.Value;
 @Builder(toBuilder = true)
 public class LogEntry implements TenantInterface, DispatchEvent {
     @Hidden
-    @TenantId
     String tenantId;
-
-    @NotNull
-    String namespace;
 
     @NotNull
     String flowId;
@@ -93,7 +88,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     public static LogEntry of(Execution execution) {
         return LogEntry.builder()
             .tenantId(execution.getTenantId())
-            .namespace(execution.getNamespace())
             .flowId(execution.getFlowId())
             .executionId(execution.getId())
             .executionKind(execution.getKind())
@@ -103,7 +97,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     public static LogEntry of(ExecutionId executionId, ExecutionKind executionKind) {
         return LogEntry.builder()
             .tenantId(executionId.tenantId())
-            .namespace(executionId.namespace())
             .flowId(executionId.flowId())
             .executionId(executionId.executionId())
             .executionKind(executionKind)
@@ -113,7 +106,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     public static LogEntry of(TaskRun taskRun, ExecutionKind executionKind) {
         return LogEntry.builder()
             .tenantId(taskRun.getTenantId())
-            .namespace(taskRun.getNamespace())
             .flowId(taskRun.getFlowId())
             .taskId(taskRun.getTaskId())
             .executionId(taskRun.getExecutionId())
@@ -126,7 +118,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     public static LogEntry of(FlowId flow, AbstractTrigger abstractTrigger) {
         return LogEntry.builder()
             .tenantId(flow.getTenantId())
-            .namespace(flow.getNamespace())
             .flowId(flow.getId())
             .triggerId(abstractTrigger.getId())
             .executionId(abstractTrigger.getId())
@@ -136,7 +127,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     public static LogEntry of(TriggerId trigger, AbstractTrigger abstractTrigger) {
         return LogEntry.builder()
             .tenantId(trigger.getTenantId())
-            .namespace(trigger.getNamespace())
             .flowId(trigger.getFlowId())
             .triggerId(abstractTrigger.getId())
             .executionId(abstractTrigger.getId())
@@ -161,7 +151,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
         Map<String, String> map = Stream
             .of(
                 new AbstractMap.SimpleEntry<>("tenantId", this.tenantId),
-                new AbstractMap.SimpleEntry<>("namespace", this.namespace),
                 new AbstractMap.SimpleEntry<>("flowId", this.flowId),
                 new AbstractMap.SimpleEntry<>("taskId", this.taskId),
                 new AbstractMap.SimpleEntry<>("executionId", this.executionId),

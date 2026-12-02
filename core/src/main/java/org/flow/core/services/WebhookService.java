@@ -140,7 +140,6 @@ public class WebhookService {
             // under this execution; it is only null for a context built without one.
             .id(Optional.ofNullable(context.executionId()).orElseGet(IdUtils::create))
             .tenantId(context.flow().getTenantId())
-            .namespace(context.flow().getNamespace())
             .flowId(context.flow().getId())
             .flowRevision(context.flow().getRevision())
             .inputs(trigger.getInputs())
@@ -221,7 +220,7 @@ public class WebhookService {
                 return carrier.get("traceparent");
             });
 
-        Create command = Create.of(new ExecutionId(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId(), execution.getFlowRevision()))
+        Create command = Create.of(new ExecutionId(execution.getTenantId(), execution.getFlowId(), execution.getId(), execution.getFlowRevision()))
             .withKind(execution.getKind())
             .withTrigger(execution.getTrigger())
             .withLabels(execution.getLabels())

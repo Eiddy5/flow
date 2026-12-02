@@ -43,10 +43,9 @@ class ExecutionStreamingServiceDispatchTest {
     private ExecutionStreamingService service;
     private Consumer<Either<FollowExecutionEvent, DeserializationException>> dispatcher;
 
-    private final Flow flow = Flow.builder().id("flow").namespace("org.flow.tests").build();
+    private final Flow flow = Flow.builder().id("flow").build();
     private final Execution execution = Execution.builder()
         .id(EXECUTION_ID)
-        .namespace("org.flow.tests")
         .flowId("flow")
         .state(new State())
         .build();

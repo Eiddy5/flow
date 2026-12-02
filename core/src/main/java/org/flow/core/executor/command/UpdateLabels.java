@@ -10,7 +10,6 @@ import org.flow.core.models.executions.Execution;
 import jakarta.annotation.Nullable;
 
 public record UpdateLabels(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -20,7 +19,6 @@ public record UpdateLabels(String tenantId,
     public static UpdateLabels from(Execution execution, List<Label> labels) {
         return new UpdateLabels(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -31,6 +29,6 @@ public record UpdateLabels(String tenantId,
     }
 
     public UpdateLabels withOperationId(String operationId) {
-        return new UpdateLabels(tenantId, namespace, flowId, executionId, timestamp, eventId, labels, operationId);
+        return new UpdateLabels(tenantId, flowId, executionId, timestamp, eventId, labels, operationId);
     }
 }

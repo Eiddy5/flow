@@ -24,7 +24,6 @@ class FlowWithSourceTest {
     void source() throws JsonProcessingException {
         FlowWithSource flow = FlowWithSource.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .tasks(
                 List.of(
                     Return.builder()
@@ -55,7 +54,6 @@ class FlowWithSourceTest {
     void scalar() throws JsonProcessingException {
         FlowWithSource.FlowWithSourceBuilder<?, ?> builder = FlowWithSource.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .tasks(
                 List.of(
                     Log.builder()
@@ -84,7 +82,6 @@ class FlowWithSourceTest {
         FlowWithSource flow = FlowWithSource.builder()
             .tenantId("tenantId")
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .description("description")
             .labels(
                 List.of(
@@ -148,7 +145,6 @@ class FlowWithSourceTest {
         // still-live revision resurface as executable.
         FlowWithSource flow = FlowWithSource.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .revision(1)
             .draft(true)
             .tasks(
@@ -175,7 +171,6 @@ class FlowWithSourceTest {
         Instant updated = Instant.parse("2026-08-06T08:55:00.788514407Z");
         FlowWithSource flowWithSource = FlowWithSource.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .revision(2)
             .updated(updated)
             .tasks(

@@ -117,7 +117,7 @@ class SessionServicesTest {
         assertThrows(IllegalArgumentException.class, () -> service.findById(invalid, "execution-1"));
         assertThrows(IllegalArgumentException.class, () -> service.getExecution(invalid, "execution-1"));
         assertThrows(IllegalArgumentException.class, () -> service.getExecutionIfPause(invalid, "execution-1"));
-        assertThrows(IllegalArgumentException.class, () -> service.create(invalid, "test", "hello", null, Map.of()));
+        assertThrows(IllegalArgumentException.class, () -> service.create(invalid, "hello", null, Map.of()));
         assertThrows(IllegalArgumentException.class, () -> service.pause(invalid, "execution-1"));
         assertThrows(IllegalArgumentException.class, () -> service.resume(invalid, "execution-1", Map.of()));
         assertThrows(IllegalArgumentException.class, () -> service.restart(invalid, "execution-1", null));
@@ -132,12 +132,12 @@ class SessionServicesTest {
         var flows = mock(FlowService.class);
         var repository = mock(ExecutionRepositoryInterface.class);
         DispatchQueueInterface<ExecutionCommand> queue = mock(DispatchQueueInterface.class);
-        var flow = Flow.builder().tenantId("tenant-a").namespace("test").id("hello").revision(3).build();
+        var flow = Flow.builder().tenantId("tenant-a").id("hello").revision(3).build();
         var session = session("tenant-a");
-        when(flows.getFlowIfExecutableOrThrow(session, "test", "hello", Optional.empty())).thenReturn(flow);
+        when(flows.getFlowIfExecutableOrThrow(session, "hello", Optional.empty())).thenReturn(flow);
         when(flows.validateForExecution(flow)).thenReturn(Optional.empty());
         var service = executionService(flows, repository, queue);
-        var created = service.create(session, "test", "hello", null, Map.of("text", "hi"));
+        var created = service.create(session, "hello", null, Map.of("text", "hi"));
         var capture = ArgumentCaptor.forClass(ExecutionCommand.class);
         verify(queue).emit(capture.capture());
         var envelope = assertInstanceOf(SessionCommand.class, capture.getValue());
@@ -157,7 +157,7 @@ class SessionServicesTest {
     /** 命令租户与会话不一致时拒绝组装消息。 */
     @Test
     void rejectsCrossTenantCommands() {
-        var create = Create.of(FlowId.of("tenant-b", "test", "hello", 1));
+        var create = Create.of(FlowId.of("tenant-b", "hello", 1));
         assertThrows(IllegalArgumentException.class, () -> SessionCommand.from(session("tenant-a"), create));
     }
 }

@@ -25,7 +25,7 @@ public class FromIonFunction implements FlowFunction {
     @Override
     public Map<String, String> getArgumentDefaults() {
         HashMap<String, String> defaults = new HashMap<>();
-        defaults.put("ion", ReadFileFunction.NAME + "('ion/namespace/file')");
+        defaults.put("ion", ReadFileFunction.NAME + "('ion/file')");
         defaults.put("allRows", null);
         return defaults;
     }

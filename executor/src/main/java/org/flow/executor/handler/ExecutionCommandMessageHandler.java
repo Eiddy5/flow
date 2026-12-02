@@ -157,7 +157,6 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
     /** 验证租户和流程一致，禁止仅凭执行 ID 修改其他租户状态。 */
     private boolean matchesTarget(ExecutionCommand command, Execution execution) {
         return Objects.equals(command.tenantId(), execution.getTenantId())
-            && Objects.equals(command.namespace(), execution.getNamespace())
             && Objects.equals(command.flowId(), execution.getFlowId());
     }
 
@@ -173,7 +172,7 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
         String error = null;
         try {
             var processedFlow = flowMetaStore
-                .findByIdForRuntime(command.tenantId(), command.namespace(), command.flowId(), Optional.ofNullable(command.flowRevision()))
+                .findByIdForRuntime(command.tenantId(), command.flowId(), Optional.ofNullable(command.flowRevision()))
                 .orElseThrow(() -> new FlowNotFoundException(command.executionFullId(), command.flowRevision()));
 
             var newExecution = executionService.create(command, processedFlow);
@@ -222,7 +221,7 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
             FlowWithSource flow;
             if (command.revision() != null) {
                 flow = flowMetaStore
-                    .findByIdForRuntime(command.tenantId(), command.namespace(), command.flowId(), Optional.of(command.revision()))
+                    .findByIdForRuntime(command.tenantId(), command.flowId(), Optional.of(command.revision()))
                     .map(ProcessedFlow::flow)
                     .orElseThrow(() -> new FlowNotFoundException(sourceExecution));
             } else {

@@ -5,14 +5,10 @@ import org.flow.core.utils.IdUtils;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.constraints.NotBlank;
 
-public record AssetIdentifier(@Hidden String tenantId, @Hidden String namespace, @NotBlank String id, String type) {
+public record AssetIdentifier(@Hidden String tenantId, @NotBlank String id, String type) {
 
     public AssetIdentifier withTenantId(String tenantId) {
-        return new AssetIdentifier(tenantId, this.namespace, this.id, this.type);
-    }
-
-    public AssetIdentifier withNamespace(String namespace) {
-        return new AssetIdentifier(this.tenantId, namespace, this.id, this.type);
+        return new AssetIdentifier(tenantId, this.id, this.type);
     }
 
     public String uid() {
@@ -20,6 +16,6 @@ public record AssetIdentifier(@Hidden String tenantId, @Hidden String namespace,
     }
 
     public static AssetIdentifier of(Asset asset) {
-        return new AssetIdentifier(asset.getTenantId(), asset.getNamespace(), asset.getId(), asset.getType());
+        return new AssetIdentifier(asset.getTenantId(), asset.getId(), asset.getType());
     }
 }

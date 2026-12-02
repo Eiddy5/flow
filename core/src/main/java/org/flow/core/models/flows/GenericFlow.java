@@ -65,6 +65,18 @@ public class GenericFlow extends AbstractFlow implements HasUID {
      * @return a new {@link GenericFlow}
      * @throws DeserializationException if source cannot be deserialized.
      */
+    public static GenericFlow fromYaml(final String source) throws DeserializationException {
+        return fromYaml(null, source);
+    }
+
+    /**
+     * Static helper method for constructing a {@link GenericFlow} from a YAML source.
+     *
+     * @param tenantId The tenant identifier.
+     * @param source The flow YAML source.
+     * @return a new {@link GenericFlow}
+     * @throws DeserializationException if source cannot be deserialized.
+     */
     public static GenericFlow fromYaml(final String tenantId, final String source) throws DeserializationException {
         GenericFlow parsed = YamlParser.parse(source, GenericFlow.class);
         return parsed.toBuilder()
@@ -80,6 +92,9 @@ public class GenericFlow extends AbstractFlow implements HasUID {
 
     @JsonAnySetter
     public void setAdditionalProperty(String name, Object value) {
+        if ("namespace".equals(name)) {
+            return;
+        }
         this.additionalProperties.put(name, value);
     }
 

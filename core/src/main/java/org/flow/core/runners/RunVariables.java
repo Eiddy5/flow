@@ -68,7 +68,6 @@ public final class RunVariables {
         // Flow
         "flow",
         "flow.id",
-        "flow.namespace",
         "flow.revision",
         "flow.tenantId",
         // Loop iteration context (item.*)
@@ -180,8 +179,7 @@ public final class RunVariables {
      */
     static Map<String, Object> of(final FlowInterface flow) {
         ImmutableMap.Builder<String, Object> builder = ImmutableMap.builder();
-        builder.put("id", flow.getId())
-            .put("namespace", flow.getNamespace());
+        builder.put("id", flow.getId());
 
         Optional.ofNullable(flow.getRevision())
             .ifPresent(revision -> builder.put("revision", revision));
@@ -473,7 +471,6 @@ public final class RunVariables {
                         .id(execution.getFlowId())
                         .tenantId(execution.getTenantId())
                         .revision(execution.getFlowRevision())
-                        .namespace(execution.getNamespace())
                         .build();
                     builder.put("flow", RunVariables.of(flowFromExecution));
                 }

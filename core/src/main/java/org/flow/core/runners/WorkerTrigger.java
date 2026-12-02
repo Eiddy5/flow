@@ -41,6 +41,6 @@ public class WorkerTrigger extends WorkerJob {
     /** Builds a {@link TriggerId} from the wire data fields. */
     @JsonIgnore
     public TriggerId triggerId() {
-        return TriggerId.of(data.tenantId(), data.namespace(), data.flowId(), trigger.getId());
+        return TriggerId.of(data.tenantId(), data.flowId(), trigger.getId());
     }
 }

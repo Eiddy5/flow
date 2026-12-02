@@ -30,7 +30,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
     public JSONB value;
     public Boolean deleted;
     public String id;
-    public String namespace;
     public Integer revision;
     public Object fulltext;
     public String sourceCode;
@@ -46,7 +45,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         this.value = value.value;
         this.deleted = value.deleted;
         this.id = value.id;
-        this.namespace = value.namespace;
         this.revision = value.revision;
         this.fulltext = value.fulltext;
         this.sourceCode = value.sourceCode;
@@ -61,7 +59,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         JSONB value,
         Boolean deleted,
         String id,
-        String namespace,
         Integer revision,
         Object fulltext,
         String sourceCode,
@@ -74,7 +71,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         this.value = value;
         this.deleted = deleted;
         this.id = id;
-        this.namespace = namespace;
         this.revision = revision;
         this.fulltext = fulltext;
         this.sourceCode = sourceCode;
@@ -138,20 +134,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
      */
     public void setId(String id) {
         this.id = id;
-    }
-
-    /**
-     * Getter for <code>flows.namespace</code>.
-     */
-    public String getNamespace() {
-        return this.namespace;
-    }
-
-    /**
-     * Setter for <code>flows.namespace</code>.
-     */
-    public void setNamespace(String namespace) {
-        this.namespace = namespace;
     }
 
     /**
@@ -297,12 +279,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         }
         else if (!this.id.equals(other.id))
             return false;
-        if (this.namespace == null) {
-            if (other.namespace != null)
-                return false;
-        }
-        else if (!this.namespace.equals(other.namespace))
-            return false;
         if (this.revision == null) {
             if (other.revision != null)
                 return false;
@@ -356,7 +332,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
         result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
         result = prime * result + ((this.id == null) ? 0 : this.id.hashCode());
-        result = prime * result + ((this.namespace == null) ? 0 : this.namespace.hashCode());
         result = prime * result + ((this.revision == null) ? 0 : this.revision.hashCode());
         result = prime * result + ((this.fulltext == null) ? 0 : this.fulltext.hashCode());
         result = prime * result + ((this.sourceCode == null) ? 0 : this.sourceCode.hashCode());
@@ -393,7 +368,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
         map.put("value", value);
         map.put("deleted", deleted);
         map.put("id", id);
-        map.put("namespace", namespace);
         map.put("revision", revision);
         map.put("fulltext", fulltext);
         map.put("source_code", sourceCode);

@@ -96,8 +96,8 @@ public class ExecutionKilledManager {
             });
         } else if (killed instanceof ExecutionKilledTrigger killedTrigger) {
             log.info(
-                "[tenant: {}] [namespace: {}] [flow: {}] [trigger: {}] Received kill command",
-                killedTrigger.getTenantId(), killedTrigger.getNamespace(), killedTrigger.getFlowId(), killedTrigger.getTriggerId()
+                "[tenant: {}] [flow: {}] [trigger: {}] Received kill command",
+                killedTrigger.getTenantId(), killedTrigger.getFlowId(), killedTrigger.getTriggerId()
             );
 
             // Kill any matching running trigger jobs

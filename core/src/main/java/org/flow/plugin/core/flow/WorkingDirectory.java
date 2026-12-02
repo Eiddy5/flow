@@ -262,7 +262,6 @@ public class WorkingDirectory extends Sequential implements InputFilesInterface,
                     .id(IdUtils.create())
                     .tenantId(parent.getTenantId())
                     .executionId(parent.getExecutionId())
-                    .namespace(parent.getNamespace())
                     .flowId(parent.getFlowId())
                     .taskId(task.getId())
                     .parentTaskRunId(parent.getId())

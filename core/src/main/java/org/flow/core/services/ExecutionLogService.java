@@ -35,7 +35,6 @@ public class ExecutionLogService {
      * Purges log entries matching the given criteria, with separate control over execution and non-execution logs.
      *
      * @param tenantId the tenant identifier
-     * @param namespace the namespace of the flow
      * @param flowId the flow identifier
      * @param executionId the execution identifier
      * @param logLevels the list of log levels to delete
@@ -43,13 +42,13 @@ public class ExecutionLogService {
      * @param endDate the end of the date range.
      * @return the number of log entries deleted
      */
-    public PurgeResult purge(String tenantId, String namespace, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
+    public PurgeResult purge(String tenantId, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
         boolean purgeExecutionLogs, boolean purgeNonExecutionLogs) {
         if (!purgeExecutionLogs && !purgeNonExecutionLogs) {
             return new PurgeResult(0, 0);
         }
 
-        int deleted = logRepository.deleteByQuery(tenantId, namespace, flowId, executionId, logLevels, startDate, endDate, purgeExecutionLogs, purgeNonExecutionLogs);
+        int deleted = logRepository.deleteByQuery(tenantId, flowId, executionId, logLevels, startDate, endDate, purgeExecutionLogs, purgeNonExecutionLogs);
 
         // When both types are purged in a single call, we can't distinguish the individual counts
         return new PurgeResult(

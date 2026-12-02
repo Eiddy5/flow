@@ -45,7 +45,7 @@ class LogsTest {
 
     @Test
     void logFlow() {
-        var flow = Flow.builder().tenantId("tenant").namespace("namespace").id("flow").build();
+        var flow = Flow.builder().tenantId("tenant").id("flow").build();
         Logs.logExecution(flow, log, Level.INFO, "Some log");
         Logs.logExecution(flow, log, Level.INFO, "Some log with an {}", "attribute");
         Logs.logExecution(flow, log, Level.ERROR, "Some log with an {} and an error", "attribute", new RuntimeException("Test Exception"));
@@ -56,48 +56,48 @@ class LogsTest {
 
     @Test
     void logExecution() {
-        var execution = Execution.builder().tenantId("tenant").namespace("namespace").flowId("flow").id("execution").build();
+        var execution = Execution.builder().tenantId("tenant").flowId("flow").id("execution").build();
         Logs.logExecution(execution, Level.INFO, "Some log");
         Logs.logExecution(execution, Level.INFO, "Some log with an {}", "attribute");
         Logs.logExecution(execution, Level.INFO, "Some log");
 
         List<ILoggingEvent> logs = MEMORY_APPENDER.getLogs();
         assertThat(logs).hasSize(3);
-        assertThat(logs.getFirst().getLoggerName()).isEqualTo("executor.tenant.namespace.flow");
+        assertThat(logs.getFirst().getLoggerName()).isEqualTo("executor.tenant.flow");
     }
 
     @Test
     void logTrigger() {
-        var trigger = TriggerContext.builder().tenantId("tenant").namespace("namespace").flowId("flow").triggerId("trigger").build();
+        var trigger = TriggerContext.builder().tenantId("tenant").flowId("flow").triggerId("trigger").build();
         Logs.logTrigger(trigger, Level.INFO, "Some log");
         Logs.logTrigger(trigger, Level.INFO, "Some log with an {}", "attribute");
         Logs.logTrigger(trigger, Level.INFO, "Some log");
 
         List<ILoggingEvent> logs = MEMORY_APPENDER.getLogs();
         assertThat(logs).hasSize(3);
-        assertThat(logs.getFirst().getLoggerName()).isEqualTo("scheduler.tenant.namespace.flow.trigger");
+        assertThat(logs.getFirst().getLoggerName()).isEqualTo("scheduler.tenant.flow.trigger");
     }
 
     @Test
     void logTaskRun() {
-        var taskRun = TaskRun.builder().tenantId("tenant").namespace("namespace").flowId("flow").executionId("execution").taskId("task").id("taskRun").build();
+        var taskRun = TaskRun.builder().tenantId("tenant").flowId("flow").executionId("execution").taskId("task").id("taskRun").build();
         Logs.logTaskRun(taskRun, Level.INFO, "Some log");
         Logs.logTaskRun(taskRun, Level.INFO, "Some log with an {}", "attribute");
 
-        taskRun = TaskRun.builder().namespace("namespace").flowId("flow").executionId("execution").taskId("task").id("taskRun").value("value").build();
+        taskRun = TaskRun.builder().flowId("flow").executionId("execution").taskId("task").id("taskRun").value("value").build();
         Logs.logTaskRun(taskRun, Level.INFO, "Some log");
         Logs.logTaskRun(taskRun, Level.INFO, "Some log with an {}", "attribute");
 
         List<ILoggingEvent> logs = MEMORY_APPENDER.getLogs();
         assertThat(logs).hasSize(4);
-        assertThat(logs.getFirst().getLoggerName()).isEqualTo("worker.tenant.namespace.flow.task");
+        assertThat(logs.getFirst().getLoggerName()).isEqualTo("worker.tenant.flow.task");
     }
 
     @Test
     void emittedEventsCarryMDC_andMDCGetsCleared() {
-        var execution = Execution.builder().tenantId("tenant").namespace("namespace").flowId("flow").id("execution").build();
-        var trigger = TriggerContext.builder().tenantId("tenant").namespace("namespace").flowId("flow").triggerId("trigger").build();
-        var taskRun = TaskRun.builder().tenantId("tenant").namespace("namespace").flowId("flow").executionId("execution").taskId("task").id("taskRun").build();
+        var execution = Execution.builder().tenantId("tenant").flowId("flow").id("execution").build();
+        var trigger = TriggerContext.builder().tenantId("tenant").flowId("flow").triggerId("trigger").build();
+        var taskRun = TaskRun.builder().tenantId("tenant").flowId("flow").executionId("execution").taskId("task").id("taskRun").build();
 
         Logs.logExecution(execution, Level.INFO, "exec");
         Logs.logTrigger(trigger, Level.INFO, "trig");
@@ -108,19 +108,16 @@ class LogsTest {
 
         assertThat(logs.get(0).getMDCPropertyMap())
             .containsEntry("tenantId", "tenant")
-            .containsEntry("namespace", "namespace")
             .containsEntry("flowId", "flow")
             .containsEntry("executionId", "execution");
 
         assertThat(logs.get(1).getMDCPropertyMap())
             .containsEntry("tenantId", "tenant")
-            .containsEntry("namespace", "namespace")
             .containsEntry("flowId", "flow")
             .containsEntry("triggerId", "trigger");
 
         assertThat(logs.get(2).getMDCPropertyMap())
             .containsEntry("tenantId", "tenant")
-            .containsEntry("namespace", "namespace")
             .containsEntry("flowId", "flow")
             .containsEntry("taskId", "task")
             .containsEntry("executionId", "execution")
@@ -128,7 +125,6 @@ class LogsTest {
 
         // The scope must not leak: nothing left on the thread after each call returns.
         assertThat(MDC.get("tenantId")).isNull();
-        assertThat(MDC.get("namespace")).isNull();
         assertThat(MDC.get("flowId")).isNull();
         assertThat(MDC.get("executionId")).isNull();
         assertThat(MDC.get("triggerId")).isNull();

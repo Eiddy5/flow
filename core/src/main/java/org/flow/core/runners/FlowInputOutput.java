@@ -172,7 +172,7 @@ public class FlowInputOutput {
     /** 在阻塞友好线程读取上传资源，按输入定义解析并释放被跳过或失败的上传。 */
     private Mono<Map<String, Object>> readData(List<Input<?>> rawInputs, Execution execution, Publisher<CompletedPart> data, boolean uploadFiles) {
         // Inline reusable-inputs references, then flatten FORMs so FILE part matching works against dotted leaf ids.
-        final List<Input<?>> inputs = Input.expandToLeaves(reusableInputsExpander.expand(execution.getTenantId(), execution.getNamespace(), rawInputs));
+        final List<Input<?>> inputs = Input.expandToLeaves(reusableInputsExpander.expand(execution.getTenantId(), rawInputs));
         return Flux.from(data)
             .publishOn(Schedulers.boundedElastic()).<Map.Entry<String, Object>> handle((input, sink) ->
             {
@@ -295,9 +295,8 @@ public class FlowInputOutput {
             for (var inputKey : data.keySet()) {
                 if (!resolved.containsKey(inputKey)) {
                     runContext.logger().warn(
-                        "Input {} was provided for workflow {}.{} but isn't declared in the workflow inputs",
+                        "Input {} was provided for workflow {} but isn't declared in the workflow inputs",
                         inputKey,
-                        flow.getNamespace(),
                         flow.getId()
                     );
                 }
@@ -334,7 +333,7 @@ public class FlowInputOutput {
 
         // Inline reusable-inputs references, then flatten FORMs into dotted-id leaves so resolution runs on a flat
         // list and the nested payload reassembles via flattenToNestedMap. Idempotent on leaves.
-        final List<Input<?>> leafInputs = Input.expandToLeaves(reusableInputsExpander.expand(execution.getTenantId(), execution.getNamespace(), inputs));
+        final List<Input<?>> leafInputs = Input.expandToLeaves(reusableInputsExpander.expand(execution.getTenantId(), inputs));
 
         final Map<String, ResolvableInput> resolvableInputMap = Collections.unmodifiableMap(
             leafInputs.stream()
@@ -646,7 +645,6 @@ public class FlowInputOutput {
                         try (InputStream authorized = localPathFactory.createLocalPath().get(requestedFile.toURI())) {
                             yield storageInterface.put(
                                 execution.getTenantId(),
-                                execution.getNamespace(),
                                 StorageContext.forInput(execution, id, requestedFile.getName()).getContextStorageURI(),
                                 authorized
                             );
@@ -702,7 +700,6 @@ public class FlowInputOutput {
         return Execution.builder()
             .id(executionId)
             .tenantId(flow.getTenantId())
-            .namespace(flow.getNamespace())
             .flowId(flow.getId())
             .flowRevision(flow.getRevision())
             .state(new State())

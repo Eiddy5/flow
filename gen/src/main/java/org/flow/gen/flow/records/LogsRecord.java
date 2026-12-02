@@ -51,129 +51,115 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
     }
 
     /**
-     * Setter for <code>logs.namespace</code>.
-     */
-    public void setNamespace(String value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>logs.namespace</code>.
-     */
-    public String getNamespace() {
-        return (String) get(2);
-    }
-
-    /**
      * Setter for <code>logs.flow_id</code>.
      */
     public void setFlowId(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>logs.flow_id</code>.
      */
     public String getFlowId() {
-        return (String) get(3);
+        return (String) get(2);
     }
 
     /**
      * Setter for <code>logs.task_id</code>.
      */
     public void setTaskId(String value) {
-        set(4, value);
+        set(3, value);
     }
 
     /**
      * Getter for <code>logs.task_id</code>.
      */
     public String getTaskId() {
-        return (String) get(4);
+        return (String) get(3);
     }
 
     /**
      * Setter for <code>logs.execution_id</code>.
      */
     public void setExecutionId(String value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>logs.execution_id</code>.
      */
     public String getExecutionId() {
-        return (String) get(5);
+        return (String) get(4);
     }
 
     /**
      * Setter for <code>logs.taskrun_id</code>.
      */
     public void setTaskrunId(String value) {
-        set(6, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>logs.taskrun_id</code>.
      */
     public String getTaskrunId() {
-        return (String) get(6);
+        return (String) get(5);
     }
 
     /**
      * Setter for <code>logs.attempt_number</code>.
      */
     public void setAttemptNumber(Integer value) {
-        set(7, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>logs.attempt_number</code>.
      */
     public Integer getAttemptNumber() {
-        return (Integer) get(7);
+        return (Integer) get(6);
     }
 
     /**
      * Setter for <code>logs.trigger_id</code>.
      */
     public void setTriggerId(String value) {
-        set(8, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>logs.trigger_id</code>.
      */
     public String getTriggerId() {
-        return (String) get(8);
+        return (String) get(7);
     }
 
     /**
      * Setter for <code>logs.level</code>.
      */
     public void setLevel(LogLevel value) {
-        set(9, value);
+        set(8, value);
     }
 
     /**
      * Getter for <code>logs.level</code>.
      */
     public LogLevel getLevel() {
-        return (LogLevel) get(9);
+        return (LogLevel) get(8);
     }
 
     /**
      * Setter for <code>logs.timestamp</code>.
      */
     public void setTimestamp(OffsetDateTime value) {
-        set(10, value);
+        set(9, value);
     }
 
     /**
      * Getter for <code>logs.timestamp</code>.
      */
     public OffsetDateTime getTimestamp() {
-        return (OffsetDateTime) get(10);
+        return (OffsetDateTime) get(9);
     }
 
     /**
@@ -186,7 +172,7 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
      */
     @Deprecated
     public void setFulltext(Object value) {
-        set(11, value);
+        set(10, value);
     }
 
     /**
@@ -199,35 +185,35 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
      */
     @Deprecated
     public Object getFulltext() {
-        return get(11);
+        return get(10);
     }
 
     /**
      * Setter for <code>logs.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(12, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>logs.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(12);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>logs.execution_kind</code>.
      */
     public void setExecutionKind(String value) {
-        set(13, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>logs.execution_kind</code>.
      */
     public String getExecutionKind() {
-        return (String) get(13);
+        return (String) get(12);
     }
 
     // -------------------------------------------------------------------------
@@ -253,12 +239,11 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
     /**
      * Create a detached, initialised LogsRecord
      */
-    public LogsRecord(String key, JSONB value, String namespace, String flowId, String taskId, String executionId, String taskrunId, Integer attemptNumber, String triggerId, LogLevel level, OffsetDateTime timestamp, Object fulltext, String tenantId, String executionKind) {
+    public LogsRecord(String key, JSONB value, String flowId, String taskId, String executionId, String taskrunId, Integer attemptNumber, String triggerId, LogLevel level, OffsetDateTime timestamp, Object fulltext, String tenantId, String executionKind) {
         super(LogsTable.LOGS);
 
         setKey(key);
         setValue(value);
-        setNamespace(namespace);
         setFlowId(flowId);
         setTaskId(taskId);
         setExecutionId(executionId);
@@ -283,7 +268,6 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
         if (value != null) {
             setKey(value.key);
             setValue(value.value);
-            setNamespace(value.namespace);
             setFlowId(value.flowId);
             setTaskId(value.taskId);
             setExecutionId(value.executionId);
@@ -302,7 +286,6 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
         LogsObject object = new LogsObject();
         object.key = getKey();
         object.value = getValue();
-        object.namespace = getNamespace();
         object.flowId = getFlowId();
         object.taskId = getTaskId();
         object.executionId = getExecutionId();
@@ -326,7 +309,6 @@ public class LogsRecord extends UpdatableRecordImpl<LogsRecord> {
         LogsObject pojo = new LogsObject();
         pojo.key = getKey();
         pojo.value = getValue();
-        pojo.namespace = getNamespace();
         pojo.flowId = getFlowId();
         pojo.taskId = getTaskId();
         pojo.executionId = getExecutionId();

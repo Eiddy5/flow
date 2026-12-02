@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
@@ -11,7 +12,6 @@ import org.flow.core.models.Label;
 import org.flow.core.models.tasks.WorkerSelector;
 import org.flow.core.serializers.ListOrMapOfLabelDeserializer;
 import org.flow.core.serializers.ListOrMapOfLabelSerializer;
-import org.flow.core.validations.TenantId;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,17 +26,13 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @NoArgsConstructor
 @JsonDeserialize
+@JsonIgnoreProperties(value = "namespace")
 public abstract class AbstractFlow implements FlowInterface {
     @NotNull
     @NotBlank
     @Pattern(regexp = "^[a-zA-Z0-9][a-zA-Z0-9._-]*")
     @Size(min = 1, max = 100)
     String id;
-
-    @NotNull
-    @Pattern(regexp = "^[a-z0-9][a-z0-9._-]*")
-    @Size(min = 1, max = 150)
-    String namespace;
 
     @Min(value = 1)
     Integer revision;
@@ -73,7 +69,6 @@ public abstract class AbstractFlow implements FlowInterface {
     boolean draft = false;
 
     @Hidden
-    @TenantId
     String tenantId;
 
     @JsonSerialize(using = ListOrMapOfLabelSerializer.class)

@@ -35,6 +35,6 @@ class DefaultExecutionLogMetaStoreTest {
     }
 
     private LogEntry logEntry(String tenantId, Level level, String message) {
-        return LogEntry.builder().tenantId(tenantId).namespace("namespace").flowId("flow").executionId("execution").timestamp(Instant.now()).level(level).message(message).build();
+        return LogEntry.builder().tenantId(tenantId).flowId("flow").executionId("execution").timestamp(Instant.now()).level(level).message(message).build();
     }
 }
