@@ -9,18 +9,23 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.models.executions.Execution;
+import org.flow.core.models.executions.TaskRun;
 import org.flow.core.executor.command.SessionCommand;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.flows.State;
 import org.flow.core.runners.ExecutionEvent;
 import org.flow.core.runners.ExecutionEventType;
+import org.flow.core.runners.WorkerJobEvent;
+import org.flow.core.runners.WorkerTask;
 import org.flow.core.serializers.JacksonMapper;
 import org.flow.executor.testkit.Executions;
 import org.flow.executor.testkit.ExecutorTestHarness;
 import org.flow.executor.testkit.Flows;
 import org.flow.executor.testkit.ScriptedWorker;
 import org.flow.executor.testkit.Trace;
+import org.flow.plugin.core.flow.Parallel;
 import org.flow.plugin.core.flow.Pause;
+import org.flow.plugin.core.flow.Sequential;
 import org.paas.session.Session;
 import org.paas.session.User;
 
@@ -149,5 +154,128 @@ class ClosedLoopTest {
         assertThat(outputs).containsEntry("onResume", inputs);
         assertThat(outputs.get("resumed")).asInstanceOf(MAP).containsEntry("by", "reviewer");
         assertThat(harness.taskOutputRepository().findById("another-tenant", pausedRun.getId())).isEmpty();
+    }
+
+    /**
+     * 验证 Pause.onPause 仅在首次进入 PAUSED 时派发一次，携带外层 Pause 的 parentTaskRunId 与 parent.task.id，
+     * 并在 Pause 恢复后不重复执行 onPause。
+     */
+    @Test
+    void dispatchesOnPauseOnceWithParentContextAndDoesNotReRunOnResume() throws Exception {
+        var onPauseTask = Flows.log("enter-approval");
+        var pauseTask = Pause.builder()
+            .id("approve_1")
+            .type(Pause.class.getName())
+            .onPause(onPauseTask)
+            .build();
+        var flow = Flows.of(pauseTask, Flows.log("complete-approval"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        Trace enterTrace = harness.run(execution, worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.PAUSED);
+
+        Execution pausedExec = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        TaskRun pauseRun = pausedExec.getTaskRunList().stream()
+            .filter(tr -> "approve_1".equals(tr.getTaskId()))
+            .findFirst()
+            .orElseThrow();
+
+        List<WorkerTask> onPauseJobs = enterTrace.emitted("workerJobEvent")
+            .map(e -> e.as(WorkerJobEvent.class).job())
+            .filter(WorkerTask.class::isInstance)
+            .map(WorkerTask.class::cast)
+            .filter(wt -> "enter-approval".equals(wt.getTaskRun().getTaskId()))
+            .toList();
+        assertThat(onPauseJobs).as("onPause 只应派发一次").hasSize(1);
+        WorkerTask dispatched = onPauseJobs.getFirst();
+        assertThat(dispatched.getTaskRun().getParentTaskRunId()).isEqualTo(pauseRun.getId());
+        assertThat(dispatched.getData().variables().get("parent")).asInstanceOf(MAP)
+            .extractingByKey("task", MAP)
+            .containsEntry("id", "approve_1");
+
+        // 恢复后不应再次派发 onPause，并推进到下游完成
+        var user = new User();
+        user.setId("approver-1");
+        user.setCompanyId(flow.getTenantId());
+        var session = new Session<User>();
+        session.setUser(user);
+        harness.executionService().resume(session, execution.getId(), pauseRun.getId(), Map.of("outcome", "APPROVE"));
+
+        Trace resumeTrace = harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.SUCCESS);
+        long reDispatchedOnPause = resumeTrace.emitted("workerJobEvent")
+            .map(e -> e.as(WorkerJobEvent.class).job())
+            .filter(WorkerTask.class::isInstance)
+            .map(WorkerTask.class::cast)
+            .filter(wt -> "enter-approval".equals(wt.getTaskRun().getTaskId()))
+            .count();
+        assertThat(reDispatchedOnPause).as("Pause 恢复后不应重复执行 onPause").isZero();
+    }
+
+    /**
+     * 验证并行分支同时挂起两个 Pause 时，按 taskRunId 精确恢复分支 B 不会误唤醒分支 A；
+     * 再恢复分支 A 后整条并行执行汇聚并成功收敛。
+     */
+    @Test
+    void resumesTargetedParallelPauseByTaskRunIdWithoutWakingSiblingBranch() throws Exception {
+        var branchA = Sequential.builder()
+            .id("branch_a")
+            .type(Sequential.class.getName())
+            .tasks(List.of(
+                Pause.builder().id("pause_a").type(Pause.class.getName()).build(),
+                Flows.log("after_a")
+            ))
+            .build();
+        var branchB = Sequential.builder()
+            .id("branch_b")
+            .type(Sequential.class.getName())
+            .tasks(List.of(
+                Pause.builder().id("pause_b").type(Pause.class.getName()).build(),
+                Flows.log("after_b")
+            ))
+            .build();
+        var parallel = Parallel.builder()
+            .id("parallel_review")
+            .type(Parallel.class.getName())
+            .tasks(List.of(branchA, branchB))
+            .build();
+        var flow = Flows.of(parallel, Flows.log("done"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.run(execution, worker);
+        Execution pausedExec = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        TaskRun pauseRunA = pausedExec.getTaskRunList().stream()
+            .filter(tr -> "pause_a".equals(tr.getTaskId()))
+            .findFirst()
+            .orElseThrow();
+        TaskRun pauseRunB = pausedExec.getTaskRunList().stream()
+            .filter(tr -> "pause_b".equals(tr.getTaskId()))
+            .findFirst()
+            .orElseThrow();
+        assertThat(pauseRunA.getState().isPaused()).isTrue();
+        assertThat(pauseRunB.getState().isPaused()).isTrue();
+
+        var user = new User();
+        user.setId("legal-reviewer");
+        user.setCompanyId(flow.getTenantId());
+        var session = new Session<User>();
+        session.setUser(user);
+
+        // 先定向恢复分支 B（故意不恢复排在前面的 A）
+        harness.executionService().resume(session, execution.getId(), pauseRunB.getId(), Map.of("branch", "B"));
+        harness.run(List.of(), worker);
+
+        Execution midExec = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(midExec.findTaskRunByTaskRunId(pauseRunB.getId()).getState().getCurrent()).isEqualTo(State.Type.SUCCESS);
+        assertThat(midExec.findTaskRunByTaskRunId(pauseRunA.getId()).getState().getCurrent()).isEqualTo(State.Type.PAUSED);
+
+        // 再定向恢复分支 A，汇聚完成
+        harness.executionService().resume(session, execution.getId(), pauseRunA.getId(), Map.of("branch", "A"));
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.SUCCESS);
     }
 }

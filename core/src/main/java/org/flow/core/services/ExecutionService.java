@@ -169,10 +169,31 @@ public class ExecutionService {
      */
     public <S extends Session<U>, U extends SessionUser> Create create(
         S session, String flowId, Integer revision, Map<String, Object> inputs) throws QueueException {
+        return create(session, flowId, revision, null, inputs);
+    }
+
+    /**
+     * 校验当前租户流程可执行后异步创建实例，允许调用方预分配 executionId 以实现幂等启动。
+     *
+     * @param <S> 宿主的具体会话类型
+     * @param <U> 会话绑定的用户类型
+     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
+     * @param flowId 当前租户内的流程标识，不能为 null
+     * @param revision 指定流程版本；null 表示选择最新非草稿版本
+     * @param executionId 可选的预分配执行标识；为 null 或空白时由引擎自动生成
+     * @param inputs 执行输入；允许 null，不修改或复制该映射，返回命令沿用该引用
+     * @return 已提交的创建命令，包含执行标识和异步操作标识；执行结果需另行查询
+     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
+     */
+    public <S extends Session<U>, U extends SessionUser> Create create(
+        S session, String flowId, Integer revision, @Nullable String executionId, Map<String, Object> inputs) throws QueueException {
         SessionUtil.user(session);
         var flow = flowService.getFlowIfExecutableOrThrow(session, flowId, Optional.ofNullable(revision));
         flowService.validateForExecution(flow).ifPresent(error -> { throw error; });
-        var command = Create.of(flow).withInputs(inputs).withOperationId(IdUtils.create());
+        Create command = (executionId == null || executionId.isBlank())
+            ? Create.of(flow)
+            : Create.of(new ExecutionId(flow, executionId.trim()));
+        command = command.withInputs(inputs).withOperationId(IdUtils.create());
         emit(session, command);
         return command;
     }
@@ -247,11 +268,56 @@ public class ExecutionService {
      */
     public <S extends Session<U>, U extends SessionUser> Resume resume(
         S session, String executionId, Map<String, Object> inputs) throws QueueException {
+        return resume(session, executionId, null, inputs);
+    }
+
+    /**
+     * 查找当前租户的执行并提交恢复命令；指定 taskRunId 时仅恢复该并行或指定暂停任务。
+     *
+     * @param <S> 宿主的具体会话类型
+     * @param <U> 会话绑定的用户类型
+     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
+     * @param executionId 待恢复的执行标识，不能为 null 或空白
+     * @param taskRunId 可选的目标暂停任务运行标识；为 null 或空白时按默认顺序恢复首个暂停任务
+     * @param inputs 恢复时提交的输入；允许 null，不修改或复制该映射，返回命令沿用该引用
+     * @return 已提交的恢复命令，包含操作者和异步操作标识，不共享会话对象
+     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
+     */
+    public <S extends Session<U>, U extends SessionUser> Resume resume(
+        S session, String executionId, @Nullable String taskRunId, Map<String, Object> inputs) throws QueueException {
         var execution = getExecution(session, executionId);
         var resumed = Pause.Resumed.now(SessionUtil.user(session).id());
-        var command = Resume.from(execution, resumed, inputs).withOperationId(IdUtils.create());
+        String normalizedTaskRunId = (taskRunId == null || taskRunId.isBlank()) ? null : taskRunId.trim();
+        var command = Resume.from(execution, normalizedTaskRunId, resumed, inputs).withOperationId(IdUtils.create());
         emit(session, command);
         return command;
+    }
+
+    /**
+     * 查找当前租户的执行并异步广播终止事件（级联终止子执行）；若执行已处于终态则幂等返回不重复广播。
+     *
+     * @param <S> 宿主的具体会话类型
+     * @param <U> 会话绑定的用户类型
+     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
+     * @param executionId 待终止的执行标识，不能为 null 或空白
+     * @return 终止事件载荷（含异步操作标识）
+     * @throws QueueException 广播终止事件入队失败时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> ExecutionKilledExecution kill(
+        S session, String executionId) throws QueueException {
+        SessionUtil.user(session);
+        Execution execution = getExecution(session, executionId);
+        ExecutionKilledExecution killed = ExecutionKilledExecution.builder()
+            .tenantId(execution.getTenantId())
+            .executionId(execution.getId())
+            .isOnKillCascade(true)
+            .state(ExecutionKilled.State.REQUESTED)
+            .operationId(IdUtils.create())
+            .build();
+        if (!execution.getState().isTerminated()) {
+            killQueue.emit(killed);
+        }
+        return killed;
     }
 
     /**
@@ -1149,8 +1215,27 @@ public class ExecutionService {
      * @throws Exception if the state of the execution cannot be updated
      */
     public Execution resume(final Execution execution, FlowInterface flow, State.Type newState, @Nullable Map<String, Object> inputs, @Nullable Pause.Resumed resumed) throws Exception {
-        var pausedTaskRun = execution
-            .findFirstByState(State.Type.PAUSED);
+        return resume(execution, flow, newState, null, inputs, resumed);
+    }
+
+    public Execution resume(
+        final Execution execution,
+        FlowInterface flow,
+        State.Type newState,
+        @Nullable String taskRunId,
+        @Nullable Map<String, Object> inputs,
+        @Nullable Pause.Resumed resumed) throws Exception {
+        Optional<TaskRun> pausedTaskRun;
+        if (taskRunId != null && !taskRunId.isBlank()) {
+            TaskRun target = execution.findTaskRunByTaskRunIdIfPresent(taskRunId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("TaskRun '" + taskRunId + "' not found in execution '" + execution.getId() + "'"));
+            if (!target.getState().isPaused()) {
+                throw new IllegalArgumentException("TaskRun '" + taskRunId + "' is not paused (current state: " + target.getState().getCurrent() + ")");
+            }
+            pausedTaskRun = Optional.of(target);
+        } else {
+            pausedTaskRun = execution.findFirstByState(State.Type.PAUSED);
+        }
 
         Execution unpausedExecution;
         if (pausedTaskRun.isPresent()) {
@@ -1163,7 +1248,7 @@ public class ExecutionService {
                     .filter(e -> e.getState().isPaused())
                     .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("No paused loop sub-execution found"));
-                return resume(subExecution, flow, newState, inputs, resumed);
+                return resume(subExecution, flow, newState, null, inputs, resumed);
             } else {
                 unpausedExecution = this.markAs(execution, flow, pausedTaskRun.get().getId(), newState, inputs, resumed);
             }

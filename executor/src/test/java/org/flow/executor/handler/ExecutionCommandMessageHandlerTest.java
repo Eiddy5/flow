@@ -440,6 +440,23 @@ class ExecutionCommandMessageHandlerTest {
             eq(Outcome.FAILED), anyString());
     }
 
+    /** 预分配相同 executionId 重放 Create 时，同租户同流程幂等成功，跨租户碰撞拒绝。 */
+    @Test
+    void treatsDuplicateCreateAsIdempotentForSameTargetAndRejectsCrossTenantCollision() {
+        var sameTarget = mockExecution("exec-1", "tenant", "flow-id");
+        when(executionStateStore.findByIdWithoutAcl("exec-1")).thenReturn(sameTarget);
+
+        assertThat(handler.handle(createCommand)).isEmpty();
+        verifyNoInteractions(flowMetaStore, executionService);
+        verify(asyncOperationService).emitProcessedIfAsync(createCommand, "tenant", "exec-1", Outcome.SUCCEEDED, null);
+
+        var otherTenant = mockExecution("exec-1", "other-tenant", "flow-id");
+        when(executionStateStore.findByIdWithoutAcl("exec-1")).thenReturn(otherTenant);
+        assertThat(handler.handle(createCommand)).isEmpty();
+        verify(asyncOperationService).emitProcessedIfAsync(eq(createCommand), eq("tenant"), eq("exec-1"),
+            eq(Outcome.FAILED), anyString());
+    }
+
     private Execution mockExecution(String execId, String tenantId, String flowId) {
         var state = mock(State.class);
         when(state.isCreated()).thenReturn(false);
