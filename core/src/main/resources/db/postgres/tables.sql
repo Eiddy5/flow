@@ -6,25 +6,22 @@ CREATE TABLE IF NOT EXISTS flows (
     value JSONB NOT NULL,
     deleted BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'deleted' AS BOOL)) STORED,
     id VARCHAR(100) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
-    namespace VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'namespace') STORED,
     revision INT NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'revision' AS INT)) STORED,
     fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value->>'namespace' AS VARCHAR)) ||
         FULLTEXT_INDEX(CAST(value->>'id' AS VARCHAR))
     ) STORED,
     source_code TEXT NOT NULL,
-    tenant_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
+    tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     updated VARCHAR(250) GENERATED ALWAYS AS (value ->> 'updated') STORED,
     draft BOOL NOT NULL GENERATED ALWAYS AS (COALESCE(CAST(value ->> 'draft' AS BOOL), FALSE)) STORED,
     disabled BOOL NOT NULL GENERATED ALWAYS AS (COALESCE(CAST(value ->> 'disabled' AS BOOL), FALSE)) STORED
 );
 
-CREATE INDEX IF NOT EXISTS flows_namespace ON flows (deleted, tenant_id, namespace);
-CREATE INDEX IF NOT EXISTS flows_namespace__id__revision ON flows (deleted, tenant_id, namespace, id, revision);
+CREATE INDEX IF NOT EXISTS flows_tenant__id__revision ON flows (deleted, tenant_id, id, revision);
 CREATE INDEX IF NOT EXISTS flows_fulltext ON flows USING GIN (fulltext);
 CREATE INDEX IF NOT EXISTS flows_source_code ON flows USING GIN (FULLTEXT_INDEX(source_code));
 CREATE INDEX IF NOT EXISTS flows_labels ON flows USING GIN ((value -> 'labels'));
-CREATE INDEX IF NOT EXISTS flows_draft ON flows (deleted, draft, namespace, id, revision);
+CREATE INDEX IF NOT EXISTS flows_draft ON flows (deleted, draft, tenant_id, id, revision);
 
 
 /* ----------------------- executions ----------------------- */
@@ -33,17 +30,15 @@ CREATE TABLE IF NOT EXISTS executions (
     value JSONB NOT NULL,
     deleted BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'deleted' AS bool)) STORED,
     id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
-    namespace VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'namespace') STORED,
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
     state_current state_type NOT NULL GENERATED ALWAYS AS (STATE_FROMTEXT(value #>> '{state, current}')) STORED,
     start_date TIMESTAMP NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value #>> '{state, startDate}')) STORED,
     end_date TIMESTAMP GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value #>> '{state, endDate}')) STORED,
     fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value ->> 'namespace' AS varchar)) ||
         FULLTEXT_INDEX(CAST(value ->> 'flowId' AS varchar)) ||
         FULLTEXT_INDEX(CAST(value ->> 'id' AS varchar))
     ) STORED,
-    tenant_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
+    tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     trigger_execution_id VARCHAR(150) GENERATED ALWAYS AS (value #>> '{trigger, variables, executionId}') STORED,
     kind VARCHAR(32) GENERATED ALWAYS AS (value ->> 'kind') STORED,
     trigger_id VARCHAR(256) GENERATED ALWAYS AS (value -> 'trigger' ->> 'id') STORED,
@@ -62,24 +57,22 @@ CREATE INDEX IF NOT EXISTS executions_trigger_execution_id ON executions (delete
 CREATE INDEX IF NOT EXISTS executions_labels ON executions USING GIN ((value -> 'labels'));
 CREATE INDEX IF NOT EXISTS idx_executions_trigger_id ON executions ("trigger_id") WHERE "trigger_id" IS NOT NULL;
 CREATE INDEX IF NOT EXISTS executions_parent_id ON executions ("deleted", "tenant_id", "parent_id") WHERE "parent_id" IS NOT NULL;
-CREATE INDEX IF NOT EXISTS executions_namespace__flow_id ON executions ("deleted", "tenant_id", "namespace", "flow_id");
+CREATE INDEX IF NOT EXISTS executions_tenant__flow_id ON executions ("deleted", "tenant_id", "flow_id");
 
 
 /* ----------------------- triggers ----------------------- */
 CREATE TABLE IF NOT EXISTS triggers (
     key VARCHAR(250) NOT NULL PRIMARY KEY,
     value JSONB NOT NULL,
-    namespace VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'namespace') STORED,
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
     trigger_id VARCHAR(256) NOT NULL GENERATED ALWAYS AS (value ->> 'triggerId') STORED,
     execution_id VARCHAR(150) GENERATED ALWAYS AS (value ->> 'executionId') STORED,
     fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value ->> 'namespace' AS varchar)) ||
         FULLTEXT_INDEX(CAST(value ->> 'flowId' AS varchar)) ||
         FULLTEXT_INDEX(CAST(value ->> 'triggerId' AS varchar)) ||
         FULLTEXT_INDEX(COALESCE(CAST(value ->> 'executionId' AS varchar), ''))
     ) STORED,
-    tenant_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
+    tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     worker_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'workerId') STORED,
     disabled BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'disabled' AS BOOL)) STORED,
     vnode INTEGER GENERATED ALWAYS AS (CAST(value ->> 'vnode' AS INTEGER)) STORED,
@@ -93,6 +86,7 @@ CREATE TABLE IF NOT EXISTS triggers (
 
 CREATE INDEX IF NOT EXISTS triggers_execution_id ON triggers (execution_id);
 CREATE INDEX IF NOT EXISTS triggers__tenant ON triggers (tenant_id);
+CREATE INDEX IF NOT EXISTS triggers__tenant__flow_id ON triggers (tenant_id, flow_id);
 CREATE INDEX IF NOT EXISTS idx_trigger_scheduler            ON triggers (vnode, next_evaluation_epoch, locked);
 CREATE INDEX IF NOT EXISTS idx_trigger_next_evaluation_date ON triggers (next_evaluation_date);
 
@@ -101,15 +95,14 @@ CREATE INDEX IF NOT EXISTS idx_trigger_next_evaluation_date ON triggers (next_ev
 CREATE TABLE IF NOT EXISTS multipleconditions (
     key VARCHAR(250) NOT NULL PRIMARY KEY,
     value JSONB NOT NULL,
-    namespace VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'namespace') STORED,
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
     condition_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'conditionId') STORED,
     start_date TIMESTAMPTZ NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'start')) STORED,
     end_date TIMESTAMPTZ NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'end')) STORED,
-    tenant_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'tenantId') STORED
+    tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED
 );
 
-CREATE INDEX IF NOT EXISTS multipleconditions_namespace__flow_id__condition_id ON multipleconditions (tenant_id, namespace, flow_id, condition_id);
+CREATE INDEX IF NOT EXISTS multipleconditions_tenant__flow_id__condition_id ON multipleconditions (tenant_id, flow_id, condition_id);
 CREATE INDEX IF NOT EXISTS multipleconditions_start_date__end_date ON multipleconditions (tenant_id, start_date, end_date);
 
 

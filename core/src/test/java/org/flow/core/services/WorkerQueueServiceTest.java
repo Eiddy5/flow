@@ -76,7 +76,7 @@ class WorkerQueueServiceTest {
             .trigger(Schedule.builder().id("trigger").build())
             .data(
                 new WorkerTriggerData(
-                    "tenant", "ns", "flow", null, null, null, null,
+                    "tenant", "flow", null, null, null, null,
                     Collections.emptyMap(), null, Collections.emptyMap()
                 )
             )
@@ -89,7 +89,6 @@ class WorkerQueueServiceTest {
     private FlowInterface buildFlow() {
         return Flow.builder()
             .id("flow")
-            .namespace("namespace")
             .tenantId("tenant")
             .build();
     }

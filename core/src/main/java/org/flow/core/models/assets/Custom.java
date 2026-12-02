@@ -19,7 +19,6 @@ public class Custom extends Asset {
     @JsonCreator
     public Custom(
         String tenantId,
-        String namespace,
         String id,
         String type,
         String displayName,
@@ -28,6 +27,6 @@ public class Custom extends Asset {
         Instant created,
         Instant updated,
         boolean deleted) {
-        super(tenantId, namespace, id, type, displayName, description, metadata, created, updated, deleted);
+        super(tenantId, id, type, displayName, description, metadata, created, updated, deleted);
     }
 }

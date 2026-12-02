@@ -81,19 +81,14 @@ public class DefaultFlowMetaStore implements FlowMetaStoreInterface {
     }
 
     @Override
-    public boolean isNamespaceExists(String tenant, String namespace) {
-        return flowRepository.isNamespaceExists(tenant, namespace);
-    }
-
-    @Override
     public Collection<FlowWithSource> allLastVersion() {
         return this.cache.values();
     }
 
     @Override
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    public Optional<FlowInterface> findById(String tenantId, String namespace, String id, Optional<Integer> revision) {
-        FlowWithSource flow = cache.get(FlowId.uidWithoutRevision(tenantId, namespace, id));
+    public Optional<FlowInterface> findById(String tenantId, String id, Optional<Integer> revision) {
+        FlowWithSource flow = cache.get(FlowId.uidWithoutRevision(tenantId, id));
         // as we only keep the last version of a flow, we need to check if the revision is the one we asked for
         if (flow != null && revision.isPresent() && !revision.get().equals(flow.getRevision())) {
             flow = null; // force a reload
@@ -109,9 +104,9 @@ public class DefaultFlowMetaStore implements FlowMetaStoreInterface {
         }
         // this can happen if an execution is still running with an old revision or if the flow was deleted
         if (revision.isEmpty()) {
-            return (Optional) flowRepository.findByIdWithSourceForExecution(tenantId, namespace, id);
+            return (Optional) flowRepository.findByIdWithSourceForExecution(tenantId, id);
         }
-        return (Optional) flowRepository.findByIdWithSource(tenantId, namespace, id, revision);
+        return (Optional) flowRepository.findByIdWithSource(tenantId, id, revision);
     }
 
     @Override
@@ -121,7 +116,7 @@ public class DefaultFlowMetaStore implements FlowMetaStoreInterface {
         // one injectDefaults would compute, as findByExecution asks for that exact revision.
         if (execution.getFlowRevision() != null) {
             var fromCache = withDefaultCache.getIfPresent(
-                FlowId.uid(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), Optional.of(execution.getFlowRevision()))
+                FlowId.uid(execution.getTenantId(), execution.getFlowId(), Optional.of(execution.getFlowRevision()))
             );
             if (fromCache.isPresent()) {
                 return fromCache.map(ProcessedFlow::flow);
@@ -132,14 +127,13 @@ public class DefaultFlowMetaStore implements FlowMetaStoreInterface {
     }
 
     @Override
-    public Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision) {
-        return findById(tenantId, namespace, id, revision).map(it -> injectDefaults(it, null));
+    public Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String id, Optional<Integer> revision) {
+        return findById(tenantId, id, revision).map(it -> injectDefaults(it, null));
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision, String fromTenant,
-        String fromNamespace, String fromId) {
-        return findByIdFromTask(tenantId, namespace, id, revision, fromTenant, fromNamespace, fromId).map(it -> injectDefaults(it, null).flow());
+    public Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String id, Optional<Integer> revision, String fromTenant, String fromId) {
+        return findByIdFromTask(tenantId, id, revision, fromTenant, fromId).map(it -> injectDefaults(it, null).flow());
     }
 
     /**

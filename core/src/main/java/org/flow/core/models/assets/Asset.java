@@ -12,7 +12,6 @@ import org.flow.plugin.api.Plugin;
 import org.flow.core.models.SoftDeletable;
 import org.flow.core.utils.IdUtils;
 import org.flow.core.utils.MapUtils;
-import org.flow.core.validations.TenantId;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.annotation.Nullable;
@@ -26,12 +25,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
     @Hidden
-    @TenantId
     protected String tenantId;
-
-    @Pattern(regexp = "^[a-z0-9][a-z0-9._-]*")
-    @Size(min = 1, max = 150)
-    protected String namespace;
 
     @NotBlank
     @Pattern(regexp = "^[a-zA-Z0-9][a-zA-Z0-9._:-]*")
@@ -60,7 +54,6 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
 
     public Asset(
         String tenantId,
-        String namespace,
         String id,
         String type,
         String displayName,
@@ -70,7 +63,6 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
         Instant updated,
         boolean deleted) {
         this.tenantId = tenantId;
-        this.namespace = namespace;
         this.id = id;
         this.type = type;
         this.displayName = displayName;
@@ -84,28 +76,16 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
 
     /**
      * Merges this asset over {@code previousAsset}, which is {@code null} on creation.
-     *
-     * @param previousAsset the stored asset this one is merged over, or {@code null} when creating.
-     * @param namespaceDeclared whether the source explicitly declared the namespace field (present, even as
-     *        an explicit {@code null}) rather than omitting it — {@code true} lets this namespace (including
-     *        {@code null}, clearing it to Global) win over the stored one; {@code false} means it was omitted,
-     *        so the previous namespace is kept.
-     * @return this asset, merged.
      */
-    public <T extends Asset> T toUpdated(T previousAsset, boolean namespaceDeclared) {
+    @SuppressWarnings("unchecked")
+    public <T extends Asset> T toUpdated(T previousAsset) {
         this.created = Optional.ofNullable(previousAsset).map(Asset::getCreated).or(() -> Optional.ofNullable(this.created)).orElseGet(Instant::now);
         this.updated = Instant.now();
 
         String previousType = Optional.ofNullable(previousAsset).map(Asset::getType).orElse(null);
-        // External is a placeholder for "referenced but never declared", never a real user-chosen type: a
-        // real declared type always wins over it, regardless of write order.
         this.type = (this.type != null && !External.ASSET_TYPE.equals(this.type))
             ? this.type
             : ObjectUtils.firstNonNull(previousType, this.type);
-
-        this.namespace = namespaceDeclared
-            ? this.namespace
-            : Optional.ofNullable(previousAsset).map(Asset::getNamespace).orElse(this.namespace);
 
         this.displayName = Optional.ofNullable(this.displayName).or(() -> Optional.ofNullable(previousAsset).map(Asset::getDisplayName)).orElse(null);
         this.description = Optional.ofNullable(this.description).or(() -> Optional.ofNullable(previousAsset).map(Asset::getDescription)).orElse(null);
@@ -116,11 +96,6 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
         return (T) this;
     }
 
-    /** Convenience for callers with no raw-source presence information: a non-null namespace is treated as declared. */
-    public <T extends Asset> T toUpdated(T previousAsset) {
-        return toUpdated(previousAsset, this.namespace != null);
-    }
-
     @Override
     public Asset toDeleted() {
         this.deleted = true;
@@ -129,9 +104,6 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
 
     @JsonAnySetter
     public void setMetadata(String name, Object value) {
-        // `metadataList` is an ElasticSearch indexing-only projection of `metadata` (see EE ElasticSearchAssetRepository).
-        // Fresh indices exclude it from _source, but existing/upgraded indices may still return it; never fold it back
-        // into the metadata map.
         if ("metadataList".equals(name)) {
             return;
         }
@@ -149,11 +121,6 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
 
     public Asset withTenantId(String tenantId) {
         this.tenantId = tenantId;
-        return this;
-    }
-
-    public Asset withNamespace(String namespace) {
-        this.namespace = namespace;
         return this;
     }
 }

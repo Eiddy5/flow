@@ -31,7 +31,6 @@ import lombok.Getter;
 @Builder
 public final class TriggerState implements TriggerId {
     private final String tenantId;
-    private final String namespace;
     private final String flowId;
     private final String triggerId;
     private final Instant updatedAt;
@@ -61,7 +60,6 @@ public final class TriggerState implements TriggerId {
     public TriggerContext context() {
         return TriggerContext.builder()
             .tenantId(tenantId)
-            .namespace(namespace)
             .flowId(flowId)
             .triggerId(triggerId)
             .date(toZonedDateTime(evaluatedAt))
@@ -102,7 +100,6 @@ public final class TriggerState implements TriggerId {
     private static TriggerState of(TriggerId id, TriggerType type, List<State.Type> stopAfter, boolean sourceDisabled, Integer vnode) {
         return new TriggerState(
             id.getTenantId(),
-            id.getNamespace(),
             id.getFlowId(),
             id.getTriggerId(),
             Instant.now(),
@@ -393,7 +390,6 @@ public final class TriggerState implements TriggerId {
     private TriggerStateBuilder update(final Clock clock) {
         return TriggerState.builder()
             .tenantId(tenantId)
-            .namespace(namespace)
             .flowId(flowId)
             .triggerId(triggerId)
             .updatedAt(clock != null ? clock.instant() : updatedAt)

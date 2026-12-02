@@ -59,7 +59,6 @@ import lombok.extern.slf4j.Slf4j;
 public class SubflowFunction implements FlowFunction {
     public static final String NAME = "subflow";
 
-    private static final String NAMESPACE_ARG = "namespace";
     private static final String ID_ARG = "id";
     private static final String INPUTS_ARG = "inputs";
     private static final String REVISION_ARG = "revision";
@@ -91,13 +90,12 @@ public class SubflowFunction implements FlowFunction {
 
     @Override
     public List<String> getArgumentNames() {
-        return List.of(NAMESPACE_ARG, ID_ARG, INPUTS_ARG, REVISION_ARG, LABELS_ARG, TIMEOUT_ARG);
+        return List.of(ID_ARG, INPUTS_ARG, REVISION_ARG, LABELS_ARG, TIMEOUT_ARG);
     }
 
     @Override
     public Map<String, String> getArgumentDefaults() {
         HashMap<String, String> defaults = new HashMap<>();
-        defaults.put(NAMESPACE_ARG, "'company.team'");
         defaults.put(ID_ARG, "'my_subflow'");
         defaults.put(INPUTS_ARG, "{'my_input': 'my_value'}");
         defaults.put(REVISION_ARG, null);
@@ -119,10 +117,9 @@ public class SubflowFunction implements FlowFunction {
             );
         }
 
-        String namespace = (String) args.get(NAMESPACE_ARG);
         String id = (String) args.get(ID_ARG);
-        if (namespace == null || id == null) {
-            throw new PebbleException(null, "The 'subflow' function expects the arguments 'namespace' and 'id'.", lineNumber, self.getName());
+        if (id == null) {
+            throw new PebbleException(null, "The 'subflow' function expects the argument 'id'.", lineNumber, self.getName());
         }
 
         Map<String, String> flow = (Map<String, String>) context.getVariable("flow");
@@ -132,7 +129,6 @@ public class SubflowFunction implements FlowFunction {
             );
         }
         String tenantId = flow.get("tenantId");
-        String callerNamespace = flow.get(NAMESPACE_ARG);
         String callerId = flow.get("id");
 
         Optional<Integer> revision = Optional.ofNullable(args.get(REVISION_ARG)).map(r -> ((Number) r).intValue());
@@ -153,32 +149,25 @@ public class SubflowFunction implements FlowFunction {
 
         DEPTH.set(depth + 1);
         try {
-            // ACL is scoped to the caller flow (callerNamespace/callerId), matching the Subflow task trust model:
-            // if the caller flow may reference the target, so may subflow(). Note this is reachable at execute-form
-            // render time, not only at execution time, so anyone able to open the form triggers this resolution.
-            // resolved for runtime so a governance rejection surfaces as a FlowWithException here, rather than
-            // becoming a created-then-failed execution
             FlowWithSource targetFlow = flowMetaStore.get()
-                .findByIdFromTaskForRuntime(tenantId, namespace, id, revision, tenantId, callerNamespace, callerId)
+                .findByIdFromTaskForRuntime(tenantId, id, revision, tenantId, callerId)
                 .orElseThrow(
                     () -> new PebbleException(
-                        null, "Unable to find flow '" + namespace + "'.'" + id + "'"
+                        null, "Unable to find flow '" + id + "'"
                             + revision.map(r -> " with revision " + r).orElse("") + ".",
                         lineNumber, self.getName()
                     )
                 );
 
             if (targetFlow instanceof FlowWithException fwe) {
-                // The flow could not be resolved for runtime, either because it is invalid or because governance
-                // blocks it. Which one it was is in the carried message, so state neither here.
                 throw new PebbleException(
-                    null, "Cannot execute flow '%s'.'%s': %s".formatted(namespace, id, fwe.getException()),
+                    null, "Cannot execute flow '%s': %s".formatted(id, fwe.getException()),
                     lineNumber, self.getName()
                 );
             }
             if (targetFlow.isDisabled()) {
                 throw new PebbleException(
-                    null, "Cannot execute flow '%s'.'%s': it is disabled.".formatted(namespace, id),
+                    null, "Cannot execute flow '%s': it is disabled.".formatted(id),
                     lineNumber, self.getName()
                 );
             }
@@ -192,20 +181,20 @@ public class SubflowFunction implements FlowFunction {
                     Optional.empty()
                 );
             } catch (Exception e) {
-                throw new PebbleException(e, "Invalid inputs for subflow '" + namespace + "'.'" + id + "': " + e.getMessage(), lineNumber, self.getName());
+                throw new PebbleException(e, "Invalid inputs for subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
             }
 
             Execution terminated;
             try {
                 terminated = executionService.get().runAndWait(execution, targetFlow, timeout);
             } catch (Exception e) {
-                throw new PebbleException(e, "Failed to run subflow '" + namespace + "'.'" + id + "': " + e.getMessage(), lineNumber, self.getName());
+                throw new PebbleException(e, "Failed to run subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
             }
 
             State.Type state = terminated.getState().getCurrent();
             if (state != State.Type.SUCCESS && state != State.Type.WARNING) {
                 throw new PebbleException(
-                    null, "Subflow '" + namespace + "'.'" + id + "' ended in state " + state
+                    null, "Subflow '" + id + "' ended in state " + state
                         + " (execution " + terminated.getId() + ").",
                     lineNumber, self.getName()
                 );
@@ -214,7 +203,7 @@ public class SubflowFunction implements FlowFunction {
             try {
                 return Result.of(terminated, executionOutputService.get().getOutputs(terminated));
             } catch (InternalException e) {
-                throw new PebbleException(e, "Failed to read the outputs of subflow '" + namespace + "'.'" + id + "': " + e.getMessage(), lineNumber, self.getName());
+                throw new PebbleException(e, "Failed to read the outputs of subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
             }
         } finally {
             int current = DEPTH.get() - 1;

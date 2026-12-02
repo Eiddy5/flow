@@ -79,73 +79,59 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     }
 
     /**
-     * Setter for <code>executions.namespace</code>.
-     */
-    public void setNamespace(String value) {
-        set(4, value);
-    }
-
-    /**
-     * Getter for <code>executions.namespace</code>.
-     */
-    public String getNamespace() {
-        return (String) get(4);
-    }
-
-    /**
      * Setter for <code>executions.flow_id</code>.
      */
     public void setFlowId(String value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>executions.flow_id</code>.
      */
     public String getFlowId() {
-        return (String) get(5);
+        return (String) get(4);
     }
 
     /**
      * Setter for <code>executions.state_current</code>.
      */
     public void setStateCurrent(StateType value) {
-        set(6, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>executions.state_current</code>.
      */
     public StateType getStateCurrent() {
-        return (StateType) get(6);
+        return (StateType) get(5);
     }
 
     /**
      * Setter for <code>executions.start_date</code>.
      */
     public void setStartDate(LocalDateTime value) {
-        set(7, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>executions.start_date</code>.
      */
     public LocalDateTime getStartDate() {
-        return (LocalDateTime) get(7);
+        return (LocalDateTime) get(6);
     }
 
     /**
      * Setter for <code>executions.end_date</code>.
      */
     public void setEndDate(LocalDateTime value) {
-        set(8, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>executions.end_date</code>.
      */
     public LocalDateTime getEndDate() {
-        return (LocalDateTime) get(8);
+        return (LocalDateTime) get(7);
     }
 
     /**
@@ -158,7 +144,7 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
      */
     @Deprecated
     public void setFulltext(Object value) {
-        set(9, value);
+        set(8, value);
     }
 
     /**
@@ -171,119 +157,119 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
      */
     @Deprecated
     public Object getFulltext() {
-        return get(9);
+        return get(8);
     }
 
     /**
      * Setter for <code>executions.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(10, value);
+        set(9, value);
     }
 
     /**
      * Getter for <code>executions.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(10);
+        return (String) get(9);
     }
 
     /**
      * Setter for <code>executions.trigger_execution_id</code>.
      */
     public void setTriggerExecutionId(String value) {
-        set(11, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>executions.trigger_execution_id</code>.
      */
     public String getTriggerExecutionId() {
-        return (String) get(11);
+        return (String) get(10);
     }
 
     /**
      * Setter for <code>executions.kind</code>.
      */
     public void setKind(String value) {
-        set(12, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>executions.kind</code>.
      */
     public String getKind() {
-        return (String) get(12);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>executions.trigger_id</code>.
      */
     public void setTriggerId(String value) {
-        set(13, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>executions.trigger_id</code>.
      */
     public String getTriggerId() {
-        return (String) get(13);
+        return (String) get(12);
     }
 
     /**
      * Setter for <code>executions.parent_id</code>.
      */
     public void setParentId(String value) {
-        set(14, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>executions.parent_id</code>.
      */
     public String getParentId() {
-        return (String) get(14);
+        return (String) get(13);
     }
 
     /**
      * Setter for <code>executions.loop_run_index</code>.
      */
     public void setLoopRunIndex(Integer value) {
-        set(15, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>executions.loop_run_index</code>.
      */
     public Integer getLoopRunIndex() {
-        return (Integer) get(15);
+        return (Integer) get(14);
     }
 
     /**
      * Setter for <code>executions.loop_run_task_id</code>.
      */
     public void setLoopRunTaskId(String value) {
-        set(16, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>executions.loop_run_task_id</code>.
      */
     public String getLoopRunTaskId() {
-        return (String) get(16);
+        return (String) get(15);
     }
 
     /**
      * Setter for <code>executions.state_duration</code>.
      */
     public void setStateDuration(Long value) {
-        set(17, value);
+        set(16, value);
     }
 
     /**
      * Getter for <code>executions.state_duration</code>.
      */
     public Long getStateDuration() {
-        return (Long) get(17);
+        return (Long) get(16);
     }
 
     // -------------------------------------------------------------------------
@@ -309,14 +295,13 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     /**
      * Create a detached, initialised ExecutionsRecord
      */
-    public ExecutionsRecord(String key, JSONB value, Boolean deleted, String id, String namespace, String flowId, StateType stateCurrent, LocalDateTime startDate, LocalDateTime endDate, Object fulltext, String tenantId, String triggerExecutionId, String kind, String triggerId, String parentId, Integer loopRunIndex, String loopRunTaskId, Long stateDuration) {
+    public ExecutionsRecord(String key, JSONB value, Boolean deleted, String id, String flowId, StateType stateCurrent, LocalDateTime startDate, LocalDateTime endDate, Object fulltext, String tenantId, String triggerExecutionId, String kind, String triggerId, String parentId, Integer loopRunIndex, String loopRunTaskId, Long stateDuration) {
         super(ExecutionsTable.EXECUTIONS);
 
         setKey(key);
         setValue(value);
         setDeleted(deleted);
         setId(id);
-        setNamespace(namespace);
         setFlowId(flowId);
         setStateCurrent(stateCurrent);
         setStartDate(startDate);
@@ -345,7 +330,6 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
             setValue(value.value);
             setDeleted(value.deleted);
             setId(value.id);
-            setNamespace(value.namespace);
             setFlowId(value.flowId);
             setStateCurrent(value.stateCurrent);
             setStartDate(value.startDate);
@@ -368,7 +352,6 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
         object.value = getValue();
         object.deleted = getDeleted();
         object.id = getId();
-        object.namespace = getNamespace();
         object.flowId = getFlowId();
         object.stateCurrent = getStateCurrent();
         object.startDate = getStartDate();
@@ -396,7 +379,6 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
         pojo.value = getValue();
         pojo.deleted = getDeleted();
         pojo.id = getId();
-        pojo.namespace = getNamespace();
         pojo.flowId = getFlowId();
         pojo.stateCurrent = getStateCurrent();
         pojo.startDate = getStartDate();

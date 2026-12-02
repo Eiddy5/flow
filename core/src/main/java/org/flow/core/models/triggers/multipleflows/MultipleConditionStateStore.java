@@ -28,7 +28,6 @@ public interface MultipleConditionStateStore {
         var startAndEnd = timeWindow.boundaries(ZonedDateTime.now().withNano(0));
 
         return MultipleConditionWindow.builder()
-            .namespace(flow.getNamespace())
             .flowId(flow.getId())
             .tenantId(flow.getTenantId())
             .conditionId(multipleCondition.getId())

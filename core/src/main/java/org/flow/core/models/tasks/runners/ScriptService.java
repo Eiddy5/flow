@@ -206,7 +206,6 @@ public final class ScriptService {
         Map<String, String> taskrun = (Map<String, String>) runContext.getVariables().get("taskrun");
 
         return ImmutableMap.of(
-            withPrefix("namespace", prefix), normalizeValue(flow.get("namespace"), normalizeValue, lowerCase),
             withPrefix("flow-id", prefix), normalizeValue(flow.get("id"), normalizeValue, lowerCase),
             withPrefix("task-id", prefix), normalizeValue(task.get("id"), normalizeValue, lowerCase),
             withPrefix("execution-id", prefix), normalizeValue(execution.get("id"), normalizeValue, lowerCase),
@@ -256,7 +255,6 @@ public final class ScriptService {
         String name = Slugify.of(
             String.join(
                 "-",
-                flow.get("namespace"),
                 flow.get("id"),
                 task.get("id")
             )

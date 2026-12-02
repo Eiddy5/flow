@@ -33,7 +33,6 @@ public class DynamicTask extends Task implements RunnableTask<VoidOutput> {
             .taskRun(
                 TaskRun.builder()
                     .id(IdUtils.create())
-                    .namespace(runContext.render("{{ flow.namespace }}"))
                     .flowId(runContext.render("{{ flow.id }}"))
                     .taskId(IdUtils.create())
                     .value(runContext.render("{{ taskrun.id }}"))

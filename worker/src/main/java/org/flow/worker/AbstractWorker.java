@@ -230,10 +230,7 @@ public abstract class AbstractWorker extends AbstractService {
         Set<Metric> result = metrics
             .flatMap(metric -> metricRegistry.findGauges(metric).stream())
             .filter(gauge -> ownGroup.equals(gauge.getId().getTag(MetricRegistry.TAG_WORKER_GROUP)))
-            .filter(
-                gauge -> gauge.getId().getTag(MetricRegistry.TAG_TENANT_ID) == null
-                    && gauge.getId().getTag(MetricRegistry.TAG_NAMESPACE_ID) == null
-            )
+            .filter(gauge -> gauge.getId().getTag(MetricRegistry.TAG_TENANT_ID) == null)
             .map(Metric::of)
             .collect(Collectors.toSet());
 

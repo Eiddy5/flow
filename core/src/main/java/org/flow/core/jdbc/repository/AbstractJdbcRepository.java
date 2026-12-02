@@ -8,7 +8,6 @@ import org.jooq.impl.DSL;
 import org.slf4j.event.Level;
 
 import org.flow.gen.flow.Tables;
-import org.flow.core.contexts.configuration.SystemFlowsConfiguration;
 import org.flow.core.exceptions.InvalidQueryFiltersException;
 import org.flow.core.models.QueryFilter;
 import org.flow.core.models.QueryFilter.Op;
@@ -16,18 +15,13 @@ import org.flow.core.models.QueryFilter.Resource;
 import org.flow.core.models.executions.LogEntry;
 import org.flow.core.models.flows.FlowScope;
 import org.flow.core.models.flows.State;
-import org.flow.core.models.AccessScope;
 import org.flow.core.repositories.ExecutionRepositoryInterface.ChildFilter;
-import org.flow.core.repositories.NamespaceAccessControl;
 import org.flow.core.utils.Either;
 import org.flow.core.utils.Enums;
 import org.flow.core.utils.ListUtils;
 import org.flow.core.utils.TypeConverter;
 
-import io.micronaut.context.BeanProvider;
 import io.micronaut.core.annotation.Nullable;
-import jakarta.inject.Inject;
-import lombok.Getter;
 
 public abstract class AbstractJdbcRepository {
     protected abstract Table<?> table();
@@ -57,21 +51,6 @@ public abstract class AbstractJdbcRepository {
      */
     private static final Set<Op> SCALAR_LABEL_OPS = EnumSet.of(Op.CONTAINS, Op.NOT_CONTAINS, Op.IS_NULL, Op.IS_NOT_NULL);
 
-    @Getter
-    @Inject
-    // Micronaut field-injects this for bean-managed repositories; log-store plugins (deserialized,
-    // not bean-managed) set it in AbstractJdbcLogDataStore.initFrom — hence protected, not private.
-    protected SystemFlowsConfiguration systemFlowsConfiguration;
-
-    @Inject
-    // Injected lazily as a provider: the EE bean depends on the
-    // role repository, which itself extends this base, so eager injection would be a circular dependency.
-    protected BeanProvider<NamespaceAccessControl> namespaceAccessControlProvider;
-
-    protected NamespaceAccessControl namespaceAccessControl() {
-        return namespaceAccessControlProvider != null ? namespaceAccessControlProvider.get() : NamespaceAccessControl.GLOBAL;
-    }
-
     protected Condition defaultFilter() {
         return deletedField().eq(false);
     }
@@ -100,35 +79,6 @@ public abstract class AbstractJdbcRepository {
 
         // Always include `deleted` in the query filters as most database optimizers can only use and index if the leftmost columns are used in the query
         return deleted ? tenant.and(deletedField().in(true, false)) : tenant.and(deletedField().eq(false));
-    }
-
-    protected Condition aclCondition(Resource resource) {
-        return aclCondition(resource, table().field(Tables.FLOWS.NAMESPACE));
-    }
-
-    /**
-     * The one namespace-ACL clause every JDBC repository ANDs onto its tenant filter, translating the
-     * backend-agnostic {@link AccessScope} from {@link NamespaceAccessControl} into jOOQ: {@code GLOBAL}
-     * imposes no restriction, {@code DENY_ALL} matches nothing, {@code NAMESPACES} matches a granted
-     * namespace or its dot-delimited subtree ({@code org.flowx} is not inside {@code org.flow}).
-     *
-     * @param namespaceColumn the column holding the namespace, which is not always named {@code namespace}.
-     */
-    protected Condition aclCondition(Resource resource, Field<String> namespaceColumn) {
-        AccessScope scope = namespaceAccessControl().namespaceScope(resource);
-        Field<String> column = namespaceColumn;
-        return switch (scope.kind()) {
-            case GLOBAL -> DSL.noCondition();
-            case DENY_ALL -> DSL.falseCondition();
-            case NAMESPACES -> {
-                List<Condition> ors = new ArrayList<>(scope.namespaces().size() * 2);
-                for (String namespace : scope.namespaces()) {
-                    ors.add(column.eq(namespace));
-                    ors.add(column.startsWith(namespace + "."));
-                }
-                yield DSL.or(ors);
-            }
-        };
     }
 
     protected Condition buildTenantCondition(String tenantId) {
@@ -617,7 +567,6 @@ public abstract class AbstractJdbcRepository {
 
     private Condition applyScopeCondition(Object value, QueryFilter.Op operation) {
         List<FlowScope> flowScopes = Enums.fromList(value, FlowScope.class);
-        String systemNamespace = this.systemFlowsConfiguration.namespace();
 
         return switch (operation) {
             case EQUALS, NOT_EQUALS -> {
@@ -626,30 +575,18 @@ public abstract class AbstractJdbcRepository {
                 }
                 FlowScope scope = flowScopes.getFirst();
                 yield switch (operation) {
-                    case EQUALS -> FlowScope.USER.equals(scope) ? table().field(Tables.FLOWS.NAMESPACE).ne(systemNamespace) : table().field(Tables.FLOWS.NAMESPACE).eq(systemNamespace);
-                    case NOT_EQUALS -> FlowScope.USER.equals(scope) ? table().field(Tables.FLOWS.NAMESPACE).eq(systemNamespace) : table().field(Tables.FLOWS.NAMESPACE).ne(systemNamespace);
+                    case EQUALS -> FlowScope.USER.equals(scope) ? DSL.noCondition() : DSL.falseCondition();
+                    case NOT_EQUALS -> FlowScope.USER.equals(scope) ? DSL.falseCondition() : DSL.noCondition();
                     default -> throw new InvalidQueryFiltersException("Unreachable");
                 };
             }
             case IN -> {
                 boolean includesUser = flowScopes.contains(FlowScope.USER);
-                boolean includesSystem = flowScopes.contains(FlowScope.SYSTEM);
-                if (includesUser && includesSystem)
-                    yield DSL.noCondition();
-                else if (includesUser)
-                    yield table().field(Tables.FLOWS.NAMESPACE).ne(systemNamespace);
-                else
-                    yield table().field(Tables.FLOWS.NAMESPACE).eq(systemNamespace);
+                yield includesUser ? DSL.noCondition() : DSL.falseCondition();
             }
             case NOT_IN -> {
                 boolean excludesUser = flowScopes.contains(FlowScope.USER);
-                boolean excludesSystem = flowScopes.contains(FlowScope.SYSTEM);
-                if (excludesUser && excludesSystem)
-                    yield DSL.falseCondition();
-                else if (excludesUser)
-                    yield table().field(Tables.FLOWS.NAMESPACE).eq(systemNamespace);
-                else
-                    yield table().field(Tables.FLOWS.NAMESPACE).ne(systemNamespace);
+                yield excludesUser ? DSL.falseCondition() : DSL.noCondition();
             }
             default -> throw new InvalidQueryFiltersException("Unsupported operation for SCOPE: " + operation);
         };

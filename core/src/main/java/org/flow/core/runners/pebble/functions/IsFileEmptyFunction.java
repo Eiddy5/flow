@@ -17,10 +17,10 @@ public class IsFileEmptyFunction extends AbstractFileFunction {
     private static final String ERROR_MESSAGE = "The 'isFileEmpty' function expects an argument 'path' that is an execution storage or local file URI.";
 
     @Override
-    protected Object fileFunction(EvaluationContext context, URI path, String namespace, String tenantId, Map<String, Object> args) throws IOException {
+    protected Object fileFunction(EvaluationContext context, URI path, String tenantId, Map<String, Object> args) throws IOException {
         return switch (path.getScheme()) {
             case StorageContext.FLOW_SCHEME -> {
-                try (InputStream inputStream = storageInterface.get().get(tenantId, namespace, path)) {
+                try (InputStream inputStream = storageInterface.get().get(tenantId, path)) {
                     byte[] buffer = new byte[1];
                     yield inputStream.read(buffer, 0, 1) <= 0;
                 }

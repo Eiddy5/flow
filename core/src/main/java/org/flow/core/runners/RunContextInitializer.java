@@ -308,7 +308,7 @@ public class RunContextInitializer {
         final String triggerExecutionId = IdUtils.create();
 
         final StorageContext storageContext = StorageContext.forTrigger(
-            triggerId.getTenantId(), triggerId.getNamespace(), triggerId.getFlowId(), triggerExecutionId, triggerId.getTriggerId()
+            triggerId.getTenantId(), triggerId.getFlowId(), triggerExecutionId, triggerId.getTriggerId()
         );
 
         runContext.setLogger(runContextLogger);
@@ -325,7 +325,6 @@ public class RunContextInitializer {
     private static org.flow.core.models.flows.GenericFlow flow(WorkerTriggerData data) {
         return org.flow.core.models.flows.GenericFlow.builder()
             .id(data.flowId())
-            .namespace(data.namespace())
             .tenantId(data.tenantId())
             .revision(data.flowRevision())
             .variables(data.flowVariables())

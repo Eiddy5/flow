@@ -524,9 +524,7 @@ public class DefaultRunContext extends RunContext {
 
         if (this.variables.containsKey("flow")) {
             var flowVars = ((Map<String, String>) this.variables.get("flow"));
-            builder
-                .put(MetricRegistry.TAG_FLOW_ID, flowVars.get("id"))
-                .put(MetricRegistry.TAG_NAMESPACE_ID, flowVars.get("namespace"));
+            builder.put(MetricRegistry.TAG_FLOW_ID, flowVars.get("id"));
             if (flowVars.containsKey("tenantId")) {
                 builder.put(MetricRegistry.TAG_TENANT_ID, flowVars.get("tenantId"));
             }
@@ -648,7 +646,7 @@ public class DefaultRunContext extends RunContext {
     public FlowInfo flowInfo() {
         Map<String, Object> flow = (Map<String, Object>) this.getVariables().get("flow");
         // normally only tests should not have the flow variable
-        return flow == null ? new FlowInfo(null, null, null, null) : FlowInfo.from(flow);
+        return flow == null ? new FlowInfo(null, null, null) : FlowInfo.from(flow);
     }
 
     /**
@@ -675,11 +673,6 @@ public class DefaultRunContext extends RunContext {
     @Override
     public String version() {
         return isInitialized.get() ? version.getVersion() : null;
-    }
-
-    @Override
-    public AclChecker acl() {
-        return new AclCheckerImpl(this.applicationContext, flowInfo());
     }
 
     @Override

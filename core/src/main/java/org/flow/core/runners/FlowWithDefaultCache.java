@@ -53,24 +53,6 @@ public class FlowWithDefaultCache {
     }
 
     /**
-     * Expires all cache entries belonging to the given namespace — or any of its descendants — within
-     * a tenant. Namespace-level settings apply hierarchically, so a change on {@code acme} must also
-     * re-resolve flows cached under {@code acme.data}.
-     *
-     * @param tenantId the tenant identifier, may be {@code null} for single-tenant deployments
-     * @param namespace the namespace prefix
-     */
-    public void flush(String tenantId, String namespace) {
-        cache.asMap().values().stream()
-            .filter(
-                processed -> Objects.equals(processed.flow().getTenantId(), tenantId)
-                    && (Objects.equals(processed.flow().getNamespace(), namespace) || processed.flow().getNamespace().startsWith(namespace + "."))
-            )
-            .map(processed -> processed.flow().uid())
-            .forEach(cache::invalidate);
-    }
-
-    /**
      * Expires every cache entry across all tenants.
      * Useful when instance-wide settings change.
      */

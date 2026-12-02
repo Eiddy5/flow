@@ -54,7 +54,6 @@ public class FlowForExecution extends AbstractFlow {
         return FlowForExecution.builder()
             .id(flow.getId())
             .tenantId((flow.getTenantId()))
-            .namespace(flow.getNamespace())
             .revision(flow.getRevision())
             .inputs(flow.getInputs())
             .tasks(flow.getTasks().stream().map(TaskForExecution::of).toList())

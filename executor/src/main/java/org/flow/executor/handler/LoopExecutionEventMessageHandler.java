@@ -269,12 +269,11 @@ public class LoopExecutionEventMessageHandler implements ExecutorMessageHandler<
     private void logLoopIterationFailure(TaskRun parentTaskRun, Loop loop, ExecutorContext executor, LoopExecutionEvent message) {
         RunContextLogger runContextLogger = runContextLoggerFactory.create(parentTaskRun, loop, executor.getExecution().getKind());
         runContextLogger.logger().error(
-            "Loop iteration {} ended in {} in sub-execution [[link execution=\"{}\" flowId=\"{}\" namespace=\"{}\"]], check that execution's logs for details",
+            "Loop iteration {} ended in {} in sub-execution [[link execution=\"{}\" flowId=\"{}\"]], check that execution's logs for details",
             message.loopRun().index(),
             message.state(),
             message.executionId(),
-            executor.getExecution().getFlowId(),
-            executor.getExecution().getNamespace()
+            executor.getExecution().getFlowId()
         );
     }
 

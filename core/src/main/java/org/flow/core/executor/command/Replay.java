@@ -19,7 +19,6 @@ import lombok.With;
  */
 public record Replay(
     String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     String sourceExecutionId,
@@ -46,7 +45,6 @@ public record Replay(
         @Nullable String breakpoints) {
         return new Replay(
             sourceExecution.getTenantId(),
-            sourceExecution.getNamespace(),
             sourceExecution.getFlowId(),
             newExecutionId,
             sourceExecution.getId(),

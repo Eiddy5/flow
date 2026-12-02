@@ -50,87 +50,73 @@ public class MultipleconditionsRecord extends UpdatableRecordImpl<Multiplecondit
     }
 
     /**
-     * Setter for <code>multipleconditions.namespace</code>.
-     */
-    public void setNamespace(String value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>multipleconditions.namespace</code>.
-     */
-    public String getNamespace() {
-        return (String) get(2);
-    }
-
-    /**
      * Setter for <code>multipleconditions.flow_id</code>.
      */
     public void setFlowId(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>multipleconditions.flow_id</code>.
      */
     public String getFlowId() {
-        return (String) get(3);
+        return (String) get(2);
     }
 
     /**
      * Setter for <code>multipleconditions.condition_id</code>.
      */
     public void setConditionId(String value) {
-        set(4, value);
+        set(3, value);
     }
 
     /**
      * Getter for <code>multipleconditions.condition_id</code>.
      */
     public String getConditionId() {
-        return (String) get(4);
+        return (String) get(3);
     }
 
     /**
      * Setter for <code>multipleconditions.start_date</code>.
      */
     public void setStartDate(OffsetDateTime value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>multipleconditions.start_date</code>.
      */
     public OffsetDateTime getStartDate() {
-        return (OffsetDateTime) get(5);
+        return (OffsetDateTime) get(4);
     }
 
     /**
      * Setter for <code>multipleconditions.end_date</code>.
      */
     public void setEndDate(OffsetDateTime value) {
-        set(6, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>multipleconditions.end_date</code>.
      */
     public OffsetDateTime getEndDate() {
-        return (OffsetDateTime) get(6);
+        return (OffsetDateTime) get(5);
     }
 
     /**
      * Setter for <code>multipleconditions.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(7, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>multipleconditions.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(7);
+        return (String) get(6);
     }
 
     // -------------------------------------------------------------------------
@@ -156,12 +142,11 @@ public class MultipleconditionsRecord extends UpdatableRecordImpl<Multiplecondit
     /**
      * Create a detached, initialised MultipleconditionsRecord
      */
-    public MultipleconditionsRecord(String key, JSONB value, String namespace, String flowId, String conditionId, OffsetDateTime startDate, OffsetDateTime endDate, String tenantId) {
+    public MultipleconditionsRecord(String key, JSONB value, String flowId, String conditionId, OffsetDateTime startDate, OffsetDateTime endDate, String tenantId) {
         super(MultipleconditionsTable.MULTIPLECONDITIONS);
 
         setKey(key);
         setValue(value);
-        setNamespace(namespace);
         setFlowId(flowId);
         setConditionId(conditionId);
         setStartDate(startDate);
@@ -180,7 +165,6 @@ public class MultipleconditionsRecord extends UpdatableRecordImpl<Multiplecondit
         if (value != null) {
             setKey(value.key);
             setValue(value.value);
-            setNamespace(value.namespace);
             setFlowId(value.flowId);
             setConditionId(value.conditionId);
             setStartDate(value.startDate);
@@ -193,7 +177,6 @@ public class MultipleconditionsRecord extends UpdatableRecordImpl<Multiplecondit
         MultipleconditionsObject object = new MultipleconditionsObject();
         object.key = getKey();
         object.value = getValue();
-        object.namespace = getNamespace();
         object.flowId = getFlowId();
         object.conditionId = getConditionId();
         object.startDate = getStartDate();
@@ -211,7 +194,6 @@ public class MultipleconditionsRecord extends UpdatableRecordImpl<Multiplecondit
         MultipleconditionsObject pojo = new MultipleconditionsObject();
         pojo.key = getKey();
         pojo.value = getValue();
-        pojo.namespace = getNamespace();
         pojo.flowId = getFlowId();
         pojo.conditionId = getConditionId();
         pojo.startDate = getStartDate();

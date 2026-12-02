@@ -62,7 +62,6 @@ class PostgresLogDataStoreDedicatedTest {
         String executionId = "dedicated-exec-" + Instant.now().toEpochMilli();
         LogEntry log = LogEntry.builder()
             .tenantId("main")
-            .namespace("org.flow.tests")
             .flowId("dedicated-flow")
             .executionId(executionId)
             .level(Level.INFO)

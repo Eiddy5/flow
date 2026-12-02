@@ -7,7 +7,6 @@ import org.flow.core.models.flows.State;
 
 public record AssetLineage(
     String tenantId,
-    String namespace,
     String flowId,
     Integer flowRevision,
     String executionId,

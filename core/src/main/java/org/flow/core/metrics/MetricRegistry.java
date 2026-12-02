@@ -185,7 +185,6 @@ public class MetricRegistry {
     public static final String TAG_TASK_TYPE = "task_type";
     public static final String TAG_TRIGGER_TYPE = "trigger_type";
     public static final String TAG_FLOW_ID = "flow_id";
-    public static final String TAG_NAMESPACE_ID = "namespace_id";
     public static final String TAG_STATE = "state";
     public static final String TAG_ATTEMPT_COUNT = "attempt_count";
     public static final String TAG_WORKER_GROUP = "worker_group";
@@ -380,7 +379,6 @@ public class MetricRegistry {
                 this.tags(workerTask.getTask()),
                 tags
             ),
-            TAG_NAMESPACE_ID, workerTask.getTaskRun().getNamespace(),
             TAG_FLOW_ID, workerTask.getTaskRun().getFlowId()
         );
         baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
@@ -401,7 +399,6 @@ public class MetricRegistry {
                 this.tags(workerTrigger.getTrigger()),
                 tags
             ),
-            TAG_NAMESPACE_ID, workerTrigger.triggerId().getNamespace(),
             TAG_FLOW_ID, workerTrigger.triggerId().getFlowId()
         );
         baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
@@ -435,7 +432,6 @@ public class MetricRegistry {
     public String[] tags(WorkerTaskResult workerTaskResult, String... tags) {
         var baseTags = ArrayUtils.addAll(
             tags,
-            TAG_NAMESPACE_ID, workerTaskResult.getTaskRun().getNamespace(),
             TAG_FLOW_ID, workerTaskResult.getTaskRun().getFlowId(),
             TAG_STATE, workerTaskResult.getTaskRun().getState().getCurrent().name()
         );
@@ -451,7 +447,6 @@ public class MetricRegistry {
     public String[] tags(SubflowExecutionResult subflowExecutionResult, String... tags) {
         var baseTags = ArrayUtils.addAll(
             tags,
-            TAG_NAMESPACE_ID, subflowExecutionResult.getParentTaskRun().getNamespace(),
             TAG_FLOW_ID, subflowExecutionResult.getParentTaskRun().getFlowId(),
             TAG_STATE, subflowExecutionResult.getParentTaskRun().getState().getCurrent().name()
         );
@@ -493,7 +488,6 @@ public class MetricRegistry {
     public String[] tags(Execution execution) {
         var baseTags = new String[] {
             TAG_FLOW_ID, execution.getFlowId(),
-            TAG_NAMESPACE_ID, execution.getNamespace(),
             TAG_STATE, execution.getState().getCurrent().name(),
         };
         var labelTags = getLabelTags(execution.getLabels());
@@ -512,7 +506,6 @@ public class MetricRegistry {
     public String[] tags(TriggerEvaluationResult evaluationResult, TriggerId triggerId, @Nullable List<Label> flowLabels) {
         var baseTags = new String[] {
             TAG_FLOW_ID, triggerId.getFlowId(),
-            TAG_NAMESPACE_ID, triggerId.getNamespace(),
             TAG_STATE, evaluationResult.stateType().name(),
         };
         // trigger labels first: getLabelTags keeps the first match, which is how the trigger overrides the
@@ -530,8 +523,7 @@ public class MetricRegistry {
      */
     public String[] tags(TriggerId triggerId) {
         var baseTags = new String[] {
-            TAG_FLOW_ID, triggerId.getFlowId(),
-            TAG_NAMESPACE_ID, triggerId.getNamespace()
+            TAG_FLOW_ID, triggerId.getFlowId()
         };
         return triggerId.getTenantId() == null ? baseTags : ArrayUtils.addAll(baseTags, TAG_TENANT_ID, triggerId.getTenantId());
     }

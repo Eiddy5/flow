@@ -59,14 +59,14 @@ public interface MultipleCondition {
         Logger log = logger();
         if (result && log.isDebugEnabled()) {
             log.debug(
-                "[namespace: {}] [flow: {}] Multiple conditions validated!",
-                conditionContext.getFlow().getNamespace(),
+                "[tenant: {}] [flow: {}] Multiple conditions validated!",
+                conditionContext.getFlow().getTenantId(),
                 conditionContext.getFlow().getId()
             );
         } else if (log.isTraceEnabled()) {
             log.trace(
-                "[namespace: {}] [flow: {}] Multiple conditions failed ({}/{}) with '{}'",
-                conditionContext.getFlow().getNamespace(),
+                "[tenant: {}] [flow: {}] Multiple conditions failed ({}/{}) with '{}'",
+                conditionContext.getFlow().getTenantId(),
                 conditionContext.getFlow().getId(),
                 validatedCount,
                 getConditions().size(),

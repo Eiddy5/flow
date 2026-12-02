@@ -30,4 +30,3 @@ tasks:
       - id: subflow
         type: org.flow.plugin.core.flow.Subflow
         flowId: "{{taskrun.value}}"
-        namespace: "{{ flow.namespace }}"

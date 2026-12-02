@@ -16,6 +16,7 @@ Java 版本选择按 [ADR 0125](decisions/0125-use-build-selected-java-version.m
 插件 API 模块和包名按 [ADR 0132](decisions/0132-rename-model-to-plugin-api.md)。
 Session 服务与 Java 25 / 本地 PaaS 联合构建按 [ADR 0133](decisions/0133-session-aware-public-services.md)。
 后台命令的身份和宿主 Session 配置按 [ADR 0134](decisions/0134-limit-session-to-user-service-entrypoints.md)。
+移除 `namespace` 并统一按上下文 `companyId` 隔离多租户按 [ADR 0138](decisions/0138-remove-namespace-and-isolate-by-company.md)。
 [ADR 0117](decisions/0117-prune-kestra-product-entrypoints.md)、
 [0118](decisions/0118-prune-kestra-core-product-features.md)、
 [0119](decisions/0119-use-postgresql-only.md)、

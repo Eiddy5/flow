@@ -72,7 +72,7 @@ class SessionFlowLoaderTest {
 
     /** 构造服务返回的已保存流程。 */
     private FlowWithSource persisted(String id, int revision) {
-        return FlowWithSource.builder().tenantId("tenant-a").namespace("test").id(id)
+        return FlowWithSource.builder().tenantId("tenant-a").id(id)
             .revision(revision).tasks(List.of()).build();
     }
 
@@ -85,10 +85,10 @@ class SessionFlowLoaderTest {
         var created = persisted("new-flow", 1);
         var previous = persisted("existing-flow", 1);
         var updated = persisted("existing-flow", 2);
-        when(repository.findById("tenant-a", "test", "broken"))
+        when(repository.findById("tenant-a", "broken"))
             .thenThrow(new IllegalStateException("Cannot deserialize stored definition"));
-        when(repository.findById("tenant-a", "test", "new-flow")).thenReturn(Optional.empty());
-        when(repository.findById("tenant-a", "test", "existing-flow")).thenReturn(Optional.of(previous));
+        when(repository.findById("tenant-a", "new-flow")).thenReturn(Optional.empty());
+        when(repository.findById("tenant-a", "existing-flow")).thenReturn(Optional.of(previous));
         when(service.create(same(session), any(GenericFlow.class))).thenReturn(created);
         when(service.update(same(session), any(GenericFlow.class))).thenReturn(updated);
 
@@ -105,9 +105,9 @@ class SessionFlowLoaderTest {
         assertEquals("existing-flow", update.getValue().getId());
         assertEquals("tenant-a", create.getValue().getTenantId());
         assertEquals("tenant-a", update.getValue().getTenantId());
-        verify(repository).findById("tenant-a", "test", "broken");
-        verify(repository).findById("tenant-a", "test", "new-flow");
-        verify(repository).findById("tenant-a", "test", "existing-flow");
+        verify(repository).findById("tenant-a", "broken");
+        verify(repository).findById("tenant-a", "new-flow");
+        verify(repository).findById("tenant-a", "existing-flow");
         verifyNoMoreInteractions(repository, service);
     }
 
@@ -116,13 +116,13 @@ class SessionFlowLoaderTest {
     void urlLoadingUsesTheSessionTenant() throws Exception {
         writeFlow("new-flow");
         var created = persisted("new-flow", 1);
-        when(repository.findById("tenant-a", "test", "new-flow")).thenReturn(Optional.empty());
+        when(repository.findById("tenant-a", "new-flow")).thenReturn(Optional.empty());
         when(service.create(same(session), any(GenericFlow.class))).thenReturn(created);
 
         assertEquals(List.of(created), loader.load(session, directory.toUri().toURL()));
 
         var capture = ArgumentCaptor.forClass(GenericFlow.class);
-        verify(repository).findById("tenant-a", "test", "new-flow");
+        verify(repository).findById("tenant-a", "new-flow");
         verify(service).create(same(session), capture.capture());
         assertEquals("tenant-a", capture.getValue().getTenantId());
         verifyNoMoreInteractions(repository, service);

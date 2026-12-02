@@ -12,7 +12,6 @@ public final class TraceUtils {
     public static final AttributeKey<String> ATTR_UID = AttributeKey.stringKey("flow.uid");
 
     public static final AttributeKey<String> ATTR_TENANT_ID = AttributeKey.stringKey("flow.tenantId");
-    public static final AttributeKey<String> ATTR_NAMESPACE = AttributeKey.stringKey("flow.namespace");
     public static final AttributeKey<String> ATTR_FLOW_ID = AttributeKey.stringKey("flow.flowId");
     public static final AttributeKey<String> ATTR_EXECUTION_ID = AttributeKey.stringKey("flow.executionId");
 
@@ -23,7 +22,6 @@ public final class TraceUtils {
 
     public static Attributes attributesFrom(Execution execution) {
         var builder = Attributes.builder()
-            .put(ATTR_NAMESPACE, execution.getNamespace())
             .put(ATTR_FLOW_ID, execution.getFlowId())
             .put(ATTR_EXECUTION_ID, execution.getId());
 
@@ -41,7 +39,6 @@ public final class TraceUtils {
         var executionId = execution != null ? (String) execution.get("id") : null;
 
         var builder = Attributes.builder()
-            .put(ATTR_NAMESPACE, flowInfo.namespace())
             .put(ATTR_FLOW_ID, flowInfo.id());
 
         if (executionId != null) {

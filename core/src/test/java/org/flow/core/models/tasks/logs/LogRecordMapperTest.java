@@ -20,7 +20,6 @@ public class LogRecordMapperTest {
         LogRecord logRecord = LogRecordMapper.mapToLogRecord(
             LogEntry.builder()
                 .tenantId("tenantId")
-                .namespace("namespace")
                 .flowId("flowId")
                 .taskId("taskId")
                 .executionId("executionId")
@@ -37,7 +36,6 @@ public class LogRecordMapperTest {
         softly.then(logRecord.getTimestampEpochNanos()).isEqualTo(1322907330123456789L);
         softly.then(logRecord.getSeverity()).isEqualTo("INFO");
         softly.then(logRecord.getAttributes().get("tenantId")).isEqualTo("tenantId");
-        softly.then(logRecord.getAttributes().get("namespace")).isEqualTo("namespace");
         softly.then(logRecord.getAttributes().get("flowId")).isEqualTo("flowId");
         softly.then(logRecord.getAttributes().get("taskId")).isEqualTo("taskId");
         softly.then(logRecord.getAttributes().get("executionId")).isEqualTo("executionId");
@@ -53,7 +51,6 @@ public class LogRecordMapperTest {
     public void should_map_with_truncate() {
         LogEntry logEntry = LogEntry.builder()
             .tenantId("tenantId")
-            .namespace("namespace")
             .flowId("flowId")
             .taskId("taskId")
             .executionId("executionId")

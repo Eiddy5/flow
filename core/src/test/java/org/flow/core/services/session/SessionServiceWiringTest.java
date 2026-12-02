@@ -123,11 +123,10 @@ class SessionServiceWiringTest {
 
         var owner = session("wiring-tenant");
         var otherTenant = session("wiring-other-tenant");
-        String namespace = "wiring.session";
         String flowId = "direct-session-services";
         String source = """
             id: direct-session-services
-            namespace: wiring.session
+            namespace: legacy.ignored.namespace
             tenantId: yaml-cannot-override-session
             inputs:
               - id: greeting
@@ -141,15 +140,15 @@ class SessionServiceWiringTest {
         Create submitted = null;
         try {
             assertThat(saved.getTenantId()).isEqualTo("wiring-tenant");
-            assertThat(flows.findById(owner, namespace, flowId).orElseThrow().getRevision())
+            assertThat(flows.findById(owner, flowId).orElseThrow().getRevision())
                 .isEqualTo(saved.getRevision());
-            assertThat(flows.findById(otherTenant, namespace, flowId)).isEmpty();
+            assertThat(flows.findById(otherTenant, flowId)).isEmpty();
             assertThat(plugins.plugins()).anyMatch(plugin -> plugin.hasClass(Log.class.getName()));
             assertThat(plugins.plugin(Log.class.getName())).isPresent();
-            assertThatThrownBy(() -> executions.create(otherTenant, namespace, flowId, null, Map.of("greeting", "hello")))
+            assertThatThrownBy(() -> executions.create(otherTenant, flowId, null, Map.of("greeting", "hello")))
                 .isInstanceOf(NoSuchElementException.class);
 
-            submitted = executions.create(owner, namespace, flowId, null, Map.of("greeting", "hello"));
+            submitted = executions.create(owner, flowId, null, Map.of("greeting", "hello"));
             String commandKey = submitted.key();
             String payload = transactions.transactionResult(configuration -> DSL.using(configuration)
                 .select(QUEUES.VALUE)
@@ -176,7 +175,70 @@ class SessionServiceWiringTest {
                     .where(QUEUES.TYPE.eq(commands.queueName()).and(QUEUES.KEY.eq(commandKey)))
                     .execute());
             }
-            flows.delete(owner, namespace, flowId);
+            flows.delete(owner, flowId);
+        }
+    }
+
+    /** 验证不同公司使用相同 flowId 时完全隔离，且自动绑定 Session 企业并静默忽略 YAML 中的废弃 namespace 字段。 */
+    @Test
+    void isolatesSameFlowIdAcrossCompaniesAndIgnoresLegacyNamespace() throws Exception {
+        var companyA = session("company-alpha");
+        var companyB = session("company-beta");
+        String sharedFlowId = "shared-order-flow";
+        String yamlA = """
+            id: shared-order-flow
+            namespace: legacy.alpha.ns
+            description: company-a-v1
+            tasks:
+              - id: log
+                type: org.flow.plugin.core.log.Log
+                message: "hello alpha"
+            """;
+        String yamlB = """
+            id: shared-order-flow
+            description: company-b-v1
+            tasks:
+              - id: log
+                type: org.flow.plugin.core.log.Log
+                message: "hello beta"
+            """;
+        String yamlAUpdated = """
+            id: shared-order-flow
+            description: company-a-v2
+            tasks:
+              - id: log
+                type: org.flow.plugin.core.log.Log
+                message: "hello alpha v2"
+            """;
+
+        var genericA = org.flow.core.models.flows.GenericFlow.fromYaml(yamlA);
+        assertThat(genericA.getTenantId()).isNull();
+        assertThat(genericA.getAdditionalProperties()).doesNotContainKey("namespace");
+
+        var createdA = flows.create(companyA, genericA);
+        var createdB = flows.create(companyB, org.flow.core.models.flows.GenericFlow.fromYaml(yamlB));
+        try {
+            assertThat(createdA.getTenantId()).isEqualTo("company-alpha");
+            assertThat(createdB.getTenantId()).isEqualTo("company-beta");
+            assertThat(flows.findById(companyA, sharedFlowId).orElseThrow().getDescription()).isEqualTo("company-a-v1");
+            assertThat(flows.findById(companyB, sharedFlowId).orElseThrow().getDescription()).isEqualTo("company-b-v1");
+
+            var updatedA = flows.update(companyA, org.flow.core.models.flows.GenericFlow.fromYaml(yamlAUpdated));
+            assertThat(updatedA.getRevision()).isEqualTo(2);
+            assertThat(flows.findById(companyA, sharedFlowId).orElseThrow().getDescription()).isEqualTo("company-a-v2");
+            assertThat(flows.findById(companyB, sharedFlowId).orElseThrow().getDescription()).isEqualTo("company-b-v1");
+            assertThat(flows.findById(companyB, sharedFlowId).orElseThrow().getRevision()).isEqualTo(1);
+
+            flows.delete(companyA, sharedFlowId);
+            assertThat(flows.findById(companyA, sharedFlowId)).isEmpty();
+            assertThat(flows.findById(companyB, sharedFlowId)).isPresent();
+        } finally {
+            if (flows.findById(companyA, sharedFlowId).isPresent()) {
+                flows.delete(companyA, sharedFlowId);
+            }
+            if (flows.findById(companyB, sharedFlowId).isPresent()) {
+                flows.delete(companyB, sharedFlowId);
+            }
         }
     }
 }

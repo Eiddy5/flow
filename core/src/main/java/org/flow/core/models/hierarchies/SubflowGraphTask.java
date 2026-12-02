@@ -66,17 +66,15 @@ public class SubflowGraphTask extends AbstractGraphTask {
 
         @Override
         public SubflowId subflowId() {
-            String namespace = subflowTask.subflowId().namespace();
             String flowId = subflowTask.subflowId().flowId();
             if (runContext != null) {
                 try {
-                    namespace = runContext.render(namespace);
                     flowId = runContext.render(flowId);
                 } catch (IllegalVariableEvaluationException e) {
                     throw new IllegalArgumentException(e);
                 }
             }
-            return new SubflowId(namespace, flowId, subflowTask.subflowId().revision());
+            return new SubflowId(flowId, subflowTask.subflowId().revision());
         }
 
         @Override

@@ -33,12 +33,11 @@ class AssetTest {
     void shouldReplaceTypeWhenANewOneIsDeclared() {
         // Given
         Custom previous = Custom.builder()
-            .namespace("org.flow")
             .id("my-asset")
             .type("VM")
             .metadata(Map.of("provider", "aws"))
             .build();
-        Custom incoming = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
+        Custom incoming = Custom.builder().id("my-asset").type("EC2").build();
 
         // When
         Custom updated = incoming.toUpdated(previous);
@@ -51,7 +50,7 @@ class AssetTest {
     @Test
     void shouldKeepPreviousTypeWhenDeclaredAsExternal() {
         // Given an asset that already has a real type, re-referenced by id alone (deserialized as External)
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("Custom").build();
+        Custom previous = Custom.builder().id("my-asset").type("Custom").build();
         External incoming = External.builder().id("my-asset").build();
 
         // When
@@ -64,8 +63,8 @@ class AssetTest {
     @Test
     void shouldFallBackToPreviousTypeWhenIncomingTypeIsNull() {
         // Given
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        Custom incoming = Custom.builder().namespace("org.flow").id("my-asset").build();
+        Custom previous = Custom.builder().id("my-asset").type("EC2").build();
+        Custom incoming = Custom.builder().id("my-asset").build();
 
         // When
         Custom updated = incoming.toUpdated(previous);
@@ -78,8 +77,8 @@ class AssetTest {
     void shouldKeepCreationDateWhenUpdating() {
         // Given
         Instant createdAt = Instant.now().minus(3, ChronoUnit.DAYS);
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").created(createdAt).updated(createdAt).build();
-        Custom incoming = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
+        Custom previous = Custom.builder().id("my-asset").type("EC2").created(createdAt).updated(createdAt).build();
+        Custom incoming = Custom.builder().id("my-asset").type("EC2").build();
 
         // When
         Custom updated = incoming.toUpdated(previous);
@@ -92,77 +91,12 @@ class AssetTest {
     @Test
     void shouldKeepIncomingTypeWhenThereIsNoPreviousAsset() {
         // Given
-        Custom incoming = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
+        Custom incoming = Custom.builder().id("my-asset").type("EC2").build();
 
         // When creating, there is no previous asset to supply a type either way
         Custom created = incoming.toUpdated(null);
 
         // Then
         assertThat(created.getType()).isEqualTo("EC2");
-    }
-
-    @Test
-    void shouldKeepPreviousNamespaceWhenNotDeclared() {
-        // Given an existing asset referenced by its id alone, so deserialized as External
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        External incoming = External.builder().id("my-asset").build();
-
-        // When
-        Asset updated = incoming.toUpdated(previous);
-
-        // Then
-        assertThat(updated.getNamespace()).isEqualTo("org.flow");
-    }
-
-    @Test
-    void shouldKeepPreviousNamespaceWhenNotDeclaredEvenIfIncomingIsNonNull() {
-        // Given
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        Custom incoming = Custom.builder().namespace("org.flow.other").id("my-asset").type("EC2").build();
-
-        // When
-        Custom updated = incoming.toUpdated(previous, false);
-
-        // Then
-        assertThat(updated.getNamespace()).isEqualTo("org.flow");
-    }
-
-    @Test
-    void shouldUseDeclaredNamespaceOverPrevious() {
-        // Given
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        Custom incoming = Custom.builder().namespace("org.flow.other").id("my-asset").type("EC2").build();
-
-        // When
-        Custom updated = incoming.toUpdated(previous, true);
-
-        // Then
-        assertThat(updated.getNamespace()).isEqualTo("org.flow.other");
-    }
-
-    @Test
-    void shouldUseDeclaredNamespaceOverPreviousViaConvenienceOverload() {
-        // Given
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        Custom incoming = Custom.builder().namespace("org.flow.other").id("my-asset").type("EC2").build();
-
-        // When
-        Custom updated = incoming.toUpdated(previous);
-
-        // Then
-        assertThat(updated.getNamespace()).isEqualTo("org.flow.other");
-    }
-
-    @Test
-    void shouldClearNamespaceWhenExplicitlyDeclaredNull() {
-        // Given
-        Custom previous = Custom.builder().namespace("org.flow").id("my-asset").type("EC2").build();
-        Custom incoming = Custom.builder().namespace(null).id("my-asset").type("EC2").build();
-
-        // When
-        Custom updated = incoming.toUpdated(previous, true);
-
-        // Then
-        assertThat(updated.getNamespace()).isNull();
     }
 }

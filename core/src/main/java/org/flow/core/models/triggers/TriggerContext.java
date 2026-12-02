@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.flow.core.models.flows.State;
 import org.flow.core.runners.WorkerTrigger;
-import org.flow.core.validations.TenantId;
 
 import io.micronaut.core.annotation.Nullable;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -22,11 +21,7 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 public class TriggerContext implements TriggerId {
     @Setter
-    @TenantId
     private String tenantId;
-
-    @NotNull
-    private String namespace;
 
     @NotNull
     private String flowId;
@@ -54,7 +49,6 @@ public class TriggerContext implements TriggerId {
 
     protected TriggerContext(TriggerContextBuilder<?, ?> b) {
         this.tenantId = b.tenantId;
-        this.namespace = b.namespace;
         this.flowId = b.flowId;
         this.triggerId = b.triggerId;
         this.date = b.date;
@@ -80,7 +74,6 @@ public class TriggerContext implements TriggerId {
     public static TriggerContext of(WorkerTrigger trigger) {
         return TriggerContext.builder()
             .tenantId(trigger.getData().tenantId())
-            .namespace(trigger.getData().namespace())
             .flowId(trigger.getData().flowId())
             .triggerId(trigger.getTrigger().getId())
             .date(trigger.getData().date())

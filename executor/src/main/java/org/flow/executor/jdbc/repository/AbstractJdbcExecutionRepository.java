@@ -14,7 +14,6 @@ import org.jooq.impl.DSL;
 import org.flow.gen.flow.Tables;
 import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.tables.ExecutionsTable;
-import org.flow.core.contexts.configuration.SystemFlowsConfiguration;
 import org.flow.core.events.CrudEvent;
 import org.flow.core.models.QueryFilter;
 import org.flow.core.models.QueryFilter.Resource;
@@ -51,21 +50,18 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
     }
 
     private final ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher;
-    private final SystemFlowsConfiguration systemFlowsConfiguration;
 
     @SuppressWarnings("unchecked")
     public AbstractJdbcExecutionRepository(
         org.flow.core.jdbc.AbstractJdbcRepository<Execution> jdbcRepository,
-        ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher,
-        SystemFlowsConfiguration systemFlowsConfiguration) {
+        ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher) {
         super(jdbcRepository);
         this.eventPublisher = eventPublisher;
-        this.systemFlowsConfiguration = systemFlowsConfiguration;
     }
 
     @Override
     protected Condition defaultFilter(String tenantId, boolean allowDeleted) {
-        return super.defaultFilter(tenantId, allowDeleted).and(aclCondition(Resource.EXECUTION));
+        return super.defaultFilter(tenantId, allowDeleted);
     }
 
     /**
@@ -91,17 +87,15 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
      * {@inheritDoc}
      **/
     @Override
-    public Optional<Execution> findLatestForStates(String tenantId, String namespace, String flowId, List<State.Type> states) {
-        var condition = table().NAMESPACE.eq(namespace)
-            .and(table().FLOW_ID.eq(flowId))
+    public Optional<Execution> findLatestForStates(String tenantId, String flowId, List<State.Type> states) {
+        var condition = table().FLOW_ID.eq(flowId)
             .and(this.statesFilter(states));
         return findOne(tenantId, condition, table().START_DATE.desc());
     }
 
     @Override
-    public Optional<Execution> findLatestForStatesWithoutAcl(String tenantId, String namespace, String flowId, List<State.Type> states) {
-        var condition = table().NAMESPACE.eq(namespace)
-            .and(table().FLOW_ID.eq(flowId))
+    public Optional<Execution> findLatestForStatesWithoutAcl(String tenantId, String flowId, List<State.Type> states) {
+        var condition = table().FLOW_ID.eq(flowId)
             .and(this.statesFilter(states));
         return findOne(this.defaultFilterWithNoACL(tenantId), condition, table().START_DATE.desc());
     }
@@ -169,7 +163,6 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
         @Nullable String query,
         @Nullable String tenantId,
         @Nullable List<FlowScope> scope,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable ZonedDateTime startDate,
         @Nullable ZonedDateTime endDate,
@@ -189,7 +182,6 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
                         query,
                         tenantId,
                         scope,
-                        namespace,
                         flowId,
                         startDate,
                         endDate,
@@ -258,7 +250,6 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
         @Nullable String query,
         @Nullable String tenantId,
         @Nullable List<FlowScope> scope,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable ZonedDateTime startDate,
         @Nullable ZonedDateTime endDate,
@@ -273,7 +264,7 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
             .from(table())
             .where(this.defaultFilter(tenantId, deleted));
 
-        select = filteringQuery(select, scope, namespace, flowId, null, query, labels, triggerExecutionId);
+        select = filteringQuery(select, scope, flowId, null, query, labels, triggerExecutionId);
 
         if (startDate != null) {
             select = select.and(DSL.condition("{0} >= {1}", table().START_DATE, DSL.val(startDate.toOffsetDateTime())));
@@ -291,8 +282,8 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
     }
 
     @Override
-    public ArrayListTotal<Execution> findByFlowId(String tenantId, String namespace, String id, Pageable pageable) {
-        var condition = table().NAMESPACE.eq(namespace).and(table().FLOW_ID.eq(id));
+    public ArrayListTotal<Execution> findByFlowId(String tenantId, String id, Pageable pageable) {
+        var condition = table().FLOW_ID.eq(id);
         return findPage(pageable, tenantId, condition);
     }
 
@@ -305,25 +296,14 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
     private <T extends Record> SelectConditionStep<T> filteringQuery(
         SelectConditionStep<T> select,
         @Nullable List<FlowScope> scope,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable List<FlowFilter> flows,
         @Nullable String query,
         @Nullable Map<String, String> labels,
         @Nullable String triggerExecutionId) {
         if (scope != null && !scope.containsAll(Arrays.stream(FlowScope.values()).toList())) {
-            if (scope.contains(FlowScope.USER)) {
-                select = select.and(table().NAMESPACE.ne(systemFlowsConfiguration.namespace()));
-            } else if (scope.contains(FlowScope.SYSTEM)) {
-                select = select.and(table().NAMESPACE.eq(systemFlowsConfiguration.namespace()));
-            }
-        }
-
-        if (namespace != null) {
-            if (flowId != null) {
-                select = select.and(table().NAMESPACE.eq(namespace));
-            } else {
-                select = select.and(DSL.or(table().NAMESPACE.eq(namespace), table().NAMESPACE.startsWith(namespace + ".")));
+            if (!scope.contains(FlowScope.USER) && scope.contains(FlowScope.SYSTEM)) {
+                select = select.and(DSL.falseCondition());
             }
         }
 
@@ -345,8 +325,7 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
                     flows
                         .stream()
                         .map(
-                            e -> table().NAMESPACE.eq(e.getNamespace())
-                                .and(table().FLOW_ID.eq(e.getId()))
+                            e -> table().FLOW_ID.eq(e.getId())
                         )
                         .toList()
                 )
@@ -371,7 +350,6 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
                         table().VALUE,
                         DSL.rowNumber().over(
                             DSL.partitionBy(
-                                table().NAMESPACE,
                                 table().FLOW_ID
                             ).orderBy(DSL.coalesce(table().END_DATE, table().START_DATE).desc())
                         ).as("row_num")
@@ -385,10 +363,7 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
                                 : DSL.or(
                                     flows.stream()
                                         .map(
-                                            flow -> DSL.and(
-                                                table().NAMESPACE.eq(flow.getNamespace()),
-                                                table().FLOW_ID.eq(flow.getId())
-                                            )
+                                            flow -> table().FLOW_ID.eq(flow.getId())
                                         )
                                         .toList()
                                 )
@@ -493,7 +468,6 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
             Execution.STATE_START_DATE_FIELD, table().START_DATE.getName(),
             Execution.STATE_END_DATE_FIELD, table().END_DATE.getName(),
             "state.duration", table().STATE_DURATION.getName(),
-            "namespace", table().NAMESPACE.getName(),
             "flowId", table().FLOW_ID.getName(),
             "state.current", table().STATE_CURRENT.getName(),
             "loopRunIndex", table().LOOP_RUN_INDEX.getName()

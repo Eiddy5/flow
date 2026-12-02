@@ -28,7 +28,6 @@ public class FlowWithException extends FlowWithSource {
         return FlowWithException.builder()
             .id(flow.getId())
             .tenantId(flow.getTenantId())
-            .namespace(flow.getNamespace())
             .revision(flow.getRevision())
             .deleted(flow.isDeleted())
             .disabled(flow.isDisabled())
@@ -55,7 +54,7 @@ public class FlowWithException extends FlowWithSource {
     }
 
     public static Optional<FlowWithException> from(JsonNode jsonNode, Exception exception) {
-        if (jsonNode.hasNonNull("id") && jsonNode.hasNonNull("namespace")) {
+        if (jsonNode.hasNonNull("id")) {
 
             final String tenantId;
             if (jsonNode.hasNonNull("tenant_id")) {
@@ -71,7 +70,6 @@ public class FlowWithException extends FlowWithSource {
             var flow = FlowWithException.builder()
                 .id(jsonNode.get("id").asText())
                 .tenantId(tenantId)
-                .namespace(jsonNode.get("namespace").asText())
                 .revision(jsonNode.hasNonNull("revision") ? jsonNode.get("revision").asInt() : 1)
                 .deleted(jsonNode.hasNonNull("deleted") && jsonNode.get("deleted").asBoolean())
                 .disabled(jsonNode.hasNonNull("disabled") && jsonNode.get("disabled").asBoolean())
@@ -82,7 +80,7 @@ public class FlowWithException extends FlowWithSource {
             return Optional.of(flow);
         }
 
-        // if there is no id and namespace, we return null as we cannot create a meaningful FlowWithException
+        // if there is no id, we return empty as we cannot create a meaningful FlowWithException
         return Optional.empty();
     }
 

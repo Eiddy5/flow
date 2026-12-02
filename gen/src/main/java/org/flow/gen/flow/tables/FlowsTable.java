@@ -76,11 +76,6 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
     public final TableField<FlowsRecord, String> ID = createField(DSL.name("id"), SQLDataType.VARCHAR(100).nullable(false), this, "");
 
     /**
-     * The column <code>flows.namespace</code>.
-     */
-    public final TableField<FlowsRecord, String> NAMESPACE = createField(DSL.name("namespace"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
      * The column <code>flows.revision</code>.
      */
     public final TableField<FlowsRecord, Integer> REVISION = createField(DSL.name("revision"), SQLDataType.INTEGER.nullable(false), this, "");
@@ -104,7 +99,7 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
     /**
      * The column <code>flows.tenant_id</code>.
      */
-    public final TableField<FlowsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<FlowsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>flows.updated</code>.
@@ -152,7 +147,7 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.FLOWS_DRAFT, Indexes.FLOWS_FULLTEXT, Indexes.FLOWS_NAMESPACE, Indexes.FLOWS_NAMESPACE__ID__REVISION);
+        return Arrays.asList(Indexes.FLOWS_DRAFT, Indexes.FLOWS_FULLTEXT, Indexes.FLOWS_TENANT__ID__REVISION);
     }
 
     @Override

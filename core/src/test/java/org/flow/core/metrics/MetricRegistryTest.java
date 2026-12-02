@@ -44,7 +44,6 @@ class MetricRegistryTest {
 
         var execution = Execution.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .flowId("flow")
             .flowRevision(1)
             .state(State.of(State.Type.SUCCESS, Collections.emptyList()))
@@ -59,7 +58,6 @@ class MetricRegistryTest {
 
         assertThat(tags).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "SUCCESS"
         );
     }
@@ -72,7 +70,6 @@ class MetricRegistryTest {
 
         var executionContainingConfiguredLabel = Execution.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .flowId("flow")
             .flowRevision(1)
             .state(State.of(State.Type.SUCCESS, Collections.emptyList()))
@@ -87,7 +84,6 @@ class MetricRegistryTest {
 
         assertThat(metricRegistry.tags(executionContainingConfiguredLabel)).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "SUCCESS",
             "label_execution-label-foo",
             "test1"
@@ -95,7 +91,6 @@ class MetricRegistryTest {
 
         var executionNotContainingConfiguredLabel = Execution.builder()
             .id(IdUtils.create())
-            .namespace("org.flow.unittest")
             .flowId("flow")
             .flowRevision(1)
             .state(State.of(State.Type.SUCCESS, Collections.emptyList()))
@@ -109,7 +104,6 @@ class MetricRegistryTest {
 
         assertThat(metricRegistry.tags(executionNotContainingConfiguredLabel)).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "SUCCESS",
             "label_execution-label-foo",
             "__none__"
@@ -128,7 +122,6 @@ class MetricRegistryTest {
         // Then the flow label is tagged, as it is on the execution the trigger creates
         assertThat(tags).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "CREATED",
             "label_owner_team", "platform"
         );
@@ -146,7 +139,6 @@ class MetricRegistryTest {
         // Then the trigger wins, matching the merge the created execution applies
         assertThat(tags).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "CREATED",
             "label_owner_team", "data"
         );
@@ -164,7 +156,6 @@ class MetricRegistryTest {
         // Then
         assertThat(tags).containsExactly(
             "flow_id", "flow",
-            "namespace_id", "org.flow.unittest",
             "state", "CREATED",
             "label_owner_team", "__none__"
         );
@@ -194,6 +185,6 @@ class MetricRegistryTest {
     }
 
     private static TriggerId triggerId() {
-        return TriggerId.of(null, "org.flow.unittest", "flow", "trigger");
+        return TriggerId.of(null, "flow", "trigger");
     }
 }

@@ -10,7 +10,6 @@ import org.flow.plugin.core.flow.Pause;
 import jakarta.annotation.Nullable;
 
 public record Resume(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -21,7 +20,6 @@ public record Resume(String tenantId,
     public static Resume from(Execution execution, Pause.Resumed resumed) {
         return new Resume(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -35,7 +33,6 @@ public record Resume(String tenantId,
     public static Resume from(Execution execution, Pause.Resumed resumed, @Nullable Map<String, Object> resumeInputs) {
         return new Resume(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -47,6 +44,6 @@ public record Resume(String tenantId,
     }
 
     public Resume withOperationId(String operationId) {
-        return new Resume(tenantId, namespace, flowId, executionId, timestamp, eventId, resumed, resumeInputs, operationId);
+        return new Resume(tenantId, flowId, executionId, timestamp, eventId, resumed, resumeInputs, operationId);
     }
 }

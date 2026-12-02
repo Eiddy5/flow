@@ -20,7 +20,7 @@ import org.flow.core.models.triggers.TriggerId;
  */
 public final class Logs {
 
-    private static final String FLOW_PREFIX_WITH_TENANT = "[tenant: {}] [namespace: {}] [flow: {}] ";
+    private static final String FLOW_PREFIX_WITH_TENANT = "[tenant: {}] [flow: {}] ";
     private static final String EXECUTION_PREFIX_WITH_TENANT = FLOW_PREFIX_WITH_TENANT + "[execution: {}] ";
     private static final String TRIGGER_PREFIX_WITH_TENANT = FLOW_PREFIX_WITH_TENANT + "[trigger: {}] ";
     private static final String TASKRUN_PREFIX_WITH_TENANT = FLOW_PREFIX_WITH_TENANT + "[task: {}] [execution: {}] [taskrun: {}] ";
@@ -30,12 +30,11 @@ public final class Logs {
 
     public static void logExecution(FlowId flow, Logger logger, Level level, String message, Object... args) {
         String finalMsg = FLOW_PREFIX_WITH_TENANT + message;
-        Object[] executionArgs = new Object[] { flow.getTenantId(), flow.getNamespace(), flow.getId() };
+        Object[] executionArgs = new Object[] { flow.getTenantId(), flow.getId() };
         Object[] finalArgs = ArrayUtils.addAll(executionArgs, args);
         try (
             var ignored = mdcScope(
                 "tenantId", flow.getTenantId(),
-                "namespace", flow.getNamespace(),
                 "flowId", flow.getId()
             )
         ) {
@@ -44,7 +43,7 @@ public final class Logs {
     }
 
     /**
-     * Log an {@link Execution} via the executor logger named: 'executor.{tenantId}.{namespace}.{flowId}'.
+     * Log an {@link Execution} via the executor logger named: 'executor.{tenantId}.{flowId}'.
      */
     public static void logExecution(Execution execution, Level level, String message, Object... args) {
         Logger logger = logger(execution);
@@ -52,12 +51,11 @@ public final class Logs {
     }
 
     public static void logExecution(Execution execution, Logger logger, Level level, String message, Object... args) {
-        Object[] executionArgs = new Object[] { execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId() };
+        Object[] executionArgs = new Object[] { execution.getTenantId(), execution.getFlowId(), execution.getId() };
         Object[] finalArgs = ArrayUtils.addAll(executionArgs, args);
         try (
             var ignored = mdcScope(
                 "tenantId", execution.getTenantId(),
-                "namespace", execution.getNamespace(),
                 "flowId", execution.getFlowId(),
                 "executionId", execution.getId()
             )
@@ -67,13 +65,13 @@ public final class Logs {
     }
 
     public static void logExecutionId(ExecutionId executionId, Logger logger, Level level, String message, Object... args) {
-        Object[] executionArgs = new Object[] { executionId.tenantId(), executionId.namespace(), executionId.flowId(), executionId.executionId() };
+        Object[] executionArgs = new Object[] { executionId.tenantId(), executionId.flowId(), executionId.executionId() };
         Object[] finalArgs = ArrayUtils.addAll(executionArgs, args);
         logger.atLevel(level).log(EXECUTION_PREFIX_WITH_TENANT + message, finalArgs);
     }
 
     /**
-     * Log a {@link TriggerId} via the scheduler logger named: 'trigger.{tenantId}.{namespace}.{flowId}.{triggerId}'.
+     * Log a {@link TriggerId} via the scheduler logger named: 'scheduler.{tenantId}.{flowId}.{triggerId}'.
      */
     public static void logTrigger(TriggerId trigger, Level level, String message, Object... args) {
         Logger logger = logger(trigger);
@@ -81,12 +79,11 @@ public final class Logs {
     }
 
     public static void logTrigger(TriggerId trigger, Logger logger, Level level, String message, Object... args) {
-        Object[] executionArgs = new Object[] { trigger.getTenantId(), trigger.getNamespace(), trigger.getFlowId(), trigger.getTriggerId() };
+        Object[] executionArgs = new Object[] { trigger.getTenantId(), trigger.getFlowId(), trigger.getTriggerId() };
         Object[] finalArgs = ArrayUtils.addAll(executionArgs, args);
         try (
             var ignored = mdcScope(
                 "tenantId", trigger.getTenantId(),
-                "namespace", trigger.getNamespace(),
                 "flowId", trigger.getFlowId(),
                 "triggerId", trigger.getTriggerId()
             )
@@ -96,12 +93,12 @@ public final class Logs {
     }
 
     /**
-     * Log a {@link TaskRun} via the worker logger named: 'worker.{tenantId}.{namespace}.{flowId}.{taskId}'.
+     * Log a {@link TaskRun} via the worker logger named: 'worker.{tenantId}.{flowId}.{taskId}'.
      */
     public static void logTaskRun(TaskRun taskRun, Level level, String message, Object... args) {
         String prefix = TASKRUN_PREFIX_WITH_TENANT;
         String finalMsg = taskRun.getValue() == null ? prefix + message : prefix + "[value: {}] " + message;
-        Object[] executionArgs = new Object[] { taskRun.getTenantId(), taskRun.getNamespace(), taskRun.getFlowId(), taskRun.getTaskId(), taskRun.getExecutionId(), taskRun.getId() };
+        Object[] executionArgs = new Object[] { taskRun.getTenantId(), taskRun.getFlowId(), taskRun.getTaskId(), taskRun.getExecutionId(), taskRun.getId() };
         if (taskRun.getValue() != null) {
             executionArgs = ArrayUtils.add(executionArgs, taskRun.getValue());
         }
@@ -110,7 +107,6 @@ public final class Logs {
         try (
             var ignored = mdcScope(
                 "tenantId", taskRun.getTenantId(),
-                "namespace", taskRun.getNamespace(),
                 "flowId", taskRun.getFlowId(),
                 "taskId", taskRun.getTaskId(),
                 "executionId", taskRun.getExecutionId(),
@@ -123,26 +119,22 @@ public final class Logs {
 
     private static Logger logger(TaskRun taskRun) {
         return LoggerFactory.getLogger(
-            "worker." + taskRun.getTenantId() + "." + taskRun.getNamespace() + "." + taskRun.getFlowId() + "." + taskRun.getTaskId()
+            "worker." + taskRun.getTenantId() + "." + taskRun.getFlowId() + "." + taskRun.getTaskId()
         );
     }
 
     private static Logger logger(TriggerId trigger) {
         return LoggerFactory.getLogger(
-            "scheduler." + trigger.getTenantId() + "." + trigger.getNamespace() + "." + trigger.getFlowId() + "." + trigger.getTriggerId()
+            "scheduler." + trigger.getTenantId() + "." + trigger.getFlowId() + "." + trigger.getTriggerId()
         );
     }
 
     private static Logger logger(Execution execution) {
         return LoggerFactory.getLogger(
-            "executor." + execution.getTenantId() + "." + execution.getNamespace() + "." + execution.getFlowId()
+            "executor." + execution.getTenantId() + "." + execution.getFlowId()
         );
     }
 
-    /**
-     * Populates SLF4J MDC for the duration of a try-with-resources block, then removes
-     * only the keys it set. Skips null values.
-     */
     private static MDCScope mdcScope(String... kvPairs) {
         List<String> putKeys = new ArrayList<>(kvPairs.length / 2);
         for (int i = 0; i + 1 < kvPairs.length; i += 2) {
@@ -154,10 +146,6 @@ public final class Logs {
         return () -> putKeys.forEach(MDC::remove);
     }
 
-    /**
-     * Narrows {@link AutoCloseable#close()} to remove the {@code throws Exception},
-     * so callers don't need a {@code try/catch} around a plain MDC cleanup.
-     */
     private interface MDCScope extends AutoCloseable {
         @Override
         void close();

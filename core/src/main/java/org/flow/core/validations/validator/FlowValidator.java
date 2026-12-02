@@ -15,7 +15,6 @@ import org.flow.core.models.tasks.ExecutableTask;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.runners.FlowInputOutput;
-import org.flow.core.services.NamespaceService;
 import org.flow.core.utils.ListUtils;
 import org.flow.core.utils.PebbleUtil;
 import org.flow.core.validations.FlowValidation;
@@ -37,9 +36,6 @@ import static org.flow.core.models.Label.SYSTEM_PREFIX;
 
 @Singleton
 public class FlowValidator implements ConstraintValidator<FlowValidation, Flow> {
-    @Inject
-    private NamespaceService namespaceService;
-
     @Override
     public boolean isValid(
         @Nullable Flow value,
@@ -50,10 +46,6 @@ public class FlowValidator implements ConstraintValidator<FlowValidation, Flow> 
         }
 
         List<String> violations = new ArrayList<>();
-
-        if (namespaceService.requireExistingNamespace(value.getTenantId(), value.getNamespace())) {
-            violations.add("Namespace '" + value.getNamespace() + "' does not exist but is required to exist before a flow can be created in it.");
-        }
 
         List<Task> allTasks = value.allTasksWithChilds();
 
@@ -78,9 +70,8 @@ public class FlowValidator implements ConstraintValidator<FlowValidation, Flow> 
             .filter(
                 task -> task instanceof ExecutableTask<?> executableTask
                     && value.getId().equals(executableTask.subflowId().flowId())
-                    && value.getNamespace().equals(executableTask.subflowId().namespace())
             )
-            .forEach(task -> violations.add("Recursive call to flow [" + value.getNamespace() + "." + value.getId() + "]"));
+            .forEach(task -> violations.add("Recursive call to flow [" + value.getId() + "]"));
 
         // input unique name (top-level): catches two top-level entries sharing an id even when their
         // expanded child paths are disjoint (e.g. two FORMs both named 'environment').

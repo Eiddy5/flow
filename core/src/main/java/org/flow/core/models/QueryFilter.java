@@ -132,13 +132,6 @@ public record QueryFilter(
                 return List.of(Op.EQUALS, Op.NOT_EQUALS, Op.IN, Op.NOT_IN);
             }
         },
-        @JsonProperty("namespace")
-        NAMESPACE("namespace") {
-            @Override
-            public List<Op> supportedOp() {
-                return List.of(Op.EQUALS, Op.NOT_EQUALS, Op.CONTAINS, Op.STARTS_WITH, Op.ENDS_WITH, Op.REGEX, Op.IN, Op.NOT_IN, Op.PREFIX);
-            }
-        },
         @JsonProperty("kind")
         KIND("kind") {
             @Override
@@ -507,13 +500,7 @@ public record QueryFilter(
         FLOW {
             @Override
             public List<Field> supportedField() {
-                return List.of(Field.LABELS, Field.NAMESPACE, Field.QUERY, Field.SCOPE, Field.FLOW_ID);
-            }
-        },
-        NAMESPACE {
-            @Override
-            public List<Field> supportedField() {
-                return List.of(Field.NAMESPACE, Field.QUERY);
+                return List.of(Field.LABELS, Field.QUERY, Field.SCOPE, Field.FLOW_ID);
             }
         },
         EXECUTION {
@@ -521,8 +508,7 @@ public record QueryFilter(
             public List<Field> supportedField() {
                 return List.of(
                     Field.QUERY, Field.SCOPE, Field.FLOW_ID, Field.START_DATE, Field.END_DATE,
-                    Field.STATE, Field.LABELS, Field.TRIGGER_EXECUTION_ID, Field.TRIGGER_ID, Field.CHILD_FILTER,
-                    Field.NAMESPACE, Field.KIND, Field.PARENT_ID, Field.TASK_ID
+                    Field.STATE, Field.LABELS, Field.TRIGGER_EXECUTION_ID, Field.TRIGGER_ID, Field.CHILD_FILTER, Field.KIND, Field.PARENT_ID, Field.TASK_ID
                 );
             }
         },
@@ -530,7 +516,7 @@ public record QueryFilter(
             @Override
             public List<Field> supportedField() {
                 return List.of(
-                    Field.QUERY, Field.SCOPE, Field.NAMESPACE, Field.START_DATE,
+                    Field.QUERY, Field.SCOPE, Field.START_DATE,
                     Field.END_DATE, Field.FLOW_ID, Field.TRIGGER_ID, Field.LEVEL, Field.EXECUTION_ID,
                     Field.TASK_ID, Field.TASK_RUN_ID, Field.ATTEMPT_NUMBER, Field.KIND
                 );
@@ -540,7 +526,7 @@ public record QueryFilter(
             @Override
             public List<Field> supportedField() {
                 return List.of(
-                    Field.NAMESPACE, Field.QUERY, Field.END_DATE, Field.FLOW_ID, Field.START_DATE,
+                    Field.QUERY, Field.END_DATE, Field.FLOW_ID, Field.START_DATE,
                     Field.STATE, Field.LABELS, Field.TRIGGER_EXECUTION_ID, Field.CHILD_FILTER
                 );
             }
@@ -548,14 +534,14 @@ public record QueryFilter(
         TEMPLATE {
             @Override
             public List<Field> supportedField() {
-                return List.of(Field.NAMESPACE, Field.QUERY);
+                return List.of(Field.QUERY);
             }
         },
         TRIGGER {
             @Override
             public List<Field> supportedField() {
                 return List.of(
-                    Field.QUERY, Field.SCOPE, Field.NAMESPACE, Field.WORKER_ID, Field.FLOW_ID,
+                    Field.QUERY, Field.SCOPE, Field.WORKER_ID, Field.FLOW_ID,
                     Field.TRIGGER_ID, Field.TRIGGER_STATE,
                     Field.SOURCE, Field.LOCKED, Field.LAST_TRIGGERED_DATE, Field.NEXT_EXECUTION_DATE
                 );
@@ -601,7 +587,7 @@ public record QueryFilter(
         BINDING {
             @Override
             public List<Field> supportedField() {
-                return List.of(Field.QUERY, Field.NAMESPACE, Field.TYPE, Field.EXTERNAL_ID);
+                return List.of(Field.QUERY, Field.TYPE, Field.EXTERNAL_ID);
             }
         },
         SECURITY_INTEGRATION {
@@ -614,8 +600,7 @@ public record QueryFilter(
             @Override
             public List<Field> supportedField() {
                 return List.of(
-                    Field.QUERY,
-                    Field.NAMESPACE
+                    Field.QUERY
                 );
             }
         },
@@ -635,7 +620,6 @@ public record QueryFilter(
                     Field.QUERY,
                     Field.ID,
                     Field.TYPE,
-                    Field.NAMESPACE,
                     Field.METADATA,
                     Field.UPDATED,
                     Field.LOCKED
@@ -648,7 +632,6 @@ public record QueryFilter(
                 return List.of(
                     Field.QUERY,
                     Field.ASSET_ID,
-                    Field.NAMESPACE,
                     Field.FLOW_ID,
                     Field.FLOW_REVISION,
                     Field.EXECUTION_ID,
@@ -663,7 +646,6 @@ public record QueryFilter(
             public List<Field> supportedField() {
                 // ASSET_ID is not supported for now as it needs complex json parsing
                 return List.of(
-                    Field.NAMESPACE,
                     Field.FLOW_ID,
                     Field.FLOW_REVISION,
                     Field.EXECUTION_ID,
@@ -679,7 +661,6 @@ public record QueryFilter(
                 return List.of(
                     Field.QUERY,
                     Field.ID,
-                    Field.NAMESPACE,
                     Field.TYPE
                 );
             }
@@ -698,7 +679,6 @@ public record QueryFilter(
             public List<Field> supportedField() {
                 return List.of(
                     Field.QUERY,
-                    Field.NAMESPACE,
                     Field.FLOW_ID,
                     Field.EXECUTION_ID,
                     Field.ID,
@@ -726,7 +706,7 @@ public record QueryFilter(
         APP {
             @Override
             public List<Field> supportedField() {
-                return List.of(Field.QUERY, Field.TAGS, Field.NAMESPACE, Field.FLOW_ID, Field.ENABLED);
+                return List.of(Field.QUERY, Field.TAGS, Field.FLOW_ID, Field.ENABLED);
             }
         },
         WORKER_GROUP {
@@ -744,7 +724,7 @@ public record QueryFilter(
         POLICY {
             @Override
             public List<Field> supportedField() {
-                return List.of(Field.QUERY, Field.NAMESPACE, Field.POLICY_SCOPE, Field.ENFORCEMENT);
+                return List.of(Field.QUERY, Field.POLICY_SCOPE, Field.ENFORCEMENT);
             }
         },
         CASE {
@@ -752,7 +732,6 @@ public record QueryFilter(
             public List<Field> supportedField() {
                 return List.of(
                     Field.QUERY,
-                    Field.NAMESPACE,
                     Field.STATUS,
                     Field.SEVERITY,
                     Field.ASSIGNEE,

@@ -568,7 +568,6 @@ public class TriggerEventHandler {
                     // EXECUTED state, the only state forwarded to the workers.
                     .state(ExecutionKilled.State.EXECUTED)
                     .tenantId(id.getTenantId())
-                    .namespace(id.getNamespace())
                     .flowId(id.getFlowId())
                     .triggerId(id.getTriggerId())
                     .build()
@@ -630,7 +629,7 @@ public class TriggerEventHandler {
     }
 
     private FlowWithSource findFlow(TriggerEvent event, Integer revision) {
-        FlowId flowId = FlowId.of(event.id().getTenantId(), event.id().getNamespace(), event.id().getFlowId(), revision);
+        FlowId flowId = FlowId.of(event.id().getTenantId(), event.id().getFlowId(), revision);
         FlowWithSource flow = flowStateStore.find(flowId).orElse(null);
         if (flow == null) {
             Logs.logTrigger(event.id(), Level.WARN, "Cannot process event '{}'. Cause: Flow not found", event.type());

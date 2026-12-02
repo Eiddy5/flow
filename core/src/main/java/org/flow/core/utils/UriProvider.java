@@ -31,15 +31,14 @@ public class UriProvider {
     }
 
     public URI executionUrl(Execution execution) {
-        return executionUrl(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId());
+        return executionUrl(execution.getTenantId(), execution.getFlowId(), execution.getId());
     }
 
-    public URI executionUrl(String tenantId, String namespace, String flowId, String id) {
+    public URI executionUrl(String tenantId, String flowId, String id) {
         return this.build(
             "/ui/" +
                 (tenantId != null ? tenantId + "/" : "") +
                 "executions/" +
-                namespace + "/" +
                 flowId + "/" +
                 id
         );
@@ -50,7 +49,6 @@ public class UriProvider {
             "/ui/" +
                 (execution.getTenantId() != null ? execution.getTenantId() + "/" : "") +
                 "flows/" +
-                execution.getNamespace() + "/" +
                 execution.getFlowId()
         );
     }
@@ -60,7 +58,6 @@ public class UriProvider {
             "/ui/" +
                 (flow.getTenantId() != null ? flow.getTenantId() + "/" : "") +
                 "flows/" +
-                flow.getNamespace() + "/" +
                 flow.getId()
         );
     }
@@ -70,7 +67,6 @@ public class UriProvider {
             "/api/v1/" +
                 (flow.getTenantId() != null ? flow.getTenantId() + "/" : "") +
                 "executions/webhook/" +
-                flow.getNamespace() + "/" +
                 flow.getId() + "/" +
                 trigger.getKey()
         );

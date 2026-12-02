@@ -4,7 +4,7 @@ namespace: org.flow.tests
 errors:
   - id: print_error_log
     type: org.flow.plugin.core.log.Log
-    message: "Failure alert for flow {{ flow.namespace }}.{{ flow.id }} with ID {{ execution.id }}"
+    message: "Failure alert for flow {{ flow.id }} with ID {{ execution.id }}"
 
 tasks:
   - id: before_task

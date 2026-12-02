@@ -285,9 +285,8 @@ public class TriggerScheduler {
             return TriggerFlowParser.parseForTrigger(flowParsingService, flow, log);
         } catch (FlowBlockedException e) {
             log.warn(
-                "Flow on tenant {}, namespace '{}', flow '{}' is blocked by governance, skipping its triggers: {}",
+                "Flow on tenant {}, flow '{}' is blocked by governance, skipping its triggers: {}",
                 flow.getTenantId(),
-                flow.getNamespace(),
                 flow.getId(),
                 e.getMessage()
             );

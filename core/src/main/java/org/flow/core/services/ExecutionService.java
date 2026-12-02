@@ -156,7 +156,6 @@ public class ExecutionService {
      * @param <S> 宿主的具体会话类型
      * @param <U> 会话绑定的用户类型
      * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param namespace 流程所属命名空间，不能为 null
      * @param flowId 当前租户内的流程标识，不能为 null
      * @param revision 指定流程版本；null 表示选择最新非草稿版本
      * @param inputs 执行输入；允许 null，不修改或复制该映射，返回命令沿用该引用
@@ -169,9 +168,9 @@ public class ExecutionService {
      * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
      */
     public <S extends Session<U>, U extends SessionUser> Create create(
-        S session, String namespace, String flowId, Integer revision, Map<String, Object> inputs) throws QueueException {
+        S session, String flowId, Integer revision, Map<String, Object> inputs) throws QueueException {
         SessionUtil.user(session);
-        var flow = flowService.getFlowIfExecutableOrThrow(session, namespace, flowId, Optional.ofNullable(revision));
+        var flow = flowService.getFlowIfExecutableOrThrow(session, flowId, Optional.ofNullable(revision));
         flowService.validateForExecution(flow).ifPresent(error -> { throw error; });
         var command = Create.of(flow).withInputs(inputs).withOperationId(IdUtils.create());
         emit(session, command);
@@ -200,7 +199,6 @@ public class ExecutionService {
      * @param <S> 宿主的具体会话类型
      * @param <U> 会话绑定的用户类型
      * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param namespace 流程所属命名空间，不能为 null
      * @param flowId 当前租户内的流程标识，不能为 null
      * @param pageable 分页及排序条件，不能为 null；只读取，不修改
      * @return 执行列表及匹配总数；没有匹配项时列表为空，集合和元素不额外复制
@@ -208,9 +206,9 @@ public class ExecutionService {
      * @throws IllegalArgumentException 企业或操作者标识为空时抛出，不访问仓储
      */
     public <S extends Session<U>, U extends SessionUser> ArrayListTotal<Execution> findByFlowId(
-        S session, String namespace, String flowId, Pageable pageable) {
+        S session, String flowId, Pageable pageable) {
         SessionUtil.user(session);
-        return executionRepository.findByFlowId(SessionUtil.company(session), namespace, flowId, pageable);
+        return executionRepository.findByFlowId(SessionUtil.company(session), flowId, pageable);
     }
 
     /**
@@ -956,7 +954,6 @@ public class ExecutionService {
         Boolean purgeLog,
         Boolean purgeStorage,
         @Nullable String tenantId,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable ZonedDateTime startDate,
         @Nullable ZonedDateTime endDate,
@@ -967,7 +964,6 @@ public class ExecutionService {
                 null,
                 tenantId,
                 null,
-                namespace,
                 flowId,
                 startDate,
                 endDate,
@@ -995,7 +991,7 @@ public class ExecutionService {
                     executions.forEach(throwConsumer(execution ->
                     {
                         URI uri = StorageContext.forExecution(execution).getExecutionStorageURI(StorageContext.FLOW_SCHEME);
-                        builder.storagesCount(storageInterface.deleteByPrefix(execution.getTenantId(), execution.getNamespace(), uri).size());
+                        builder.storagesCount(storageInterface.deleteByPrefix(execution.getTenantId(), uri).size());
                     }));
                 }
 
@@ -1036,7 +1032,7 @@ public class ExecutionService {
 
         if (deleteStorage) {
             URI uri = StorageContext.forExecution(execution).getExecutionStorageURI(StorageContext.FLOW_SCHEME);
-            storageInterface.deleteByPrefix(execution.getTenantId(), execution.getNamespace(), uri);
+            storageInterface.deleteByPrefix(execution.getTenantId(), uri);
         }
     }
 
@@ -1376,7 +1372,7 @@ public class ExecutionService {
                 return carrier.get("traceparent");
             });
 
-        Create command = Create.of(new ExecutionId(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId(), execution.getFlowRevision()))
+        Create command = Create.of(new ExecutionId(execution.getTenantId(), execution.getFlowId(), execution.getId(), execution.getFlowRevision()))
             .withKind(execution.getKind())
             .withTrigger(execution.getTrigger())
             .withLabels(execution.getLabels())

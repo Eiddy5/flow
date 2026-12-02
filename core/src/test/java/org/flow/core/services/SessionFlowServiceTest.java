@@ -74,7 +74,7 @@ class SessionFlowServiceTest {
 
     /** 创建同一流程的持久化版本，保留源代码中的外部租户以验证 Session 边界。 */
     private FlowWithSource storedFlow(int revision) {
-        return FlowWithSource.builder().tenantId("tenant-a").namespace("test").id("hello")
+        return FlowWithSource.builder().tenantId("tenant-a").id("hello")
             .revision(revision).tasks(List.of()).source(SOURCE).build();
     }
 
@@ -97,14 +97,33 @@ class SessionFlowServiceTest {
         verify(queue).emit(stored);
     }
 
-    /** 对象入口拒绝不属于会话企业的定义，不能先校验、查询或写入其他租户。 */
+    /** 对象入口自动以会话企业覆盖租户，调用方无需手动设置 tenantId，也不能越权写入其他租户。 */
     @Test
-    void rejectsForeignTenantObjectsBeforeAnyRepositoryAccess() throws Exception {
+    void bindsObjectEntryTenantAutomaticallyFromSession() throws Exception {
+        var stored = storedFlow(1);
+        var updated = storedFlow(2);
+        when(parser.parse("tenant-a", SOURCE, true)).thenReturn(stored, updated);
+        when(parser.parseForValidation(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.create(any(GenericFlow.class))).thenReturn(stored);
+        when(repository.findById("tenant-a", "hello", Optional.empty())).thenReturn(Optional.of(stored));
+        when(repository.update(any(GenericFlow.class), same(stored))).thenReturn(updated);
+
+        var withoutTenant = GenericFlow.fromYaml(SOURCE);
+        assertNull(withoutTenant.getTenantId());
+        assertFalse(withoutTenant.getAdditionalProperties().containsKey("namespace"));
+        assertSame(stored, service.create(session, withoutTenant));
+
         var foreign = GenericFlow.fromYaml("tenant-b", SOURCE);
-        assertThrows(IllegalArgumentException.class, () -> service.create(session, foreign));
-        assertThrows(IllegalArgumentException.class, () -> service.update(session, foreign));
-        assertEquals("tenant-b", foreign.getTenantId());
-        verifyNoInteractions(repository, parser, validator, queue);
+        assertSame(updated, service.update(session, foreign));
+
+        var createCapture = ArgumentCaptor.forClass(GenericFlow.class);
+        verify(repository).create(createCapture.capture());
+        assertEquals("tenant-a", createCapture.getValue().getTenantId());
+
+        var updateCapture = ArgumentCaptor.forClass(GenericFlow.class);
+        verify(repository).update(updateCapture.capture(), same(stored));
+        assertEquals("tenant-a", updateCapture.getValue().getTenantId());
+        verify(repository).findById("tenant-a", "hello", Optional.empty());
     }
 
     /** 更新自行读取本企业旧版本，不接受调用方指定的其他租户旧版本。 */
@@ -112,7 +131,7 @@ class SessionFlowServiceTest {
     void updatesTheVersionLoadedFromTheSessionTenant() throws Exception {
         var previous = storedFlow(7);
         var updated = storedFlow(8);
-        when(repository.findById("tenant-a", "test", "hello", Optional.empty())).thenReturn(Optional.of(previous));
+        when(repository.findById("tenant-a", "hello", Optional.empty())).thenReturn(Optional.of(previous));
         when(parser.parse("tenant-a", SOURCE, true)).thenReturn(updated);
         when(parser.parseForValidation(updated)).thenReturn(updated);
         when(repository.update(any(GenericFlow.class), same(previous))).thenReturn(updated);
@@ -122,7 +141,7 @@ class SessionFlowServiceTest {
         var capture = ArgumentCaptor.forClass(GenericFlow.class);
         verify(repository).update(capture.capture(), same(previous));
         assertEquals("tenant-a", capture.getValue().getTenantId());
-        verify(repository).findById("tenant-a", "test", "hello", Optional.empty());
+        verify(repository).findById("tenant-a", "hello", Optional.empty());
         verify(validator).validate(updated);
         verify(queue).emit(updated);
     }
@@ -132,12 +151,12 @@ class SessionFlowServiceTest {
     void deletesTheFlowLoadedFromTheSessionTenant() throws Exception {
         var previous = storedFlow(7);
         var deleted = previous.toDeleted();
-        when(repository.findByIdWithSource("tenant-a", "test", "hello", Optional.empty())).thenReturn(Optional.of(previous));
+        when(repository.findByIdWithSource("tenant-a", "hello", Optional.empty())).thenReturn(Optional.of(previous));
         when(repository.delete(previous)).thenReturn(deleted);
 
-        assertSame(deleted, service.delete(session, "test", "hello"));
+        assertSame(deleted, service.delete(session, "hello"));
 
-        verify(repository).findByIdWithSource("tenant-a", "test", "hello", Optional.empty());
+        verify(repository).findByIdWithSource("tenant-a", "hello", Optional.empty());
         verify(repository).delete(same(previous));
         verify(queue).emit(deleted);
     }
@@ -145,11 +164,11 @@ class SessionFlowServiceTest {
     /** 当前租户没有目标时，更新和删除必须停止，不能进入写入或通知链路。 */
     @Test
     void missingTenantTargetsCannotBeUpdatedOrDeleted() {
-        when(repository.findById("tenant-a", "test", "hello", Optional.empty())).thenReturn(Optional.empty());
-        when(repository.findByIdWithSource("tenant-a", "test", "hello", Optional.empty())).thenReturn(Optional.empty());
+        when(repository.findById("tenant-a", "hello", Optional.empty())).thenReturn(Optional.empty());
+        when(repository.findByIdWithSource("tenant-a", "hello", Optional.empty())).thenReturn(Optional.empty());
 
         assertThrows(NoSuchElementException.class, () -> service.update(session, SOURCE));
-        assertThrows(NoSuchElementException.class, () -> service.delete(session, "test", "hello"));
+        assertThrows(NoSuchElementException.class, () -> service.delete(session, "hello"));
 
         verify(repository, never()).update(any(), any());
         verify(repository, never()).delete(any());
@@ -163,13 +182,10 @@ class SessionFlowServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.create(session, SOURCE));
         assertThrows(IllegalArgumentException.class, () -> service.update(session, SOURCE));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(session, "test", "hello"));
-        assertThrows(IllegalArgumentException.class, () -> service.findById(session, "test", "hello", null));
+        assertThrows(IllegalArgumentException.class, () -> service.delete(session, "hello"));
+        assertThrows(IllegalArgumentException.class, () -> service.findById(session, "hello", null));
         assertThrows(IllegalArgumentException.class, () -> service.findAll(session));
-        assertThrows(IllegalArgumentException.class, () -> service.findByNamespace(session, "test"));
-        assertThrows(IllegalArgumentException.class, () -> service.findByNamespaceWithSource(session, "test"));
-        assertThrows(IllegalArgumentException.class, () -> service.findByNamespacePrefix(session, "test"));
-        assertThrows(IllegalArgumentException.class, () -> service.getFlowIfExecutableOrThrow(session, "test", "hello", Optional.empty()));
+        assertThrows(IllegalArgumentException.class, () -> service.getFlowIfExecutableOrThrow(session, "hello", Optional.empty()));
         assertThrows(IllegalArgumentException.class, () -> service.validate(session, List.of()));
         assertThrows(IllegalArgumentException.class, () -> service.importFlow(session, SOURCE));
         verifyNoInteractions(repository, parser, validator, queue);
@@ -179,20 +195,14 @@ class SessionFlowServiceTest {
     @Test
     void queriesAndExecutableLookupUseTheSessionTenant() {
         var stored = storedFlow(3);
-        when(repository.findByIdForExecutionWithoutAcl("tenant-a", "test", "hello")).thenReturn(Optional.of(stored));
+        when(repository.findByIdForExecutionWithoutAcl("tenant-a", "hello")).thenReturn(Optional.of(stored));
 
-        service.findById(session, "test", "hello", 3);
+        service.findById(session, "hello", 3);
         service.findAll(session);
-        service.findByNamespace(session, "test");
-        service.findByNamespaceWithSource(session, "test");
-        service.findByNamespacePrefix(session, "test");
-        assertSame(stored, service.getFlowIfExecutableOrThrow(session, "test", "hello", Optional.empty()));
+        assertSame(stored, service.getFlowIfExecutableOrThrow(session, "hello", Optional.empty()));
 
-        verify(repository).findById("tenant-a", "test", "hello", Optional.of(3));
+        verify(repository).findById("tenant-a", "hello", Optional.of(3));
         verify(repository).findAll("tenant-a");
-        verify(repository).findByNamespace("tenant-a", "test");
-        verify(repository).findByNamespaceWithSource("tenant-a", "test");
-        verify(repository).findByNamespacePrefix("tenant-a", "test");
-        verify(repository).findByIdForExecutionWithoutAcl("tenant-a", "test", "hello");
+        verify(repository).findByIdForExecutionWithoutAcl("tenant-a", "hello");
     }
 }

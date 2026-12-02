@@ -36,9 +36,8 @@ public final class TriggerFlowParser {
             throw e;
         } catch (Exception e) {
             logger.warn(
-                "Can't parse flow on tenant {}, namespace '{}', flow '{}' with errors '{}'",
+                "Can't parse flow on tenant {}, flow '{}' with errors '{}'",
                 flow.getTenantId(),
-                flow.getNamespace(),
                 flow.getId(),
                 e.getMessage()
             );

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
@@ -51,7 +52,7 @@ import lombok.experimental.SuperBuilder;
 @Schema(
     title = "Call another flow as a subflow.",
     description = """
-        Starts a separate execution of `namespace`/`flowId` (optionally a specific revision), passing inputs and labels, and optionally waits for completion. If the parent restarts, previously started subflows are restarted too.
+        Starts a separate execution of `flowId` (optionally a specific revision), passing inputs and labels, and optionally waits for completion. If the parent restarts, previously started subflows are restarted too.
 
         Use `wait`/`transmitFailed` to control propagation of the subflow result back to the parent."""
 )
@@ -62,12 +63,10 @@ import lombok.experimental.SuperBuilder;
             full = true,
             code = """
                 id: parent_flow
-                namespace: company.team
 
                 tasks:
                   - id: call_subflow
                     type: org.flow.plugin.core.flow.Subflow
-                    namespace: company.team
                     flowId: subflow
                     inputs:
                       user: Rick Astley
@@ -78,14 +77,8 @@ import lombok.experimental.SuperBuilder;
         )
     }
 )
+@JsonIgnoreProperties(value = "namespace")
 public class Subflow extends Task implements ExecutableTask<Subflow.Output>, ChildFlowInterface {
-    @NotEmpty
-    @Schema(
-        title = "The namespace of the subflow to be executed"
-    )
-    @PluginProperty(dynamic = true)
-    private String namespace;
-
     @NotNull
     @Schema(
         title = "The identifier of the subflow to be executed"
@@ -222,11 +215,11 @@ public class Subflow extends Task implements ExecutableTask<Subflow.Output>, Chi
 
         if (finalState.isFailed()) {
             String log = String
-                .format("Subflow execution [[link execution=\"%s\" flowId=\"%s\" namespace=\"%s\"]] ends in FAILED state", execution.getId(), execution.getFlowId(), execution.getNamespace());
+                .format("Subflow execution [[link execution=\"%s\" flowId=\"%s\"]] ends in FAILED state", execution.getId(), execution.getFlowId());
             runContext.logger().error(log);
         } else if (finalState == State.Type.WARNING) {
             String log = String
-                .format("Subflow execution [[link execution=\"%s\" flowId=\"%s\" namespace=\"%s\"]] ends in WARNING state", execution.getId(), execution.getFlowId(), execution.getNamespace());
+                .format("Subflow execution [[link execution=\"%s\" flowId=\"%s\"]] ends in WARNING state", execution.getId(), execution.getFlowId());
             runContext.logger().warn(log);
         }
 
@@ -257,7 +250,7 @@ public class Subflow extends Task implements ExecutableTask<Subflow.Output>, Chi
 
     @Override
     public SubflowId subflowId() {
-        return new SubflowId(this.namespace, this.flowId, Optional.ofNullable(this.revision));
+        return new SubflowId(this.flowId, Optional.ofNullable(this.revision));
     }
 
     @Builder

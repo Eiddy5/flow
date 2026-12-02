@@ -19,7 +19,6 @@ public record TestSuiteRunEntity(
     String testSuiteId,
     String testSuiteUid,
 
-    String namespace,
     String flowId,
     TestState state,
     List<UnitTestResult> results) implements SoftDeletable<TestSuiteRunEntity>, TenantInterface, HasUID {
@@ -34,18 +33,12 @@ public record TestSuiteRunEntity(
             testSuiteRunResult.endDate(),
             testSuiteRunResult.testSuiteId(),
             testSuiteUid.toString(),
-            testSuiteRunResult.namespace(),
             testSuiteRunResult.flowId(),
             testSuiteRunResult.state(),
             testSuiteRunResult.results()
         );
     }
 
-    /**
-     * only used for backup
-     * 
-     * @param newTenantId the tenant to migrate to
-     */
     public TestSuiteRunEntity migrateToTenant(String newTenantId) {
         return new TestSuiteRunEntity(
             this.uid,
@@ -56,7 +49,6 @@ public record TestSuiteRunEntity(
             this.endDate,
             this.testSuiteId,
             this.testSuiteUid,
-            this.namespace,
             this.flowId,
             this.state,
             this.results
@@ -79,7 +71,6 @@ public record TestSuiteRunEntity(
             this.endDate,
             this.testSuiteId,
             this.testSuiteUid,
-            this.namespace,
             this.flowId,
             this.state,
             this.results
@@ -95,7 +86,6 @@ public record TestSuiteRunEntity(
         return new TestSuiteRunResult(
             this.id(),
             this.testSuiteId(),
-            this.namespace(),
             this.flowId(),
             this.state(),
             this.startDate(),

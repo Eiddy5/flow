@@ -78,11 +78,10 @@ class GeneratedObjectsTest {
     @Test
     void flowJsonbAndDatabaseColumnNamesSurviveRecordAndPojoConversions() {
         var flow = new FlowsObject();
-        flow.key = "tenant/demo/flow/3";
+        flow.key = "tenant/flow/3";
         flow.id = "flow";
-        flow.namespace = "demo";
         flow.revision = 3;
-        flow.sourceCode = "id: flow\nnamespace: demo\n";
+        flow.sourceCode = "id: flow\n";
         flow.tenantId = "tenant";
         flow.value = JSONB.valueOf("{\"id\":\"flow\",\"nested\":{\"enabled\":true},\"items\":[1,2]}");
 

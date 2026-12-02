@@ -38,8 +38,8 @@ public class TestSuiteValidator implements ConstraintValidator<TestSuiteValidati
 
         List<String> violations = new ArrayList<>();
 
-        if (flowRepository.findById(value.getTenantId(), value.getNamespace(), value.getFlowId()).isEmpty()) {
-            violations.add("Flow with id: '%s' does not exist on Namespace: '%s'.".formatted(value.getFlowId(), value.getNamespace()));
+        if (flowRepository.findById(value.getTenantId(), value.getFlowId()).isEmpty()) {
+            violations.add("Flow with id: '%s' does not exist.".formatted(value.getFlowId()));
         }
 
         if (!violations.isEmpty()) {

@@ -27,9 +27,9 @@ import lombok.experimental.SuperBuilder;
 @Schema(
     title = "Purge executions, logs, and storage files.",
     description = """
-        Deletes historical execution data by namespace/flow, bounded by `startDate`/`endDate`, and optionally filtered by states. Each category can be toggled (`purgeExecution`, `purgeLog`, `purgeStorage`).
+        Deletes historical execution data by flow, bounded by `startDate`/`endDate`, and optionally filtered by states. Each category can be toggled (`purgeExecution`, `purgeLog`, `purgeStorage`).
 
-        Respects Namespace authorization checks (there must be purge rights on the target namespace); default batch size is 100. Irreversible — use carefully in production."""
+        Default batch size is 100. Irreversible — use carefully in production."""
 )
 @Plugin(
     examples = {
@@ -37,7 +37,6 @@ import lombok.experimental.SuperBuilder;
             title = "Purge all flow execution data for flows that ended more than one month ago.",
             code = """
                 id: purge_exections
-                namespace: system
 
                 tasks:
                   - id: purge
@@ -54,14 +53,7 @@ import lombok.experimental.SuperBuilder;
 )
 public class PurgeExecutions extends Task implements RunnableTask<PurgeExecutions.Output>, SystemTask {
     @Schema(
-        title = "Namespace whose flows need to be purged, or namespace of the flow that needs to be purged",
-        description = "If `flowId` isn't provided, this is a namespace prefix, else the namespace of the flow."
-    )
-    private Property<String> namespace;
-
-    @Schema(
-        title = "The flow ID to be purged",
-        description = "You need to provide the `namespace` properties if you want to purge a flow."
+        title = "The flow ID to be purged"
     )
     private Property<String> flowId;
 
@@ -117,21 +109,13 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
     public PurgeExecutions.Output run(RunContext runContext) throws Exception {
         ExecutionService executionService = ((DefaultRunContext) runContext).services().additionalService(ExecutionService.class);
 
-        // validate that this namespace is authorized on the target namespace / all namespaces
         var flowInfo = runContext.flowInfo();
-        String renderedNamespace = runContext.render(this.namespace).as(String.class).orElse(null);
-        if (renderedNamespace == null) {
-            runContext.acl().allowAllNamespaces().check();
-        } else if (!renderedNamespace.equals(flowInfo.namespace())) {
-            runContext.acl().allowNamespace(renderedNamespace).check();
-        }
 
         ExecutionService.PurgeResult purgeResult = executionService.purge(
             runContext.render(this.purgeExecution).as(Boolean.class).orElseThrow(),
             runContext.render(this.purgeLog).as(Boolean.class).orElseThrow(),
             runContext.render(this.purgeStorage).as(Boolean.class).orElseThrow(),
             flowInfo.tenantId(),
-            renderedNamespace,
             runContext.render(flowId).as(String.class).orElse(null),
             runContext.render(startDate).as(String.class).map(ZonedDateTime::parse).orElse(null),
             ZonedDateTime.parse(runContext.render(endDate).as(String.class).orElseThrow()),

@@ -18,11 +18,10 @@ class StorageContextTest {
                 .builder()
                 .tenantId("tenantId")
                 .id("executionid")
-                .namespace("namespace")
                 .flowId("flowid")
                 .build()
         );
-        assertThat(context.getFlowStorageURI()).isEqualTo(URI.create("///namespace/flowid"));
+        assertThat(context.getFlowStorageURI()).isEqualTo(URI.create("///flowid"));
     }
 
     @Test
@@ -32,12 +31,11 @@ class StorageContextTest {
                 .builder()
                 .tenantId("tenantId")
                 .id("executionid")
-                .namespace("namespace")
                 .flowId("flowid")
                 .build()
         );
-        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid"));
-        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid"));
+        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid"));
+        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid"));
     }
 
     @Test
@@ -47,20 +45,18 @@ class StorageContextTest {
                 .builder()
                 .tenantId("tenantId")
                 .id("executionid")
-                .namespace("namespace")
                 .flowId("flowid")
                 .build()
         );
-        assertThat(context.getExecutionStorageURI("flow")).isEqualTo(URI.create("flow:///namespace/flowid/executions/executionid"));
-        assertThat(context.getExecutionStorageURI("flow://")).isEqualTo(URI.create("flow:///namespace/flowid/executions/executionid"));
-        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid"));
+        assertThat(context.getExecutionStorageURI("flow")).isEqualTo(URI.create("flow:///flowid/executions/executionid"));
+        assertThat(context.getExecutionStorageURI("flow://")).isEqualTo(URI.create("flow:///flowid/executions/executionid"));
+        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid"));
     }
 
     @Test
     void shouldGetValidURIForTaskContext() {
         StorageContext context = StorageContext.forTask(
             "???",
-            "namespace",
             "flowid",
             "executionid",
             "taskid",
@@ -68,22 +64,21 @@ class StorageContextTest {
             null
         );
 
-        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid"));
-        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid/tasks/taskid/taskrun"));
+        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid"));
+        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid/tasks/taskid/taskrun"));
     }
 
     @Test
     void shouldGetValidURIForTriggerContext() {
         StorageContext context = StorageContext.forTrigger(
             "???",
-            "namespace",
             "flowid",
             "executionid",
             "triggerid"
         );
 
-        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid"));
-        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///namespace/flowid/executions/executionid/trigger/triggerid"));
+        assertThat(context.getExecutionStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid"));
+        assertThat(context.getContextStorageURI()).isEqualTo(URI.create("///flowid/executions/executionid/trigger/triggerid"));
     }
 
     @Test
@@ -93,21 +88,19 @@ class StorageContextTest {
                 Flow
                     .builder()
                     .tenantId(null)
-                    .namespace("namespace")
                     .id("flowid")
                     .build()
             ).getCacheURI("taskid", null)
-        ).isEqualTo(URI.create("/namespace/flowid/taskid/cache/cache.zip"));
+        ).isEqualTo(URI.create("/flowid/taskid/cache/cache.zip"));
 
         assertThat(
             StorageContext.forFlow(
                 Flow
                     .builder()
                     .tenantId(null)
-                    .namespace("namespace")
                     .id("flowid")
                     .build()
             ).getCacheURI("taskid", "value")
-        ).isEqualTo(URI.create("/namespace/flowid/taskid/cache/7d04fd3bbbc0946dc06caf7356fdf051/cache.zip"));
+        ).isEqualTo(URI.create("/flowid/taskid/cache/7d04fd3bbbc0946dc06caf7356fdf051/cache.zip"));
     }
 }

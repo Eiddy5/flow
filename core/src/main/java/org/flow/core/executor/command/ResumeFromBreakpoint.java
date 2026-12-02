@@ -9,7 +9,6 @@ import org.flow.core.models.executions.Execution;
 import jakarta.annotation.Nullable;
 
 public record ResumeFromBreakpoint(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -19,7 +18,6 @@ public record ResumeFromBreakpoint(String tenantId,
     public static ResumeFromBreakpoint from(Execution execution, Optional<String> breakpoints) {
         return new ResumeFromBreakpoint(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -30,6 +28,6 @@ public record ResumeFromBreakpoint(String tenantId,
     }
 
     public ResumeFromBreakpoint withOperationId(String operationId) {
-        return new ResumeFromBreakpoint(tenantId, namespace, flowId, executionId, timestamp, eventId, breakpoints, operationId);
+        return new ResumeFromBreakpoint(tenantId, flowId, executionId, timestamp, eventId, breakpoints, operationId);
     }
 }

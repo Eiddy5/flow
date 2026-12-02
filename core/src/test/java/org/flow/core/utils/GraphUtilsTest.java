@@ -22,7 +22,6 @@ import org.flow.core.models.tasks.Task;
 import org.flow.core.serializers.YamlParser;
 import org.flow.plugin.core.log.Log;
 
-import static org.flow.core.tenant.TenantService.MAIN_TENANT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -218,8 +217,7 @@ class GraphUtilsTest {
         return TaskRun.builder()
             .id(IdUtils.create())
             .executionId(executionId)
-            .tenantId(MAIN_TENANT)
-            .namespace(flow.getNamespace())
+            .tenantId("test-company")
             .flowId(flow.getId())
             .taskId(taskId)
             .parentTaskRunId(parentTaskRunId)
@@ -237,8 +235,7 @@ class GraphUtilsTest {
         TaskRun taskRun = TaskRun.builder()
             .id(IdUtils.create())
             .executionId(IdUtils.create())
-            .tenantId(MAIN_TENANT)
-            .namespace("org.flow.tests")
+            .tenantId("test-company")
             .flowId("cycle")
             .taskId(id)
             .state(new State())

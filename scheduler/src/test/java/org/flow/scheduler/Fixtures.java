@@ -16,7 +16,6 @@ import org.flow.plugin.core.trigger.ScheduleOnDates;
 public interface Fixtures {
 
     String TEST_TENANT = "tenant";
-    String TEST_NAMESPACE = "org.flow.unittest";
     String TEST_FLOW_ID = "test";
     String TEST_TRIGGER_ID = "trigger";
 
@@ -25,7 +24,7 @@ public interface Fixtures {
     }
 
     static TriggerId triggerId(String triggerId) {
-        return TriggerId.of(TEST_TENANT, TEST_NAMESPACE, TEST_FLOW_ID, triggerId);
+        return TriggerId.of(TEST_TENANT, TEST_FLOW_ID, triggerId);
     }
 
     static FlowWithSource defaultFlow() {
@@ -41,7 +40,6 @@ public interface Fixtures {
             .tenantId(TEST_TENANT)
             .id(TEST_FLOW_ID)
             .revision(0)
-            .namespace(TEST_NAMESPACE)
             .tasks(List.of(Return.builder().id("return").type(Return.class.getName()).build()))
             .triggers(List.of(trigger))
             .build();
@@ -52,7 +50,6 @@ public interface Fixtures {
             .tenantId(TEST_TENANT)
             .id(flowId)
             .revision(0)
-            .namespace(TEST_NAMESPACE)
             .tasks(List.of(Return.builder().id("return").type(Return.class.getName()).build()))
             .triggers(List.of(trigger))
             .build();

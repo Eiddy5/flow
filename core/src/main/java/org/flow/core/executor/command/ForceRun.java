@@ -8,7 +8,6 @@ import org.flow.core.models.executions.Execution;
 import jakarta.annotation.Nullable;
 
 public record ForceRun(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -18,7 +17,6 @@ public record ForceRun(String tenantId,
     public static ForceRun from(Execution execution) {
         return new ForceRun(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -28,6 +26,6 @@ public record ForceRun(String tenantId,
     }
 
     public ForceRun withOperationId(String operationId) {
-        return new ForceRun(tenantId, namespace, flowId, executionId, timestamp, eventId, operationId);
+        return new ForceRun(tenantId, flowId, executionId, timestamp, eventId, operationId);
     }
 }

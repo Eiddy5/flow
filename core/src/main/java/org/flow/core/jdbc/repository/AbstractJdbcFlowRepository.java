@@ -81,7 +81,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
         this.jdbcRepository.setDeserializer(record ->
         {
             String source = record.get(table().VALUE).data();
-            String namespace = record.get(table().NAMESPACE);
             String tenantId = record.get(table().TENANT_ID);
             try {
                 Map<String, Object> map = MAPPER.readValue(source, new TypeReference<>() {
@@ -89,7 +88,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
                 // Inject default plugin 'version' props before converting
                 // to flow to correctly resolve to plugin type.
-                map = flowParsingService.injectPluginVersions(tenantId, namespace, map);
+                map = flowParsingService.injectPluginVersions(tenantId, map);
 
                 Flow deserialize = MAPPER.convertValue(map, Flow.class);
 
@@ -110,7 +109,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Optional<Flow> findById(String tenantId, String namespace, String id, Optional<Integer> revision, Boolean allowDeleted) {
+    public Optional<Flow> findById(String tenantId, String id, Optional<Integer> revision, Boolean allowDeleted) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -119,20 +118,18 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
                 var from = revision.map(
                     integer -> context
-                        .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                        .select(table().VALUE, table().TENANT_ID)
                         .from(jdbcRepository.getTable())
                         .where(this.defaultFilter(tenantId, true))
-                        .and(table().NAMESPACE.eq(namespace))
                         .and(table().ID.eq(id))
                         .and(
                             table().REVISION.eq(integer)
                         )
                 ).orElseGet(
                     () -> context
-                        .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                        .select(table().VALUE, table().TENANT_ID)
                         .from(fromLastRevision())
                         .where(this.defaultFilter(tenantId, Boolean.TRUE.equals(allowDeleted)))
-                        .and(table().NAMESPACE.eq(namespace))
                         .and(table().ID.eq(id))
                 );
 
@@ -141,7 +138,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Optional<Flow> findByIdWithoutAcl(String tenantId, String namespace, String id, Optional<Integer> revision) {
+    public Optional<Flow> findByIdWithoutAcl(String tenantId, String id, Optional<Integer> revision) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -151,18 +148,16 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                 var from = revision
                     .map(
                         integer -> context
-                            .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                            .select(table().VALUE, table().TENANT_ID)
                             .from(jdbcRepository.getTable())
                             .where(this.defaultFilterWithNoACL(tenantId, true))
-                            .and(table().NAMESPACE.eq(namespace))
                             .and(table().ID.eq(id))
                             .and(table().REVISION.eq(integer))
                     ).orElseGet(
                         () -> context
-                            .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                            .select(table().VALUE, table().TENANT_ID)
                             .from(fromLastRevision())
                             .where(this.defaultFilterWithNoACL(tenantId, true))
-                            .and(table().NAMESPACE.eq(namespace))
                             .and(table().ID.eq(id))
                     );
 
@@ -184,17 +179,11 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
     @Override
     protected Condition defaultFilter(String tenantId, boolean allowDeleted) {
-        return super.defaultFilter(tenantId, allowDeleted).and(aclCondition(Resource.FLOW));
-    }
-
-    // "executable" filtering stays independent of read-ACL and is scoped by the EXECUTION grant instead,
-    // since users with execute-but-not-read permission are exactly who these two methods serve.
-    protected Condition defaultExecutionFilter(String tenantId) {
-        return this.defaultFilterWithNoACL(tenantId).and(table().DISABLED.eq(false)).and(aclCondition(Resource.EXECUTION));
+        return super.defaultFilter(tenantId, allowDeleted);
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdWithSource(String tenantId, String namespace, String id, Optional<Integer> revision, Boolean allowDeleted) {
+    public Optional<FlowWithSource> findByIdWithSource(String tenantId, String id, Optional<Integer> revision, Boolean allowDeleted) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -206,12 +195,10 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                         .select(
                             table().SOURCE_CODE,
                             table().VALUE,
-                            table().NAMESPACE,
                             table().TENANT_ID
                         )
                         .from(jdbcRepository.getTable())
                         .where(this.defaultFilter(tenantId, true))
-                        .and(table().NAMESPACE.eq(namespace))
                         .and(table().ID.eq(id))
                         .and(table().REVISION.eq(integer))
                 )
@@ -220,16 +207,14 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                             .select(
                                 table().SOURCE_CODE,
                                 table().VALUE,
-                                table().NAMESPACE,
                                 table().TENANT_ID
                             )
                             .from(fromLastRevision())
                             .where(this.defaultFilter(tenantId, Boolean.TRUE.equals(allowDeleted)))
-                            .and(table().NAMESPACE.eq(namespace))
                             .and(table().ID.eq(id))
                     );
 
-                Record4<String, JSONB, String, String> fetched = from.fetchAny();
+                Record3<String, JSONB, String> fetched = from.fetchAny();
 
                 if (fetched == null) {
                     return Optional.empty();
@@ -245,7 +230,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdWithSourceWithoutAcl(String tenantId, String namespace, String id, Optional<Integer> revision) {
+    public Optional<FlowWithSource> findByIdWithSourceWithoutAcl(String tenantId, String id, Optional<Integer> revision) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -254,22 +239,20 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
                 var from = revision.map(
                     integer -> context
-                        .select(table().SOURCE_CODE, table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                        .select(table().SOURCE_CODE, table().VALUE, table().TENANT_ID)
                         .from(jdbcRepository.getTable())
                         .where(this.defaultFilterWithNoACL(tenantId, true))
-                        .and(table().NAMESPACE.eq(namespace))
                         .and(table().ID.eq(id))
                         .and(table().REVISION.eq(integer))
                 )
                     .orElseGet(
                         () -> context
-                            .select(table().SOURCE_CODE, table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                            .select(table().SOURCE_CODE, table().VALUE, table().TENANT_ID)
                             .from(fromLastRevision())
                             .where(this.defaultFilterWithNoACL(tenantId, true))
-                            .and(table().NAMESPACE.eq(namespace))
                             .and(table().ID.eq(id))
                     );
-                Record4<String, JSONB, String, String> fetched = from.fetchAny();
+                Record3<String, JSONB, String> fetched = from.fetchAny();
 
                 if (fetched == null) {
                     return Optional.empty();
@@ -285,16 +268,16 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Optional<Flow> findByIdForExecution(String tenantId, String namespace, String id) {
-        return findByIdForExecution(tenantId, namespace, id, this.defaultFilter(tenantId));
+    public Optional<Flow> findByIdForExecution(String tenantId, String id) {
+        return findByIdForExecution(tenantId, id, this.defaultFilter(tenantId));
     }
 
     @Override
-    public Optional<Flow> findByIdForExecutionWithoutAcl(String tenantId, String namespace, String id) {
-        return findByIdForExecution(tenantId, namespace, id, this.defaultFilterWithNoACL(tenantId));
+    public Optional<Flow> findByIdForExecutionWithoutAcl(String tenantId, String id) {
+        return findByIdForExecution(tenantId, id, this.defaultFilterWithNoACL(tenantId));
     }
 
-    private Optional<Flow> findByIdForExecution(String tenantId, String namespace, String id, Condition tenantCondition) {
+    private Optional<Flow> findByIdForExecution(String tenantId, String id, Condition tenantCondition) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -302,10 +285,9 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                 DSLContext context = DSL.using(configuration);
 
                 var select = context
-                    .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                    .select(table().VALUE, table().TENANT_ID)
                     .from(fromLastNonDraftRevision())
                     .where(tenantCondition)
-                    .and(table().NAMESPACE.eq(namespace))
                     .and(table().ID.eq(id));
 
                 return this.jdbcRepository.fetchOne(select).map(it -> (Flow) it);
@@ -313,16 +295,16 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdWithSourceForExecution(String tenantId, String namespace, String id) {
-        return findByIdWithSourceForExecution(tenantId, namespace, id, this.defaultFilter(tenantId));
+    public Optional<FlowWithSource> findByIdWithSourceForExecution(String tenantId, String id) {
+        return findByIdWithSourceForExecution(tenantId, id, this.defaultFilter(tenantId));
     }
 
     @Override
-    public Optional<FlowWithSource> findByIdWithSourceForExecutionWithoutAcl(String tenantId, String namespace, String id) {
-        return findByIdWithSourceForExecution(tenantId, namespace, id, this.defaultFilterWithNoACL(tenantId));
+    public Optional<FlowWithSource> findByIdWithSourceForExecutionWithoutAcl(String tenantId, String id) {
+        return findByIdWithSourceForExecution(tenantId, id, this.defaultFilterWithNoACL(tenantId));
     }
 
-    private Optional<FlowWithSource> findByIdWithSourceForExecution(String tenantId, String namespace, String id, Condition tenantCondition) {
+    private Optional<FlowWithSource> findByIdWithSourceForExecution(String tenantId, String id, Condition tenantCondition) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -330,13 +312,12 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                 DSLContext context = DSL.using(configuration);
 
                 var select = context
-                    .select(table().SOURCE_CODE, table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                    .select(table().SOURCE_CODE, table().VALUE, table().TENANT_ID)
                     .from(fromLastNonDraftRevision())
                     .where(tenantCondition)
-                    .and(table().NAMESPACE.eq(namespace))
                     .and(table().ID.eq(id));
 
-                Record4<String, JSONB, String, String> fetched = select.fetchAny();
+                Record3<String, JSONB, String> fetched = select.fetchAny();
 
                 if (fetched == null) {
                     return Optional.empty();
@@ -362,7 +343,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .select(
                         table().VALUE,
                         table().SOURCE_CODE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastNonDraftRevision())
@@ -383,21 +363,21 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public List<FlowWithSource> findRevisions(String tenantId, String namespace, String id, Boolean allowDeleted) {
-        return findRevisions(tenantId, namespace, id, allowDeleted, null);
+    public List<FlowWithSource> findRevisions(String tenantId, String id, Boolean allowDeleted) {
+        return findRevisions(tenantId, id, allowDeleted, null);
     }
 
     @Override
-    public List<FlowWithSource> findRevisions(String tenantId, String namespace, String id, Boolean allowDeleted, List<Integer> revisions) {
-        return findRevisions(namespace, id, revisions, this.defaultFilter(tenantId, Boolean.TRUE.equals(allowDeleted)));
+    public List<FlowWithSource> findRevisions(String tenantId, String id, Boolean allowDeleted, List<Integer> revisions) {
+        return findRevisions(id, revisions, this.defaultFilter(tenantId, Boolean.TRUE.equals(allowDeleted)));
     }
 
     @Override
-    public List<FlowWithSource> findRevisionsWithoutAcl(String tenantId, String namespace, String id, Boolean allowDeleted, List<Integer> revisions) {
-        return findRevisions(namespace, id, revisions, this.defaultFilterWithNoACL(tenantId, Boolean.TRUE.equals(allowDeleted)));
+    public List<FlowWithSource> findRevisionsWithoutAcl(String tenantId, String id, Boolean allowDeleted, List<Integer> revisions) {
+        return findRevisions(id, revisions, this.defaultFilterWithNoACL(tenantId, Boolean.TRUE.equals(allowDeleted)));
     }
 
-    private List<FlowWithSource> findRevisions(String namespace, String id, List<Integer> revisions, Condition baseFilter) {
+    private List<FlowWithSource> findRevisions(String id, List<Integer> revisions, Condition baseFilter) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -406,12 +386,11 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                 if (!ListUtils.isEmpty(revisions)) {
                     tenantAndRevisionCondition = tenantAndRevisionCondition.and(table().REVISION.in(revisions));
                 }
-                Select<Record4<String, JSONB, String, String>> select = DSL
+                Select<Record3<String, JSONB, String>> select = DSL
                     .using(configuration)
-                    .select(table().SOURCE_CODE, table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                    .select(table().SOURCE_CODE, table().VALUE, table().TENANT_ID)
                     .from(jdbcRepository.getTable())
                     .where(tenantAndRevisionCondition)
-                    .and(table().NAMESPACE.eq(namespace))
                     .and(table().ID.eq(id))
                     .orderBy(table().REVISION.asc());
 
@@ -445,7 +424,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .using(configuration)
                     .select(
                         table().VALUE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastRevision())
@@ -465,7 +443,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .using(configuration)
                     .select(
                         table().VALUE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastRevision())
@@ -500,7 +477,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .select(
                         table().VALUE,
                         table().SOURCE_CODE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastRevision())
@@ -526,7 +502,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .select(
                         table().VALUE,
                         table().SOURCE_CODE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastRevision())
@@ -552,7 +527,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     .select(
                         table().VALUE,
                         table().SOURCE_CODE,
-                        table().NAMESPACE,
                         table().TENANT_ID
                     )
                     .from(fromLastRevision())
@@ -573,122 +547,20 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    public List<Flow> findByNamespace(String tenantId, String namespace) {
+    public List<FlowForExecution> findAllExecutable(String tenantId) {
         return this.jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
             {
-                SelectConditionStep<Record3<JSONB, String, String>> select = findByNamespaceSelect(namespace)
-                    .and(this.defaultFilter(tenantId));
-
-                return (List) this.jdbcRepository.fetch(select);
-            });
-    }
-
-    @Override
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    public List<Flow> findByNamespacePrefix(String tenantId, String namespacePrefix) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(configuration ->
-            {
-                SelectConditionStep<Record3<JSONB, String, String>> select = findByNamespacePrefixSelect(namespacePrefix)
-                    .and(this.defaultFilter(tenantId));
-
-                return (List) this.jdbcRepository.fetch(select);
-            });
-    }
-
-    @Override
-    public List<FlowForExecution> findByNamespaceExecutable(String tenantId, String namespace) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(configuration ->
-            {
-                SelectConditionStep<Record3<JSONB, String, String>> select = findByNamespaceSelect(namespace)
-                    .and(this.defaultExecutionFilter(tenantId));
+                var select = DSL
+                    .using(configuration)
+                    .select(table().VALUE, table().TENANT_ID)
+                    .from(fromLastRevision())
+                    .where(this.defaultFilter(tenantId))
+                    .and(table().DISABLED.eq(false));
 
                 return this.jdbcRepository.fetch(select);
             }).stream().map(it -> (Flow) it).map(FlowForExecution::of).toList();
-    }
-
-    private SelectConditionStep<Record3<JSONB, String, String>> findByNamespaceSelect(String namespace) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(
-                configuration -> DSL
-                    .using(configuration)
-                    .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
-                    .from(fromLastRevision())
-                    .where(table().NAMESPACE.eq(namespace))
-            );
-    }
-
-    private SelectConditionStep<Record3<JSONB, String, String>> findByNamespacePrefixSelect(String namespacePrefix) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(
-                configuration -> DSL
-                    .using(configuration)
-                    .select(table().VALUE, table().NAMESPACE, table().TENANT_ID)
-                    .from(fromLastRevision())
-                    .where(table().NAMESPACE.eq(namespacePrefix).or(table().NAMESPACE.startsWith(namespacePrefix + ".")))
-            );
-    }
-
-    @Override
-    public List<FlowWithSource> findByNamespaceWithSource(String tenantId, String namespace) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(configuration ->
-            {
-                var select = DSL
-                    .using(configuration)
-                    .select(
-                        table().SOURCE_CODE,
-                        table().VALUE,
-                        table().NAMESPACE,
-                        table().TENANT_ID
-                    )
-                    .from(fromLastRevision())
-                    .where(table().NAMESPACE.eq(namespace))
-                    .and(this.defaultFilter(tenantId));
-
-                return select.fetch().map(
-                    record -> FlowWithSource.of(
-                        (Flow) jdbcRepository.map(record),
-                        record.get(table().SOURCE_CODE)
-                    )
-                );
-            });
-    }
-
-    @Override
-    public List<FlowWithSource> findByNamespacePrefixWithSource(String tenantId, String namespacePrefix) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(configuration ->
-            {
-                var select = DSL
-                    .using(configuration)
-                    .select(
-                        table().SOURCE_CODE,
-                        table().VALUE,
-                        table().NAMESPACE,
-                        table().TENANT_ID
-                    )
-                    .from(fromLastRevision())
-                    .where(DSL.or(table().NAMESPACE.eq(namespacePrefix), table().NAMESPACE.startsWith(namespacePrefix + ".")))
-                    .and(this.defaultFilter(tenantId));
-
-                return select.fetch().map(
-                    record -> FlowWithSource.of(
-                        (Flow) jdbcRepository.map(record),
-                        record.get(table().SOURCE_CODE)
-                    )
-                );
-            });
     }
 
     private <R extends Record, E> SelectConditionStep<R> fullTextSelect(String tenantId, DSLContext context, List<? extends Field<?>> field) {
@@ -705,7 +577,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
         // add mandatory fields
         fields.add(table().VALUE);
         fields.add(table().TENANT_ID);
-        fields.add(table().NAMESPACE);
 
         if (field != null) {
             fields.addAll(field);
@@ -742,27 +613,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                 SelectConditionStep<Record1<Object>> select = getFindFlowSelect(tenantId, filters, context, null);
 
                 return (ArrayListTotal) this.jdbcRepository.fetchPage(context, select, pageable);
-            });
-    }
-
-    @Override
-    public ArrayListTotal<Flow> find(
-        Pageable pageable,
-        @Nullable String tenantId,
-        String namespace,
-        @Nullable Class<? extends org.flow.core.models.triggers.AbstractTrigger> triggerClass) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(configuration ->
-            {
-                DSLContext context = DSL.using(configuration);
-                return (ArrayListTotal) this.jdbcRepository.fetchPage(
-                    context,
-                    getFindFlowSelect(tenantId, null, context, null)
-                        .and(findTriggerClassCondition(triggerClass))
-                        .and(table().NAMESPACE.eq(namespace)),
-                    pageable
-                );
             });
     }
 
@@ -842,7 +692,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
     @Override
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    public ArrayListTotal<SearchResult<Flow>> findSourceCode(Pageable pageable, @Nullable String query, boolean caseSensitive, boolean wholeWord, boolean regex, SourceSearchScope scope, @Nullable String tenantId, @Nullable String namespace) {
+    public ArrayListTotal<SearchResult<Flow>> findSourceCode(Pageable pageable, @Nullable String query, boolean caseSensitive, boolean wholeWord, boolean regex, SourceSearchScope scope, @Nullable String tenantId) {
         return this.jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration ->
@@ -853,10 +703,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
                 if (query != null && !regex) {
                     select = select.and(this.findSourceCodeCondition(query));
-                }
-
-                if (namespace != null) {
-                    select = select.and(DSL.or(table().NAMESPACE.eq(namespace), table().NAMESPACE.startsWith(namespace + ".")));
                 }
 
                 List<SearchResult<Flow>> results = select
@@ -871,8 +717,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                         true
                     ))
                     .filter(result -> query == null || !result.getMatches().isEmpty())
-                    .sorted(java.util.Comparator.comparing((SearchResult<Flow> r) -> r.getModel().getNamespace())
-                        .thenComparing(r -> r.getModel().getId()))
+                    .sorted(java.util.Comparator.comparing((SearchResult<Flow> r) -> r.getModel().getId()))
                     .toList();
 
                 return pageable == null || pageable.getSize() == -1
@@ -883,8 +728,8 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
     @Override
     public FlowWithSource create(GenericFlow flow) throws ConstraintViolationException {
-        if (this.findById(flow.getTenantId(), flow.getNamespace(), flow.getId()).isPresent()) {
-            throw AlreadyExistsException.of("Flow", flow.getId(), flow.getNamespace());
+        if (this.findById(flow.getTenantId(), flow.getId()).isPresent()) {
+            throw AlreadyExistsException.of("Flow", flow.getId());
         }
         return this.save(flow, CrudEventType.CREATE);
     }
@@ -945,13 +790,13 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
         }
 
         // Check whether existing Flow is equal.
-        FlowWithSource nullOrExisting = this.findByIdWithSource(flow.getTenantId(), flow.getNamespace(), flow.getId()).orElse(null);
+        FlowWithSource nullOrExisting = this.findByIdWithSource(flow.getTenantId(), flow.getId()).orElse(null);
         if (nullOrExisting != null && nullOrExisting.isSameWithSource(flow)) {
             return nullOrExisting;
         }
 
         // Update revision
-        List<FlowWithSource> revisions = this.findRevisions(flow.getTenantId(), flow.getNamespace(), flow.getId(), true);
+        List<FlowWithSource> revisions = this.findRevisions(flow.getTenantId(), flow.getId(), true);
         final int revision = revisions.isEmpty() ? 1 : revisions.getLast().getRevision() + 1;
 
         flow = flow.toBuilder().revision(revision).updated(Instant.now()).build();
@@ -973,11 +818,11 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     @SneakyThrows
     @Override
     public FlowWithSource delete(FlowInterface flow) {
-        Optional<FlowWithSource> existing = this.findByIdWithSource(flow.getTenantId(), flow.getNamespace(), flow.getId(), Optional.ofNullable(flow.getRevision()));
+        Optional<FlowWithSource> existing = this.findByIdWithSource(flow.getTenantId(), flow.getId(), Optional.ofNullable(flow.getRevision()));
         FlowWithSource existingFlow = existing
             .orElseThrow(() -> new IllegalStateException("Flow " + flow.getId() + " doesn't exists"));
 
-        Optional<FlowWithSource> last = this.findByIdWithSource(flow.getTenantId(), flow.getNamespace(), flow.getId());
+        Optional<FlowWithSource> last = this.findByIdWithSource(flow.getTenantId(), flow.getId());
         if (last.isEmpty()) {
             throw new IllegalStateException("Flow " + flow.getId() + " doesn't exists");
         }
@@ -992,11 +837,11 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     @SneakyThrows
     @Override
     public FlowWithSource deleteWithoutAcl(FlowInterface flow) {
-        Optional<FlowWithSource> existing = this.findByIdWithSourceWithoutAcl(flow.getTenantId(), flow.getNamespace(), flow.getId(), Optional.ofNullable(flow.getRevision()));
+        Optional<FlowWithSource> existing = this.findByIdWithSourceWithoutAcl(flow.getTenantId(), flow.getId(), Optional.ofNullable(flow.getRevision()));
         FlowWithSource existingFlow = existing
             .orElseThrow(() -> new IllegalStateException("Flow " + flow.getId() + " doesn't exists"));
 
-        Optional<FlowWithSource> last = this.findByIdWithSourceWithoutAcl(flow.getTenantId(), flow.getNamespace(), flow.getId(), Optional.empty());
+        Optional<FlowWithSource> last = this.findByIdWithSourceWithoutAcl(flow.getTenantId(), flow.getId(), Optional.empty());
         if (last.isEmpty()) {
             throw new IllegalStateException("Flow " + flow.getId() + " doesn't exists");
         }
@@ -1010,9 +855,9 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
 
     @SneakyThrows
     @Override
-    public void deleteRevisions(String tenantId, String namespace, String id, List<Integer> revisions) {
-        List<FlowWithSource> flows = findRevisions(tenantId, namespace, id, true, revisions);
-        Integer last = lastRevision(tenantId, namespace, id);
+    public void deleteRevisions(String tenantId, String id, List<Integer> revisions) {
+        List<FlowWithSource> flows = findRevisions(tenantId, id, true, revisions);
+        Integer last = lastRevision(tenantId, id);
         FlowWithSource lastFlow = null;
         HashMap<FlowInterface, Map<Field<?>, Object>> revisionsToDelete = new HashMap<>();
         for (FlowWithSource flow : flows) {
@@ -1047,38 +892,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public List<String> findDistinctNamespace(String tenantId) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(
-                configuration -> DSL
-                    .using(configuration)
-                    .select(table().NAMESPACE)
-                    .from(fromLastRevision())
-                    .where(this.defaultFilter(tenantId))
-                    .groupBy(table().NAMESPACE)
-                    .fetch()
-                    .map(record -> record.getValue(Tables.FLOWS.NAMESPACE.getName(), String.class))
-            );
-    }
-
-    @Override
-    public List<String> findDistinctNamespaceExecutable(String tenantId) {
-        return this.jdbcRepository
-            .getDslContextWrapper()
-            .transactionResult(
-                configuration -> DSL
-                    .using(configuration)
-                    .select(table().NAMESPACE)
-                    .from(fromLastRevision())
-                    .where(this.defaultExecutionFilter(tenantId))
-                    .groupBy(table().NAMESPACE)
-                    .fetch()
-                    .map(record -> record.getValue(Tables.FLOWS.NAMESPACE.getName(), String.class))
-            );
-    }
-
-    @Override
     public Flux<Flow> findAsync(String tenantId, List<QueryFilter> filters) {
         return this.findAsync(tenantId, filters, Resource.FLOW);
     }
@@ -1100,7 +913,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                     DSLContext context = DSL.using(configuration);
 
                     var select = context
-                        .select(table().SOURCE_CODE, table().VALUE, table().NAMESPACE, table().TENANT_ID)
+                        .select(table().SOURCE_CODE, table().VALUE, table().TENANT_ID)
                         .from(this.jdbcRepository.getTable())
                         .where(defaultFilter);
 
@@ -1125,7 +938,7 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
     }
 
     @Override
-    public Integer lastRevision(String tenantId, String namespace, String id) {
+    public Integer lastRevision(String tenantId, String id) {
         return this.jdbcRepository
             .getDslContextWrapper()
             .transactionResult(
@@ -1135,7 +948,6 @@ public abstract class AbstractJdbcFlowRepository extends AbstractJdbcRepository 
                         DSL.select(table().REVISION)
                             .from(fromLastRevision())
                             .where(this.defaultFilter(tenantId))
-                            .and(table().NAMESPACE.eq(namespace))
                             .and(table().ID.eq(id))
                             .limit(1)
                     )

@@ -22,7 +22,7 @@ class FlowWithDefaultCacheTest {
 
     @Test
     void shouldReturnValueOnCacheHit() {
-        FlowWithSource flow = flush("tenant", "ns", "flow-a", 1);
+        FlowWithSource flow = flowOf("tenant", "flow-a", 1);
         cache.put(flow.uid(), ProcessedFlow.of(flow));
 
         assertThat(cache.getIfPresent(flow.uid())).contains(ProcessedFlow.of(flow));
@@ -30,7 +30,7 @@ class FlowWithDefaultCacheTest {
 
     @Test
     void shouldInvalidateByKey() {
-        FlowWithSource flow = flush("tenant", "ns", "flow-a", 1);
+        FlowWithSource flow = flowOf("tenant", "flow-a", 1);
         cache.put(flow.uid(), ProcessedFlow.of(flow));
 
         cache.invalidate(flow.uid());
@@ -40,9 +40,9 @@ class FlowWithDefaultCacheTest {
 
     @Test
     void shouldFlushAllEntriesForTenant() {
-        FlowWithSource flowA = flush("tenant-1", "ns", "flow-a", 1);
-        FlowWithSource flowB = flush("tenant-1", "ns", "flow-b", 1);
-        FlowWithSource flowC = flush("tenant-2", "ns", "flow-c", 1);
+        FlowWithSource flowA = flowOf("tenant-1", "flow-a", 1);
+        FlowWithSource flowB = flowOf("tenant-1", "flow-b", 1);
+        FlowWithSource flowC = flowOf("tenant-2", "flow-c", 1);
         cache.put(flowA.uid(), ProcessedFlow.of(flowA));
         cache.put(flowB.uid(), ProcessedFlow.of(flowB));
         cache.put(flowC.uid(), ProcessedFlow.of(flowC));
@@ -56,8 +56,8 @@ class FlowWithDefaultCacheTest {
 
     @Test
     void shouldFlushNullTenantEntries() {
-        FlowWithSource flowNull = flush(null, "ns", "flow-a", 1);
-        FlowWithSource flowOther = flush("tenant-1", "ns", "flow-b", 1);
+        FlowWithSource flowNull = flowOf(null, "flow-a", 1);
+        FlowWithSource flowOther = flowOf("tenant-1", "flow-b", 1);
         cache.put(flowNull.uid(), ProcessedFlow.of(flowNull));
         cache.put(flowOther.uid(), ProcessedFlow.of(flowOther));
 
@@ -68,41 +68,9 @@ class FlowWithDefaultCacheTest {
     }
 
     @Test
-    void shouldExpireAllFlowsInNamespace() {
-        FlowWithSource flowA = flush("tenant-1", "ns-a", "flow-a", 1);
-        FlowWithSource flowB = flush("tenant-1", "ns-a", "flow-b", 1);
-        FlowWithSource flowC = flush("tenant-1", "ns-b", "flow-c", 1);
-        cache.put(flowA.uid(), ProcessedFlow.of(flowA));
-        cache.put(flowB.uid(), ProcessedFlow.of(flowB));
-        cache.put(flowC.uid(), ProcessedFlow.of(flowC));
-
-        cache.flush("tenant-1", "ns-a");
-
-        assertThat(cache.getIfPresent(flowA.uid())).isEmpty();
-        assertThat(cache.getIfPresent(flowB.uid())).isEmpty();
-        assertThat(cache.getIfPresent(flowC.uid())).contains(ProcessedFlow.of(flowC));
-    }
-
-    @Test
-    void shouldExpireDescendantNamespacesOnNamespaceFlush() {
-        FlowWithSource flowExact = flush("tenant-1", "acme", "flow-a", 1);
-        FlowWithSource flowChild = flush("tenant-1", "acme.data", "flow-b", 1);
-        FlowWithSource flowSibling = flush("tenant-1", "acme-other", "flow-c", 1);
-        cache.put(flowExact.uid(), ProcessedFlow.of(flowExact));
-        cache.put(flowChild.uid(), ProcessedFlow.of(flowChild));
-        cache.put(flowSibling.uid(), ProcessedFlow.of(flowSibling));
-
-        cache.flush("tenant-1", "acme");
-
-        assertThat(cache.getIfPresent(flowExact.uid())).isEmpty();
-        assertThat(cache.getIfPresent(flowChild.uid())).isEmpty();
-        assertThat(cache.getIfPresent(flowSibling.uid())).contains(ProcessedFlow.of(flowSibling));
-    }
-
-    @Test
     void shouldExpireEverythingOnFlushAll() {
-        FlowWithSource flowA = flush("tenant-1", "ns", "flow-a", 1);
-        FlowWithSource flowB = flush("tenant-2", "other", "flow-b", 1);
+        FlowWithSource flowA = flowOf("tenant-1", "flow-a", 1);
+        FlowWithSource flowB = flowOf("tenant-2", "flow-b", 1);
         cache.put(flowA.uid(), ProcessedFlow.of(flowA));
         cache.put(flowB.uid(), ProcessedFlow.of(flowB));
 
@@ -113,22 +81,21 @@ class FlowWithDefaultCacheTest {
     }
 
     @Test
-    void shouldNotExpireFlowsOfOtherTenantInSameNamespace() {
-        FlowWithSource flowT1 = flush("tenant-1", "ns", "flow-a", 1);
-        FlowWithSource flowT2 = flush("tenant-2", "ns", "flow-a", 1);
+    void shouldNotExpireFlowsOfOtherTenantWithSameFlowId() {
+        FlowWithSource flowT1 = flowOf("tenant-1", "flow-a", 1);
+        FlowWithSource flowT2 = flowOf("tenant-2", "flow-a", 1);
         cache.put(flowT1.uid(), ProcessedFlow.of(flowT1));
         cache.put(flowT2.uid(), ProcessedFlow.of(flowT2));
 
-        cache.flush("tenant-1", "ns");
+        cache.flush("tenant-1");
 
         assertThat(cache.getIfPresent(flowT1.uid())).isEmpty();
         assertThat(cache.getIfPresent(flowT2.uid())).contains(ProcessedFlow.of(flowT2));
     }
 
-    private FlowWithSource flush(String tenantId, String namespace, String id, int revision) {
+    private FlowWithSource flowOf(String tenantId, String id, int revision) {
         return FlowWithSource.builder()
             .tenantId(tenantId)
-            .namespace(namespace)
             .id(id)
             .revision(revision)
             .build();

@@ -27,14 +27,14 @@ class StatefulTriggerServiceTest {
     void retainsTheCursorWithTenantIsolationAndExpiry() throws Exception {
         var storage = mock(StorageInterface.class);
         var objects = new HashMap<StorageKey, byte[]>();
-        when(storage.put(any(), any(), any(), any(InputStream.class))).thenAnswer(call -> {
-            try (InputStream input = call.getArgument(3)) {
-                objects.put(new StorageKey(call.getArgument(0), call.getArgument(1), call.getArgument(2)), input.readAllBytes());
+        when(storage.put(any(), any(), any(InputStream.class))).thenAnswer(call -> {
+            try (InputStream input = call.getArgument(2)) {
+                objects.put(new StorageKey(call.getArgument(0), call.getArgument(1)), input.readAllBytes());
             }
-            return call.getArgument(2);
+            return call.getArgument(1);
         });
-        when(storage.get(any(), any(), any())).thenAnswer(call -> {
-            byte[] value = objects.get(new StorageKey(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
+        when(storage.get(any(), any())).thenAnswer(call -> {
+            byte[] value = objects.get(new StorageKey(call.getArgument(0), call.getArgument(1)));
             if (value == null) {
                 throw new FileNotFoundException();
             }
@@ -58,13 +58,13 @@ class StatefulTriggerServiceTest {
     }
 
     private RunContext triggerContext(StorageInterface storage, String tenant) {
-        var flow = Flow.builder().tenantId(tenant).namespace("test.cursor").id("sample").build();
+        var flow = Flow.builder().tenantId(tenant).id("sample").build();
         RunContext run = mock(RunContext.class);
-        when(run.flowInfo()).thenReturn(new RunContext.FlowInfo(tenant, flow.getNamespace(), flow.getId(), 1));
+        when(run.flowInfo()).thenReturn(new RunContext.FlowInfo(tenant, flow.getId(), 1));
         when(run.storage()).thenReturn(new InternalStorage(StorageContext.forFlow(flow), storage));
         return run;
     }
 
-    private record StorageKey(String tenant, String namespace, URI uri) {
+    private record StorageKey(String tenant, URI uri) {
     }
 }

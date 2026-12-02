@@ -66,11 +66,6 @@ public class MultipleconditionsTable extends TableImpl<MultipleconditionsRecord>
     public final TableField<MultipleconditionsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
 
     /**
-     * The column <code>multipleconditions.namespace</code>.
-     */
-    public final TableField<MultipleconditionsRecord, String> NAMESPACE = createField(DSL.name("namespace"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
      * The column <code>multipleconditions.flow_id</code>.
      */
     public final TableField<MultipleconditionsRecord, String> FLOW_ID = createField(DSL.name("flow_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
@@ -93,7 +88,7 @@ public class MultipleconditionsTable extends TableImpl<MultipleconditionsRecord>
     /**
      * The column <code>multipleconditions.tenant_id</code>.
      */
-    public final TableField<MultipleconditionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<MultipleconditionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     private MultipleconditionsTable(Name alias, Table<MultipleconditionsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -126,7 +121,7 @@ public class MultipleconditionsTable extends TableImpl<MultipleconditionsRecord>
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.MULTIPLECONDITIONS_NAMESPACE__FLOW_ID__CONDITION_ID, Indexes.MULTIPLECONDITIONS_START_DATE__END_DATE);
+        return Arrays.asList(Indexes.MULTIPLECONDITIONS_START_DATE__END_DATE, Indexes.MULTIPLECONDITIONS_TENANT__FLOW_ID__CONDITION_ID);
     }
 
     @Override

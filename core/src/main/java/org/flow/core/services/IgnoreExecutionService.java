@@ -24,7 +24,6 @@ import lombok.extern.slf4j.Slf4j;
 public class IgnoreExecutionService {
     private volatile List<String> ignoredExecutions = Collections.emptyList();
     private volatile List<FlowId> ignoredFlows = Collections.emptyList();
-    private volatile List<NamespaceId> ignoredNamespaces = Collections.emptyList();
     private volatile List<String> ignoredTenants = Collections.emptyList();
     private volatile List<String> ignoredIndexerRecords = Collections.emptyList();
     private volatile List<String> ignoredQueueRecords = Collections.emptyList();
@@ -35,10 +34,6 @@ public class IgnoreExecutionService {
 
     public synchronized void setIgnoredFlows(List<String> ignoredFlows) {
         this.ignoredFlows = ignoredFlows == null ? Collections.emptyList() : ignoredFlows.stream().map(s -> flowIdFrom(s)).filter(Objects::nonNull).toList();
-    }
-
-    public synchronized void setIgnoredNamespaces(List<String> ignoredNamespaces) {
-        this.ignoredNamespaces = ignoredNamespaces == null ? Collections.emptyList() : ignoredNamespaces.stream().map(NamespaceId::from).filter(Objects::nonNull).toList();
     }
 
     public synchronized void setIgnoredTenants(List<String> ignoredTenants) {
@@ -66,28 +61,28 @@ public class IgnoreExecutionService {
      * @return true if the execution should be ignored
      */
     public boolean ignoreExecution(Execution execution) {
-        return ignoreExecution(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId());
+        return ignoreExecution(execution.getTenantId(), execution.getFlowId(), execution.getId());
     }
 
     /**
      * @return true if the execution referenced by this execution should be ignored
      */
     public boolean ignoreExecution(ExecutionCommand executionCommand) {
-        return ignoreExecution(executionCommand.tenantId(), executionCommand.namespace(), executionCommand.flowId(), executionCommand.executionId());
+        return ignoreExecution(executionCommand.tenantId(), executionCommand.flowId(), executionCommand.executionId());
     }
 
     /**
      * @return true if the execution referenced by execution event run should be ignored
      */
     public boolean ignoreExecution(ExecutionEvent executionEvent) {
-        return ignoreExecution(executionEvent.tenantId(), executionEvent.namespace(), executionEvent.flowId(), executionEvent.executionId());
+        return ignoreExecution(executionEvent.tenantId(), executionEvent.flowId(), executionEvent.executionId());
     }
 
     /**
      * @return true if the execution referenced by this task run should be ignored
      */
     public boolean ignoreExecution(TaskRun taskRun) {
-        return ignoreExecution(taskRun.getTenantId(), taskRun.getNamespace(), taskRun.getFlowId(), taskRun.getExecutionId());
+        return ignoreExecution(taskRun.getTenantId(), taskRun.getFlowId(), taskRun.getExecutionId());
     }
 
     /**
@@ -109,10 +104,9 @@ public class IgnoreExecutionService {
     }
 
     @VisibleForTesting
-    boolean ignoreExecution(String tenant, String namespace, String flow, String executionId) {
+    boolean ignoreExecution(String tenant, String flow, String executionId) {
         return (tenant != null && ignoredTenants.contains(tenant)) ||
-            ignoredNamespaces.contains(new NamespaceId(tenant, namespace)) ||
-            ignoredFlows.contains(FlowId.of(tenant, namespace, flow, null)) ||
+            ignoredFlows.contains(FlowId.of(tenant, flow, null)) ||
             (executionId != null && ignoredExecutions.contains(executionId));
     }
 
@@ -122,26 +116,12 @@ public class IgnoreExecutionService {
 
     private FlowId flowIdFrom(String flowId) {
         String[] parts = IgnoreExecutionService.splitIdParts(flowId);
-        if (parts.length == 3) {
-            return FlowId.of(parts[0], parts[1], parts[2], null);
+        if (parts.length == 2) {
+            return FlowId.of(parts[0], parts[1], null);
         } else {
             log.error("Invalid flow skip with values: '{}'", flowId);
         }
 
         return null;
     }
-
-    record NamespaceId(String tenant, String namespace) {
-        static @Nullable NamespaceId from(String namespaceId) {
-            String[] parts = IgnoreExecutionService.splitIdParts(namespaceId);
-
-            if (parts.length == 2) {
-                return new NamespaceId(parts[0], parts[1]);
-            } else {
-                log.error("Invalid namespace skip with values:'{}'", namespaceId);
-            }
-
-            return null;
-        }
-    };
 }

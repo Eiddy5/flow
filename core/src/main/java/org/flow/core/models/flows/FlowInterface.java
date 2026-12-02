@@ -94,7 +94,7 @@ public interface FlowInterface extends FlowId, SoftDeletable<FlowInterface>, Ten
         }
         return reusableInputsExpander == null
             ? inputs
-            : reusableInputsExpander.expand(getTenantId(), getNamespace(), inputs);
+            : reusableInputsExpander.expand(getTenantId(), inputs);
     }
 
     List<Output> getOutputs();
@@ -161,7 +161,6 @@ public interface FlowInterface extends FlowId, SoftDeletable<FlowInterface>, Ten
         if (that == null)
             return false;
         return Objects.equals(this.getTenantId(), that.getTenantId()) &&
-            Objects.equals(this.getNamespace(), that.getNamespace()) &&
             Objects.equals(this.getId(), that.getId());
     }
 

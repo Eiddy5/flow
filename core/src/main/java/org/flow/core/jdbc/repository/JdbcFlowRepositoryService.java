@@ -23,7 +23,7 @@ public abstract class JdbcFlowRepositoryService {
     private static Table<Record> lastRevision(AbstractJdbcRepository<? extends FlowInterface> repository, boolean excludeDraft) {
         var flows = repository.getTable(Tables.FLOWS);
         Field<Integer> rowNumber = DSL.rowNumber().over()
-            .partitionBy(flows.TENANT_ID, flows.NAMESPACE, flows.ID)
+            .partitionBy(flows.TENANT_ID, flows.ID)
             .orderBy(flows.REVISION.desc())
             .as("revision_rows");
         var ranked = DSL.select(flows.KEY, flows.REVISION, rowNumber)

@@ -93,7 +93,7 @@ class SubflowTest {
         // When
         Optional<SubflowExecutionResult> result = new Subflow().createSubflowExecutionResult(
             runContext,
-            TaskRun.builder().state(DEFAULT_SUCCESS_STATE).namespace("org.flow.test").flowId("flow").executionId("execution").taskId("task").id("id").build(),
+            TaskRun.builder().state(DEFAULT_SUCCESS_STATE).flowId("flow").executionId("execution").taskId("task").id("id").build(),
             flow,
             Execution.builder().id(EXECUTION_ID).state(DEFAULT_SUCCESS_STATE).build(),
             Collections.emptyMap()

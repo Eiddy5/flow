@@ -41,7 +41,7 @@ class CachedFlowMetaStoreTest {
         // GIVEN
         FlowWithSource flow = Fixtures.defaultFlow();
         ((InMemoryFlowMetaStore) delegate).add(flow);
-        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision());
+        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getId(), flow.getRevision());
 
         // WHEN
         Optional<FlowWithSource> result = cachedStore.find(flowId);
@@ -57,7 +57,7 @@ class CachedFlowMetaStoreTest {
         // GIVEN
         FlowWithSource flow = Fixtures.defaultFlow();
         ((InMemoryFlowMetaStore) delegate).add(flow);
-        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision());
+        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getId(), flow.getRevision());
 
         cachedStore.find(flowId); // populate cache
         reset(delegate);
@@ -76,11 +76,11 @@ class CachedFlowMetaStoreTest {
         // GIVEN
         FlowWithSource flow = Fixtures.defaultFlow();
         ((InMemoryFlowMetaStore) delegate).add(flow);
-        FlowId flowIdWithRev = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision());
+        FlowId flowIdWithRev = FlowId.of(flow.getTenantId(), flow.getId(), flow.getRevision());
         cachedStore.find(flowIdWithRev); // populate cache
         reset(delegate);
 
-        FlowId flowIdNoRev = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), null);
+        FlowId flowIdNoRev = FlowId.of(flow.getTenantId(), flow.getId(), null);
 
         // WHEN
         Optional<FlowWithSource> result = cachedStore.find(flowIdNoRev);
@@ -96,7 +96,7 @@ class CachedFlowMetaStoreTest {
         // GIVEN
         FlowWithSource flow = Fixtures.defaultFlow(); // revision 0
         ((InMemoryFlowMetaStore) delegate).add(flow);
-        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision());
+        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getId(), flow.getRevision());
 
         cachedStore.find(flowId); // populate cache
         reset(delegate);
@@ -115,7 +115,7 @@ class CachedFlowMetaStoreTest {
         // GIVEN - cache revision 0
         FlowWithSource flowV0 = Fixtures.defaultFlow(); // revision 0
         ((InMemoryFlowMetaStore) delegate).add(flowV0);
-        FlowId flowIdV0 = FlowId.of(flowV0.getTenantId(), flowV0.getNamespace(), flowV0.getId(), flowV0.getRevision());
+        FlowId flowIdV0 = FlowId.of(flowV0.getTenantId(), flowV0.getId(), flowV0.getRevision());
         cachedStore.find(flowIdV0); // populate cache with revision 0
 
         // Update delegate with revision 1
@@ -123,7 +123,7 @@ class CachedFlowMetaStoreTest {
         ((InMemoryFlowMetaStore) delegate).add(flowV1);
         reset(delegate);
 
-        FlowId flowIdV1 = FlowId.of(flowV1.getTenantId(), flowV1.getNamespace(), flowV1.getId(), 1);
+        FlowId flowIdV1 = FlowId.of(flowV1.getTenantId(), flowV1.getId(), 1);
 
         // WHEN
         Optional<FlowWithSource> result = cachedStore.find(flowIdV1);
@@ -135,7 +135,7 @@ class CachedFlowMetaStoreTest {
 
         // AND - cache should now contain the newer revision
         reset(delegate);
-        FlowId flowIdNullRev = FlowId.of(flowV1.getTenantId(), flowV1.getNamespace(), flowV1.getId(), null);
+        FlowId flowIdNullRev = FlowId.of(flowV1.getTenantId(), flowV1.getId(), null);
         Optional<FlowWithSource> cached = cachedStore.find(flowIdNullRev);
         assertThat(cached).isPresent();
         assertThat(cached.get().getRevision()).isEqualTo(1);
@@ -145,7 +145,7 @@ class CachedFlowMetaStoreTest {
     @Test
     void shouldReturnEmptyWhenFlowNotFound() {
         // GIVEN
-        FlowId flowId = FlowId.of("tenant", "namespace", "nonexistent", null);
+        FlowId flowId = FlowId.of("tenant", "nonexistent", null);
 
         // WHEN
         Optional<FlowWithSource> result = cachedStore.find(flowId);
@@ -223,7 +223,7 @@ class CachedFlowMetaStoreTest {
         assertThat(cachedStore.cacheSize()).isEqualTo(1);
         // Subsequent find should use cache
         reset(delegate);
-        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), null);
+        FlowId flowId = FlowId.of(flow.getTenantId(), flow.getId(), null);
         Optional<FlowWithSource> result = cachedStore.find(flowId);
         assertThat(result).isPresent();
         verify(delegate, never()).find(any());

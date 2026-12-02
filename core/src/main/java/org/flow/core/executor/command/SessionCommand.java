@@ -33,9 +33,6 @@ public record SessionCommand(ExecutionCommand command, String actorId) implement
     @Override
     public String tenantId() { return command.tenantId(); }
 
-    /** 返回内部命令的命名空间。 */
-    @Override
-    public String namespace() { return command.namespace(); }
 
     /** 返回内部命令的流程标识。 */
     @Override

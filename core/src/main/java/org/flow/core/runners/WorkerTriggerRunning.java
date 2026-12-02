@@ -43,7 +43,6 @@ public class WorkerTriggerRunning extends WorkerJobRunning {
     public String uid() {
         return IdUtils.fromParts(
             data.tenantId(),
-            data.namespace(),
             data.flowId(),
             trigger.getId()
         );

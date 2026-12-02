@@ -36,8 +36,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 
-import static org.flow.core.tenant.TenantService.MAIN_TENANT;
-
 @Singleton
 public class RunContextFactory {
     @Inject
@@ -217,14 +215,7 @@ public class RunContextFactory {
                         @Override
                         public String getTenantId() {
                             var tenantId = ((Map<String, Object>) variables.getOrDefault("flow", Map.of())).get("tenantId");
-                            return Optional.ofNullable(tenantId).map(Object::toString).orElse(MAIN_TENANT);
-                        }
-
-                        @SuppressWarnings("unchecked")
-                        @Override
-                        public String getNamespace() {
-                            var namespace = ((Map<String, Object>) variables.getOrDefault("flow", Map.of())).get("namespace");
-                            return Optional.ofNullable(namespace).map(Object::toString).orElse(null);
+                            return Optional.ofNullable(tenantId).map(Object::toString).orElse(null);
                         }
                     },
                     storageInterface

@@ -53,7 +53,6 @@ public class DefaultTriggerExecutionPublisher implements TriggerExecutionPublish
     private Create toCreate(TriggerId triggerId, TriggerEvaluationResult evaluation) {
         ExecutionId executionId = new ExecutionId(
             triggerId.getTenantId(),
-            triggerId.getNamespace(),
             triggerId.getFlowId(),
             evaluation.executionId(),
             evaluation.flowRevision()

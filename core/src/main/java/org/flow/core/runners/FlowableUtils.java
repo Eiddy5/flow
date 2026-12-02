@@ -218,7 +218,7 @@ public class FlowableUtils {
         if (currentTasks == null) {
             runContext.logger().warn(
                 "No task found on flow '{}', task '{}', execution '{}'",
-                execution.getNamespace() + "." + execution.getFlowId(),
+                execution.getFlowId(),
                 parentTaskRun.getTaskId(),
                 execution.getId()
             );

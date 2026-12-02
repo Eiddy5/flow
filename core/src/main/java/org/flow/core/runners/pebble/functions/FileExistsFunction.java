@@ -16,9 +16,9 @@ public class FileExistsFunction extends AbstractFileFunction {
     private static final String ERROR_MESSAGE = "The 'fileExists' function expects an argument 'path' that is a path to the internal storage URI.";
 
     @Override
-    protected Object fileFunction(EvaluationContext context, URI path, String namespace, String tenantId, Map<String, Object> args) throws IOException {
+    protected Object fileFunction(EvaluationContext context, URI path, String tenantId, Map<String, Object> args) throws IOException {
         return switch (path.getScheme()) {
-            case StorageContext.FLOW_SCHEME -> storageInterface.get().exists(tenantId, namespace, path);
+            case StorageContext.FLOW_SCHEME -> storageInterface.get().exists(tenantId, path);
             case LocalPath.FILE_SCHEME -> localPathFactory.get().createLocalPath().exists(path);
             default -> throw new IllegalArgumentException(SCHEME_NOT_SUPPORTED_ERROR.formatted(path));
         };

@@ -7,6 +7,8 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.stream.Streams;
 import org.slf4j.Logger;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import org.flow.core.exceptions.InternalException;
 import org.flow.core.models.Label;
 import org.flow.plugin.api.annotations.Example;
@@ -321,7 +323,6 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
             Output.builder()
                 .executionId(current.getId())
                 .executionLabels(Label.toNestedMap(current.getLabels().stream().filter(label -> !label.key().equals(Label.CORRELATION_ID)).collect(Collectors.toList())))
-                .namespace(current.getNamespace())
                 .flowId(current.getFlowId())
                 .flowRevision(current.getFlowRevision())
                 .state(current.getState().getCurrent())
@@ -358,8 +359,7 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
             return Optional.of(execution.withInputs(renderedInputs));
         } catch (Exception e) {
             logger.warn(
-                "Failed to trigger flow {}.{} for trigger {}, invalid inputs",
-                flow.getNamespace(),
+                "Failed to trigger flow {} for trigger {}, invalid inputs",
                 flow.getId(),
                 this.getId(),
                 e
@@ -371,11 +371,8 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
     // WARNING: when adding a new attribute to this class, update the hashing function inside the DependsOnMultipleCondition class.
     @Builder
     @Getter
+    @JsonIgnoreProperties(value = "namespace")
     public static class Dependency {
-        @Schema(title = "The namespace of the flow")
-        @PluginProperty
-        private String namespace;
-
         @Schema(title = "The flow ID")
         @PluginProperty
         private String flowId;
@@ -414,15 +411,11 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
 
         @Override
         public boolean test(ConditionContext conditionContext) throws InternalException {
-            if (dependency.namespace != null && !conditionContext.getExecution().getNamespace().equals(dependency.namespace)) {
-                return false;
-            }
-
             if (dependency.flowId != null && !conditionContext.getExecution().getFlowId().equals(dependency.flowId)) {
                 return false;
             }
 
-            // we need to only evaluate on namespace and flow for simulated executions
+            // we need to only evaluate on flow for simulated executions
             if (ListUtils.emptyOnNull(conditionContext.getExecution().getLabels()).contains(SIMULATED_EXECUTION)) {
                 return true;
             }
@@ -499,8 +492,6 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
 
         private String hash(Dependency dependency) {
             return Hashing.hashToString(
-                dependency.namespace,
-                "_", // avoid possible mismatch between namespace and flowId
                 dependency.flowId,
                 dependency.when != null ? dependency.when.toString() : null,
                 ListUtils.emptyOnNull(dependency.states).stream().map(Enum::name).sorted().collect(Collectors.joining(",")),
@@ -553,13 +544,6 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
         private Instant endDate;
 
         @Schema(
-            title = "The namespace of the flow that triggered the current flow",
-            description = "In case multiple executions triggered the current flow, this will be the last one."
-        )
-        @NotNull
-        private String namespace;
-
-        @Schema(
             title = "The flow ID whose execution triggered the current flow",
             description = "In case multiple executions triggered the current flow, this will be the last one."
         )
@@ -587,7 +571,7 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
 
         @Schema(
             title = "The extracted outputs from the flows that triggered the current flow",
-            description = "As there can be multiple executions that trigger this flow, each output will be prefixed by its namespace and flow ID. For example, 'namespace.flowId.key' will be the key for the output 'key' from the flow with ID 'flowId' in namespace 'namespace'."
+            description = "As there can be multiple executions that trigger this flow, each output will be prefixed by its flow ID. For example, 'flowId.key' will be the key for the output 'key' from the flow with ID 'flowId'."
         )
         private Map<String, Object> outputs;
     }

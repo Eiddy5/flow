@@ -111,12 +111,8 @@ public abstract class AbstractJdbcTriggerRepository extends AbstractJdbcCrudRepo
     }
 
     @Override
-    public ArrayListTotal<TriggerState> find(Pageable pageable, String query, String tenantId, String namespace, String flowId, String workerId) {
+    public ArrayListTotal<TriggerState> find(Pageable pageable, String query, String tenantId, String flowId, String workerId) {
         var condition = this.fullTextCondition(query).and(this.defaultFilter());
-
-        if (namespace != null) {
-            condition = condition.and(DSL.or(table().NAMESPACE.eq(namespace), table().NAMESPACE.startsWith(namespace + ".")));
-        }
 
         if (flowId != null) {
             condition = condition.and(table().FLOW_ID.eq(flowId));
@@ -146,7 +142,7 @@ public abstract class AbstractJdbcTriggerRepository extends AbstractJdbcCrudRepo
 
     @Override
     protected Condition defaultFilter(String tenantId, boolean allowDeleted) {
-        return buildTenantCondition(tenantId).and(aclCondition(Resource.TRIGGER));
+        return buildTenantCondition(tenantId);
     }
 
     @Override

@@ -101,8 +101,7 @@ public abstract class AbstractJdbcMultipleConditionStateStore extends AbstractJd
             .select(table().VALUE)
             .from(table())
             .where(
-                table().NAMESPACE.eq(flow.getNamespace())
-                    .and(buildTenantCondition(flow.getTenantId()))
+                buildTenantCondition(flow.getTenantId())
                     .and(table().FLOW_ID.eq(flow.getId()))
                     .and(table().CONDITION_ID.eq(conditionId))
             )

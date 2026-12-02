@@ -63,7 +63,6 @@ class DefaultExecutorTest {
     private static FlowWithSource flowWith(AbstractTrigger trigger) {
         return FlowWithSource.builder()
             .id("flow")
-            .namespace("org.flow.tests")
             .revision(1)
             .triggers(List.of(trigger))
             .build();

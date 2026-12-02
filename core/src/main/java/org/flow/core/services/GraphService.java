@@ -67,7 +67,7 @@ public class GraphService {
         flow = flowParsingService.parse(flow, false);
         List<TriggerState> triggers = null;
         if (flow.getTriggers() != null) {
-            triggers = triggerRepository.find(Pageable.UNPAGED, null, tenantId, flow.getNamespace(), flow.getId(), null);
+            triggers = triggerRepository.find(Pageable.UNPAGED, null, tenantId, flow.getId(), null);
         }
         GraphCluster graphCluster = GraphUtils.of(baseGraph, flow, execution, triggers);
 
@@ -99,7 +99,7 @@ public class GraphService {
 
             if (PebbleUtil.containsOpeningBlockDelimiter(subflowId.flowUid())) {
                 throw new IllegalArgumentException(
-                    "Can't expand subflow task '" + task.getId() + "' because namespace and/or flowId contains dynamic values. This can only be viewed on an execution."
+                    "Can't expand subflow task '" + task.getId() + "' because flowId contains dynamic values. This can only be viewed on an execution."
                 );
             }
 
@@ -112,14 +112,12 @@ public class GraphService {
                     if (execution != null) {
                         flowById = flowRepository.findByIdWithSourceWithoutAcl(
                             tenantId,
-                            subflowId.namespace(),
                             subflowId.flowId(),
                             subflowId.revision()
                         );
                     } else {
                         flowById = flowRepository.findByIdWithSource(
                             tenantId,
-                            subflowId.namespace(),
                             subflowId.flowId(),
                             subflowId.revision()
                         );

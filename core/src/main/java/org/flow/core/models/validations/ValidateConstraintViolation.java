@@ -21,7 +21,6 @@ public class ValidateConstraintViolation {
     private int index;
     private String filename;
 
-    private String namespace;
     private String flow;
 
     private String constraints;
@@ -32,11 +31,11 @@ public class ValidateConstraintViolation {
 
     @JsonIgnore
     public String getIdentity() {
-        return (namespace != null && flow != null) ? getFlowId() : (flow != null) ? flow : (filename != null) ? filename : String.valueOf(index);
+        return (flow != null) ? flow : (filename != null) ? filename : String.valueOf(index);
     }
 
     @JsonIgnore
     public String getFlowId() {
-        return namespace + "." + flow;
+        return flow;
     }
 }

@@ -14,7 +14,6 @@ import org.flow.plugin.core.log.Log;
  */
 public final class Flows {
     public static final String TENANT = "main";
-    public static final String NAMESPACE = "org.flow.tests";
 
     private Flows() {
         // utility class pattern
@@ -36,7 +35,6 @@ public final class Flows {
     public static Flow.FlowBuilder<?, ?> builder(Task... tasks) {
         return Flow.builder()
             .tenantId(TENANT)
-            .namespace(NAMESPACE)
             .id("test-" + IdUtils.create())
             .revision(1)
             .tasks(List.of(tasks));

@@ -81,7 +81,6 @@ class ExecutionKilledManagerTest {
     void shouldNotCacheTriggerKills() {
         // Given
         ExecutionKilledTrigger killed = ExecutionKilledTrigger.builder()
-            .namespace("ns")
             .flowId("flow")
             .triggerId("trigger")
             .build();
@@ -90,7 +89,7 @@ class ExecutionKilledManagerTest {
         manager.onKillReceived(killed);
 
         // Then
-        assertThat(manager.isExecutionKilled("ns")).isFalse();
+        assertThat(manager.isExecutionKilled("flow")).isFalse();
     }
 
     // --- register / unregister ---
@@ -264,11 +263,10 @@ class ExecutionKilledManagerTest {
     void shouldKillMatchingRunningTrigger() {
         // Given
         AtomicBoolean killed = new AtomicBoolean(false);
-        WorkerTrigger mockTrigger = createMockWorkerTrigger("ns", "flow-1", "trigger-1", null);
+        WorkerTrigger mockTrigger = createMockWorkerTrigger("flow-1", "trigger-1", null);
         manager.register("job-1", mockTrigger, state -> killed.set(true));
 
         ExecutionKilledTrigger killEvent = ExecutionKilledTrigger.builder()
-            .namespace("ns")
             .flowId("flow-1")
             .triggerId("trigger-1")
             .build();
@@ -284,11 +282,10 @@ class ExecutionKilledManagerTest {
     void shouldNotKillNonMatchingTrigger() {
         // Given
         AtomicBoolean killed = new AtomicBoolean(false);
-        WorkerTrigger mockTrigger = createMockWorkerTrigger("ns", "flow-1", "trigger-1", null);
+        WorkerTrigger mockTrigger = createMockWorkerTrigger("flow-1", "trigger-1", null);
         manager.register("job-1", mockTrigger, state -> killed.set(true));
 
         ExecutionKilledTrigger killEvent = ExecutionKilledTrigger.builder()
-            .namespace("ns")
             .flowId("flow-1")
             .triggerId("different-trigger")
             .build();
@@ -308,7 +305,6 @@ class ExecutionKilledManagerTest {
         manager.register("job-1", mockTask, state -> killed.set(true));
 
         ExecutionKilledTrigger killEvent = ExecutionKilledTrigger.builder()
-            .namespace("ns")
             .flowId("flow-1")
             .triggerId("trigger-1")
             .build();
@@ -324,7 +320,7 @@ class ExecutionKilledManagerTest {
     void shouldNotKillTriggerJobsOnExecutionKill() {
         // Given
         AtomicBoolean killed = new AtomicBoolean(false);
-        WorkerTrigger mockTrigger = createMockWorkerTrigger("ns", "flow-1", "trigger-1", null);
+        WorkerTrigger mockTrigger = createMockWorkerTrigger("flow-1", "trigger-1", null);
         manager.register("job-1", mockTrigger, state -> killed.set(true));
 
         ExecutionKilledExecution killEvent = ExecutionKilledExecution.builder()
@@ -521,20 +517,19 @@ class ExecutionKilledManagerTest {
         return workerTask;
     }
 
-    private static WorkerTrigger createMockWorkerTrigger(String namespace, String flowId, String triggerId, String tenantId) {
+    private static WorkerTrigger createMockWorkerTrigger(String flowId, String triggerId, String tenantId) {
         AbstractTrigger trigger = mock(AbstractTrigger.class);
         when(trigger.getId()).thenReturn(triggerId);
 
         WorkerTriggerData data = mock(WorkerTriggerData.class);
         when(data.tenantId()).thenReturn(tenantId);
-        when(data.namespace()).thenReturn(namespace);
         when(data.flowId()).thenReturn(flowId);
 
         WorkerTrigger workerTrigger = mock(WorkerTrigger.class);
         when(workerTrigger.getTrigger()).thenReturn(trigger);
         when(workerTrigger.getData()).thenReturn(data);
-        when(workerTrigger.triggerId()).thenReturn(TriggerId.of(tenantId, namespace, flowId, triggerId));
-        when(workerTrigger.uid()).thenReturn("trigger-" + namespace + "-" + flowId + "-" + triggerId);
+        when(workerTrigger.triggerId()).thenReturn(TriggerId.of(tenantId, flowId, triggerId));
+        when(workerTrigger.uid()).thenReturn("trigger-" + flowId + "-" + triggerId);
         return workerTrigger;
     }
 }

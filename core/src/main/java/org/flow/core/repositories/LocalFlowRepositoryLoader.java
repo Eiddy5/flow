@@ -104,15 +104,15 @@ public class LocalFlowRepositoryLoader {
                         String source = Files.readString(Path.of(file.toFile().getPath()), Charset.defaultCharset());
                         GenericFlow parsed = GenericFlow.fromYaml(tenantId, source);
 
-                        FlowInterface existing = flowRepository.findById(tenantId, parsed.getNamespace(), parsed.getId()).orElse(null);
+                        FlowInterface existing = flowRepository.findById(tenantId, parsed.getId()).orElse(null);
 
                         FlowWithSource persisted;
                         if (existing == null) {
                             persisted = flowService.create(session, parsed);
-                            log.trace("Created flow {}.{}", parsed.getNamespace(), parsed.getId());
+                            log.trace("Created flow {}", parsed.getId());
                         } else {
                             persisted = flowService.update(session, parsed);
-                            log.trace("Updated flow {}.{}", parsed.getNamespace(), parsed.getId());
+                            log.trace("Updated flow {}", parsed.getId());
                         }
 
                         loaded.add(persisted);

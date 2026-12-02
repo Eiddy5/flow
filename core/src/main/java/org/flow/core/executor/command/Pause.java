@@ -8,7 +8,6 @@ import org.flow.core.models.executions.Execution;
 import jakarta.annotation.Nullable;
 
 public record Pause(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -17,7 +16,6 @@ public record Pause(String tenantId,
     public static Pause from(Execution execution) {
         return new Pause(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -27,6 +25,6 @@ public record Pause(String tenantId,
     }
 
     public Pause withOperationId(String operationId) {
-        return new Pause(tenantId, namespace, flowId, executionId, timestamp, eventId, operationId);
+        return new Pause(tenantId, flowId, executionId, timestamp, eventId, operationId);
     }
 }

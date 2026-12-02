@@ -8,7 +8,6 @@ import org.flow.core.models.executions.Execution;
 import jakarta.annotation.Nullable;
 
 public record Restart(String tenantId,
-    String namespace,
     String flowId,
     String executionId,
     Instant timestamp,
@@ -18,7 +17,6 @@ public record Restart(String tenantId,
     public static Restart from(Execution execution, Integer revision) {
         return new Restart(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             execution.getId(),
             Instant.now(),
@@ -29,6 +27,6 @@ public record Restart(String tenantId,
     }
 
     public Restart withOperationId(String operationId) {
-        return new Restart(tenantId, namespace, flowId, executionId, timestamp, eventId, revision, operationId);
+        return new Restart(tenantId, flowId, executionId, timestamp, eventId, revision, operationId);
     }
 }

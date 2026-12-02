@@ -27,7 +27,6 @@ import org.flow.core.models.executions.ExecutionKind;
 import org.flow.core.models.executions.LogEntry;
 import org.flow.core.repositories.ArrayListTotal;
 import org.flow.core.repositories.LogDataStoreInterface;
-import org.flow.core.repositories.log.LogDataStoreAccessControl;
 import org.flow.jdbc.JdbcTableConfig;
 import org.flow.jdbc.JooqDSLContextWrapper;
 import org.flow.indexer.jdbc.LogJdbcDataSourceProvider;
@@ -104,10 +103,6 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     @SuppressWarnings("unchecked")
     protected void initFrom(final ApplicationContext applicationContext,
         final BiFunction<JdbcTableConfig, JooqDSLContextWrapper, org.flow.core.jdbc.AbstractJdbcRepository<LogEntry>> dedicatedRepositoryFactory) {
-        this.accessControl = applicationContext.getBean(LogDataStoreAccessControl.class);
-        // Field-injected on bean-managed repositories; set explicitly here since the plugin is deserialized.
-        this.systemFlowsConfiguration = applicationContext.getBean(org.flow.core.contexts.configuration.SystemFlowsConfiguration.class);
-
         LogJdbcDataSourceProvider provider = applicationContext.getBean(LogJdbcDataSourceProvider.class);
         if (provider.isDedicated()) {
             JdbcTableConfig tableConfig = new JdbcTableConfig("logs", LogEntry.class, provider.table(), org.flow.gen.flow.Tables.LOGS);
@@ -124,13 +119,6 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     protected Condition findQueryCondition(String query) {
         return findCondition(query);
     }
-
-    /**
-     * Access-control + delete-audit collaborator. Defaults to the global no-op so legacy beans that
-     * do not call {@link #initFrom} behave exactly as before; log-store plugins set the real bean in
-     * {@code init(ApplicationContext)} (the EE bean enforces namespace ACL + publishes audit events).
-     */
-    protected LogDataStoreAccessControl accessControl = LogDataStoreAccessControl.GLOBAL;
 
     @Override
     public Page<LogEntry> find(Pageable pageable, @Nullable String tenantId, @Nullable List<QueryFilter> filters) {
@@ -239,8 +227,8 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     }
 
     @Override
-    public List<LogEntry> findByExecutionId(String tenantId, String namespace, String flowId, String executionId, Level minLevel) {
-        return this.query(tenantId, table().EXECUTION_ID.eq(executionId).and(table().NAMESPACE.eq(namespace)).and(table().FLOW_ID.eq(flowId)), minLevel, true);
+    public List<LogEntry> findByExecutionId(String tenantId, String flowId, String executionId, Level minLevel) {
+        return this.query(tenantId, table().EXECUTION_ID.eq(executionId).and(table().FLOW_ID.eq(flowId)), minLevel, true);
     }
 
     @Override
@@ -263,9 +251,9 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     }
 
     @Override
-    public List<LogEntry> findByExecutionIdAndTaskId(String tenantId, String namespace, String flowId, String executionId, String taskId, Level minLevel) {
+    public List<LogEntry> findByExecutionIdAndTaskId(String tenantId, String flowId, String executionId, String taskId, Level minLevel) {
         return this
-            .query(tenantId, table().EXECUTION_ID.eq(executionId).and(table().NAMESPACE.eq(namespace)).and(table().FLOW_ID.eq(flowId)).and(table().TASK_ID.eq(taskId)), minLevel, true);
+            .query(tenantId, table().EXECUTION_ID.eq(executionId).and(table().FLOW_ID.eq(flowId)).and(table().TASK_ID.eq(taskId)), minLevel, true);
     }
 
     @Override
@@ -332,7 +320,6 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
         if (!canPurge()) {
             return;
         }
-        accessControl.onDeleteByQuery(tenantId, executionId, taskId, taskRunId, minLevel, attempt);
 
         this.jdbcRepository.getDslContextWrapper().transaction(configuration ->
         {
@@ -361,7 +348,7 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     }
 
     @Override
-    public void deleteByQuery(String tenantId, String namespace, String flowId, String triggerId) {
+    public void deleteByQuery(String tenantId, String flowId, String triggerId) {
         if (!canPurge()) {
             return;
         }
@@ -369,7 +356,7 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
         {
             DSLContext context = DSL.using(configuration);
 
-            var delete = context.delete(table()).where(this.defaultFilter(tenantId)).and(table().NAMESPACE.eq(namespace)).and(table().FLOW_ID.eq(flowId));
+            var delete = context.delete(table()).where(this.defaultFilter(tenantId)).and(table().FLOW_ID.eq(flowId));
 
             if (triggerId != null) {
                 delete = delete.and(table().TRIGGER_ID.eq(triggerId));
@@ -380,12 +367,12 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
     }
 
     @Override
-    public int deleteByQuery(String tenantId, String namespace, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
+    public int deleteByQuery(String tenantId, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
         boolean purgeExecutionLogs, boolean purgeNonExecutionLogs) {
         if (!canPurge()) {
             return 0;
         }
-        Condition condition = buildDeleteCondition(tenantId, namespace, flowId, executionId, logLevels, startDate, endDate, purgeExecutionLogs, purgeNonExecutionLogs);
+        Condition condition = buildDeleteCondition(tenantId, flowId, executionId, logLevels, startDate, endDate, purgeExecutionLogs, purgeNonExecutionLogs);
 
         return this.jdbcRepository.getDslContextWrapper().transactionResult(configuration ->
         {
@@ -393,23 +380,13 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
         });
     }
 
-    private Condition buildDeleteCondition(String tenantId, String namespace, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
+    private Condition buildDeleteCondition(String tenantId, String flowId, String executionId, List<Level> logLevels, ZonedDateTime startDate, ZonedDateTime endDate,
         boolean purgeExecutionLogs, boolean purgeNonExecutionLogs) {
         Condition condition = this.defaultFilter(tenantId)
             .and(table().TIMESTAMP.lessOrEqual(endDate.toOffsetDateTime()));
 
         if (startDate != null) {
             condition = condition.and(table().TIMESTAMP.greaterOrEqual(startDate.toOffsetDateTime()));
-        }
-        if (namespace != null) {
-            // Without a flowId, the namespace is a prefix: it matches the namespace itself and all
-            // its descendants, consistent with the documented behavior and PurgeExecutions. With a
-            // flowId, it targets that flow's exact namespace.
-            if (flowId != null) {
-                condition = condition.and(table().NAMESPACE.eq(namespace));
-            } else {
-                condition = condition.and(table().NAMESPACE.eq(namespace).or(table().NAMESPACE.startsWith(namespace + ".")));
-            }
         }
         if (flowId != null) {
             condition = condition.and(table().FLOW_ID.eq(flowId));
@@ -475,28 +452,7 @@ public abstract class AbstractJdbcLogDataStore extends AbstractJdbcCrudRepositor
 
     @Override
     protected Condition defaultFilter(String tenantId) {
-        return defaultFilterWithNoACL(tenantId).and(aclCondition());
-    }
-
-    /**
-     * Translates the {@link org.flow.core.models.AccessScope} from {@link #accessControl} into a jOOQ
-     * condition: {@code GLOBAL} → no restriction, {@code DENY_ALL} → match nothing,
-     * {@code NAMESPACES} → the namespace (or its children) is in the allowed set.
-     */
-    protected Condition aclCondition() {
-        org.flow.core.models.AccessScope scope = accessControl.namespaceScope();
-        return switch (scope.kind()) {
-            case GLOBAL -> DSL.trueCondition();
-            case DENY_ALL -> DSL.falseCondition();
-            case NAMESPACES -> {
-                List<Condition> ors = new ArrayList<>();
-                for (String namespace : scope.namespaces()) {
-                    ors.add(table().NAMESPACE.eq(namespace));
-                    ors.add(table().NAMESPACE.startsWith(namespace + "."));
-                }
-                yield DSL.or(ors);
-            }
-        };
+        return defaultFilterWithNoACL(tenantId);
     }
 
     @Override

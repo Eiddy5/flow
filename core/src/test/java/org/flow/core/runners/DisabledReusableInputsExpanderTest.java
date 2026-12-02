@@ -22,7 +22,7 @@ class DisabledReusableInputsExpanderTest {
         ReusableInputsInput reference = ReusableInputsInput.builder()
             .id("myBlock").type(Type.REUSABLE_INPUTS).ref("infra_request").build();
 
-        assertThatThrownBy(() -> expander.resolve("main", "company", reference))
+        assertThatThrownBy(() -> expander.resolve("main", reference))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Enterprise Edition");
     }
@@ -37,7 +37,7 @@ class DisabledReusableInputsExpanderTest {
 
         List<Input<?>> inputs = List.of(StringInput.builder().id("a").type(Type.STRING).build());
 
-        assertThat(expander.expand("main", "company", inputs)).isSameAs(inputs);
+        assertThat(expander.expand("main", inputs)).isSameAs(inputs);
     }
 
     /** A reference present in open-source still errors through {@code expand()} (it delegates to {@code resolve()}). */
@@ -49,7 +49,7 @@ class DisabledReusableInputsExpanderTest {
             ReusableInputsInput.builder().id("myBlock").type(Type.REUSABLE_INPUTS).ref("infra_request").build()
         );
 
-        assertThatThrownBy(() -> expander.expand("main", "company", inputs))
+        assertThatThrownBy(() -> expander.expand("main", inputs))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Enterprise Edition");
     }

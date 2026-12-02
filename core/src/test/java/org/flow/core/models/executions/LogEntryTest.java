@@ -12,7 +12,6 @@ public class LogEntryTest {
     public void should_format_to_log_map() {
         LogEntry logEntry = LogEntry.builder()
             .tenantId("tenantId")
-            .namespace("namespace")
             .flowId("flowId")
             .taskId("taskId")
             .executionId("executionId")
@@ -24,7 +23,6 @@ public class LogEntryTest {
             .build();
         Map<String, Object> logMap = logEntry.toLogMap();
         assertThat(logMap.get("tenantId")).isEqualTo("tenantId");
-        assertThat(logMap.get("namespace")).isEqualTo("namespace");
         assertThat(logMap.get("flowId")).isEqualTo("flowId");
         assertThat(logMap.get("taskId")).isEqualTo("taskId");
         assertThat(logMap.get("executionId")).isEqualTo("executionId");

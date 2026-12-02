@@ -36,7 +36,7 @@ class PostgresSortMetadataTest {
         var repository = new PostgresRepository<Flow>(new JdbcTableConfig("flows", Flow.class,
             DSL.using(org.jooq.SQLDialect.POSTGRES).render(physicalName), Tables.FLOWS), transactions);
         var table = repository.getTable(Tables.FLOWS);
-        String namespace = "org.flow.gen." + peerSchema;
+        String tenantId = "tenant-" + peerSchema;
 
         try {
             transactions.transaction(configuration -> {
@@ -49,7 +49,7 @@ class PostgresSortMetadataTest {
                 context.execute("CREATE TABLE {0} (LIKE {1} INCLUDING ALL)", physicalName, Tables.FLOWS);
 
                 for (String id : List.of("z-last", "a-first")) {
-                    Flow flow = Flow.builder().id(id).namespace(namespace).revision(1).tasks(List.of())
+                    Flow flow = Flow.builder().tenantId(tenantId).id(id).revision(1).tasks(List.of())
                         .labels(Label.from(Map.of("group", id))).build();
                     var values = repository.persistFields(flow);
                     values.put(table.SOURCE_CODE, "id: " + id + "\ndescription: sourceword");
@@ -70,7 +70,7 @@ class PostgresSortMetadataTest {
                 var select = context.select().from(table).where(DSL.trueCondition());
                 var rows = repository.sort(select, Pageable.from(1, 10, Sort.of(Sort.Order.asc("ID")))).fetch();
                 assertThat(rows.getValues(table.ID)).containsExactly("a-first", "z-last");
-                assertThat(rows.map(repository::map)).extracting(Flow::getNamespace).containsOnly(namespace);
+                assertThat(rows.map(repository::map)).extracting(Flow::getTenantId).containsOnly(tenantId);
                 assertThat(rows.getValues(table.REVISION)).containsOnly(1);
 
                 Flow updated = repository.map(rows.getFirst()).toBuilder().description("updated custom table").build();
@@ -80,7 +80,7 @@ class PostgresSortMetadataTest {
                 var restored = repository.fetchOne(context.select().from(table)
                     .where(table.ID.eq("a-first"))).orElseThrow();
                 assertThat(restored.getDescription()).isEqualTo("updated custom table");
-                assertThat(context.fetchCount(Tables.FLOWS, Tables.FLOWS.NAMESPACE.eq(namespace))).isZero();
+                assertThat(context.fetchCount(Tables.FLOWS, Tables.FLOWS.TENANT_ID.eq(tenantId))).isZero();
                 assertThat(context.fetchValue("select current_schema()", String.class)).isEqualTo(originalSchema);
             });
         } finally {

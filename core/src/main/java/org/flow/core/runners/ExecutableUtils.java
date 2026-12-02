@@ -108,7 +108,7 @@ public final class ExecutableUtils {
                     if (existingSubflowExecution.isEmpty()) {
                         List<Execution> childExecutions = executionRepository.findAllByTriggerExecutionId(currentExecution.getTenantId(), currentExecution.getId())
                             .filter(
-                                e -> e.getNamespace().equals(currentTask.subflowId().namespace()) && e.getFlowId().equals(currentTask.subflowId().flowId())
+                                e -> e.getFlowId().equals(currentTask.subflowId().flowId())
                                     && e.getTrigger().getId().equals(currentTask.getId())
                             )
                             .filter(
@@ -170,28 +170,25 @@ public final class ExecutableUtils {
                     }
                 }
 
-                String subflowNamespace = runContext.render(currentTask.subflowId().namespace());
                 String subflowId = runContext.render(currentTask.subflowId().flowId());
                 Optional<Integer> subflowRevision = currentTask.subflowId().revision();
 
                 FlowInterface flow = flowMetaStore.findByIdFromTaskForRuntime(
                     currentExecution.getTenantId(),
-                    subflowNamespace,
                     subflowId,
                     subflowRevision,
                     currentExecution.getTenantId(),
-                    currentFlow.getNamespace(),
                     currentFlow.getId()
                 )
                     .orElseThrow(() ->
                     {
-                        String msg = "Unable to find flow '" + subflowNamespace + "'.'" + subflowId + "' with revision '" + subflowRevision.orElse(0) + "'";
+                        String msg = "Unable to find flow '" + subflowId + "' with revision '" + subflowRevision.orElse(0) + "'";
                         runContext.logger().error(msg);
                         return new IllegalStateException(msg);
                     });
 
                 if (flow.isDisabled()) {
-                    String msg = "Cannot execute flow '%s'.'%s': it is disabled.".formatted(subflowNamespace, subflowId);
+                    String msg = "Cannot execute flow '%s': it is disabled.".formatted(subflowId);
                     runContext.logger().error(msg);
                     throw new IllegalStateException(msg);
                 }
@@ -199,7 +196,7 @@ public final class ExecutableUtils {
                 if (flow instanceof FlowWithException fwe) {
                     // The flow could not be resolved for runtime, either because it is invalid or because
                     // governance blocks it. Which one it was is in the carried message, so state neither here.
-                    String msg = "Cannot execute flow '%s'.'%s': %s".formatted(subflowNamespace, subflowId, fwe.getException());
+                    String msg = "Cannot execute flow '%s': %s".formatted(subflowId, fwe.getException());
                     runContext.logger().error(msg);
                     throw new IllegalStateException(msg);
                 }
@@ -208,8 +205,8 @@ public final class ExecutableUtils {
                 int maxDepth = ((DefaultRunContext) runContext).services().additionalService(ExecutionDepthConfiguration.class).maxDepth();
                 if (executionDepth > maxDepth) {
                     // Backstop against a cross-flow execution cycle that save-time validation cannot see.
-                    String msg = "Cannot execute flow '%s'.'%s': the execution chain exceeded the maximum depth of %d. You can increase this limit via the `flow.execution.depth.max-depth` configuration property."
-                        .formatted(subflowNamespace, subflowId, maxDepth);
+                    String msg = "Cannot execute flow '%s': the execution chain exceeded the maximum depth of %d. You can increase this limit via the `flow.execution.depth.max-depth` configuration property."
+                        .formatted(subflowId, maxDepth);
                     runContext.logger().error(msg);
                     throw new IllegalStateException(msg);
                 }
@@ -222,7 +219,6 @@ public final class ExecutableUtils {
                 var variables = ImmutableMap.<String, Object> builder().putAll(
                     Map.of(
                         "executionId", currentExecution.getId(),
-                        "namespace", currentFlow.getNamespace(),
                         "flowId", currentFlow.getId(),
                         "flowRevision", currentFlow.getRevision(),
                         "taskRunId", currentTaskRun.getId(),
@@ -268,10 +264,9 @@ public final class ExecutableUtils {
                     for (var inputKey : inputs.keySet()) {
                         if (!resolvedInputs.containsKey(inputKey)) {
                             runContext.logger().warn(
-                                "Input {} was provided by parent execution {} for subflow {}.{} but isn't declared at the subflow inputs",
+                                "Input {} was provided by parent execution {} for subflow {} but isn't declared at the subflow inputs",
                                 inputKey,
                                 currentExecution.getId(),
-                                currentTask.subflowId().namespace(),
                                 currentTask.subflowId().flowId()
                             );
                         }

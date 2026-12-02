@@ -89,7 +89,6 @@ public record TriggerEvaluationResult(
         return Execution.builder()
             .id(executionId)
             .tenantId(triggerId.getTenantId())
-            .namespace(triggerId.getNamespace())
             .flowId(triggerId.getFlowId())
             .flowRevision(flowRevision)
             .state(state)

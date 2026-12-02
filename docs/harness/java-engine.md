@@ -166,13 +166,12 @@ engine.start();
 // session 由宿主提供，保留具体 Session<U> 与 U extends SessionUser 类型。
 var flow = flows.create(session, """
     id: hello
-    namespace: example
     tasks:
       - id: message
         type: org.flow.plugin.core.log.Log
         message: Hello Flow
     """);
-var command = executions.create(session, "example", "hello", flow.getRevision(), java.util.Map.of());
+var command = executions.create(session, "hello", flow.getRevision(), java.util.Map.of());
 String executionId = command.executionId();
 
 // 命令返回表示已入队；实例由执行器异步创建，首次查询可能为空。
@@ -184,15 +183,15 @@ var registeredPlugins = plugins.plugins();
 `FlowService` 和 `ExecutionService` 完成身份校验、存储和命令投递，用户操作入口接收
 `<S extends Session<U>, U extends SessionUser>`，从
 `session.getCompanyId()` 提取租户，从 `session.getUser().getId()` 提取操作者。
-缺少租户、用户或用户 ID 时拒绝调用，YAML 中的 tenantId 不覆盖 Session。
-流程创建和更新也支持 GenericFlow 对象，其 tenantId 必须与 Session 一致；更新和
+缺少租户、用户或用户 ID 时拒绝调用，YAML 中的 `tenantId` 不覆盖 Session，废弃的 `namespace` 字段会被静默忽略。
+流程创建和更新也支持 `GenericFlow` 对象（如 `GenericFlow.fromYaml(yaml)`），租户会由服务自动按 Session 企业绑定，无需调用方手动设置；更新和
 删除在服务中重新读取本租户流程，调用方不传入 previous 对象。
 宿主负责登录、企业成员关系与权限检查；Flow 的 Session 校验和租户条件不替代授权。
 
 流程服务提供创建、更新、删除、查询与定义校验；执行服务提供创建、查询、暂停、
 恢复、重启、重放。执行写操作返回原生命令，其中 executionId 用于查询实例，operationId
 用于关联原生异步操作结果。恢复操作将 actorId 写入 Pause 的 resumed.by。
-执行器消费控制命令和重放来源时再次检查租户、命名空间和流程。
+执行器消费控制命令和重放来源时再次检查租户和流程。见 [ADR 0138](../decisions/0138-remove-namespace-and-isolate-by-company.md)。
 
 异步队列继续使用 `SessionCommand` 包装原生命令和 `actorId`。租户、目标及操作参数保存在
 原生命令中，消息不序列化 Session、cookie、token 或用户资料。消费者直接从命令读取操作者，

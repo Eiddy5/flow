@@ -68,7 +68,7 @@ class ErrorLogsFunctionTest {
     }
 
     private LogEntry logEntry(Level level, String message) {
-        return LogEntry.builder().tenantId("dev").namespace("namespace").flowId("flow").executionId("execution").timestamp(Instant.now()).level(level).message(message).build();
+        return LogEntry.builder().tenantId("dev").flowId("flow").executionId("execution").timestamp(Instant.now()).level(level).message(message).build();
     }
 
     @MockBean(PebbleUtils.class)

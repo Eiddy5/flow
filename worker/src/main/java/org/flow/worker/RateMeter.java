@@ -62,7 +62,7 @@ public final class RateMeter {
 
     /**
      * Sums the existing {@code worker.ended.count} counter across all
-     * task_type / namespace / flow series for this worker's group.
+     * task_type / flow series for this worker's group.
      */
     private double currentTaskCount() {
         return metricRegistry.find(MetricRegistry.METRIC_WORKER_ENDED_COUNT)

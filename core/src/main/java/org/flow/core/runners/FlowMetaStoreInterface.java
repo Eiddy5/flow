@@ -10,39 +10,24 @@ import org.flow.core.models.flows.FlowWithSource;
 public interface FlowMetaStoreInterface {
 
     /**
-     * Checks whether a given namespace exists.
-     * <p>
-     * A namespace is considered existing if at least one Flow is within the namespace or a parent namespace.
-     *
-     * @param tenant The tenant ID
-     * @param namespace The namespace - cannot be null.
-     * @return {@code true} if the namespace exist. Otherwise {@link false}.
-     */
-    boolean isNamespaceExists(String tenant, String namespace);
-
-    /**
      * Find all flows.
-     * WARNING: this method will NOT check if the namespace is allowed, so it should not be used inside a task.
      */
     Collection<FlowWithSource> allLastVersion();
 
     /**
      * Find a flow.
-     * WARNING: this method will NOT check if the namespace is allowed, so it should not be used inside a task.
      */
-    Optional<FlowInterface> findById(String tenantId, String namespace, String id, Optional<Integer> revision);
+    Optional<FlowInterface> findById(String tenantId, String id, Optional<Integer> revision);
 
     /**
-     * Find a flow.
-     * This method will check if the namespace is allowed, so it can be used inside a task.
+     * Find a flow from a task.
      */
-    default Optional<FlowInterface> findByIdFromTask(String tenantId, String namespace, String id, Optional<Integer> revision, String fromTenant, String fromNamespace, String fromId) {
-        return this.findById(tenantId, namespace, id, revision);
+    default Optional<FlowInterface> findByIdFromTask(String tenantId, String id, Optional<Integer> revision, String fromTenant, String fromId) {
+        return this.findById(tenantId, id, revision);
     }
 
     /**
      * Find a flow from an execution.
-     * WARNING: this method will NOT check if the namespace is allowed, so it should not be used inside a task.
      */
     default Optional<FlowInterface> findByExecution(Execution execution) {
         if (execution.getFlowRevision() == null) {
@@ -51,7 +36,6 @@ public interface FlowMetaStoreInterface {
 
         return this.findById(
             execution.getTenantId(),
-            execution.getNamespace(),
             execution.getFlowId(),
             Optional.of(execution.getFlowRevision())
         );
@@ -62,18 +46,14 @@ public interface FlowMetaStoreInterface {
     /**
      * Find a flow by identifier, processed for runtime — plugin defaults injected and, on editions supporting
      * it, governance applied. Callers creating an execution must use this rather than
-     * {@link #findById(String, String, String, Optional)}: an execution snapshots the flow labels and variables
+     * {@link #findById(String, String, Optional)}: an execution snapshots the flow labels and variables
      * at creation time, so it must be built from the same flow the executor will run. The result also carries
      * the label keys governance pinned, if any.
-     * <p>
-     * WARNING: this method will NOT check if the namespace is allowed, so it should not be used inside a task.
      */
-    Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision);
+    Optional<ProcessedFlow> findByIdForRuntime(String tenantId, String id, Optional<Integer> revision);
 
     /**
-     * Same as {@link #findByIdForRuntime(String, String, String, Optional)}, checking that the namespace
-     * is allowed, so it can be used inside a task creating a child execution.
+     * Same as {@link #findByIdForRuntime(String, String, Optional)}, for use inside a task creating a child execution.
      */
-    Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String namespace, String id, Optional<Integer> revision, String fromTenant,
-        String fromNamespace, String fromId);
+    Optional<FlowWithSource> findByIdFromTaskForRuntime(String tenantId, String id, Optional<Integer> revision, String fromTenant, String fromId);
 }

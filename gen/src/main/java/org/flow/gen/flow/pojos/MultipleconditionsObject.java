@@ -29,7 +29,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
 
     public String key;
     public JSONB value;
-    public String namespace;
     public String flowId;
     public String conditionId;
     public OffsetDateTime startDate;
@@ -41,7 +40,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
     public MultipleconditionsObject(MultipleconditionsObject value) {
         this.key = value.key;
         this.value = value.value;
-        this.namespace = value.namespace;
         this.flowId = value.flowId;
         this.conditionId = value.conditionId;
         this.startDate = value.startDate;
@@ -52,7 +50,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
     public MultipleconditionsObject(
         String key,
         JSONB value,
-        String namespace,
         String flowId,
         String conditionId,
         OffsetDateTime startDate,
@@ -61,7 +58,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
     ) {
         this.key = key;
         this.value = value;
-        this.namespace = namespace;
         this.flowId = flowId;
         this.conditionId = conditionId;
         this.startDate = startDate;
@@ -95,20 +91,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
      */
     public void setValue(JSONB value) {
         this.value = value;
-    }
-
-    /**
-     * Getter for <code>multipleconditions.namespace</code>.
-     */
-    public String getNamespace() {
-        return this.namespace;
-    }
-
-    /**
-     * Setter for <code>multipleconditions.namespace</code>.
-     */
-    public void setNamespace(String namespace) {
-        this.namespace = namespace;
     }
 
     /**
@@ -202,12 +184,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
         }
         else if (!this.value.equals(other.value))
             return false;
-        if (this.namespace == null) {
-            if (other.namespace != null)
-                return false;
-        }
-        else if (!this.namespace.equals(other.namespace))
-            return false;
         if (this.flowId == null) {
             if (other.flowId != null)
                 return false;
@@ -247,7 +223,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
         int result = 1;
         result = prime * result + ((this.key == null) ? 0 : this.key.hashCode());
         result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
-        result = prime * result + ((this.namespace == null) ? 0 : this.namespace.hashCode());
         result = prime * result + ((this.flowId == null) ? 0 : this.flowId.hashCode());
         result = prime * result + ((this.conditionId == null) ? 0 : this.conditionId.hashCode());
         result = prime * result + ((this.startDate == null) ? 0 : this.startDate.hashCode());
@@ -280,7 +255,6 @@ public class MultipleconditionsObject extends JooqPojo implements Serializable {
         LinkedHashMap<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("key", key);
         map.put("value", value);
-        map.put("namespace", namespace);
         map.put("flow_id", flowId);
         map.put("condition_id", conditionId);
         map.put("start_date", startDate);

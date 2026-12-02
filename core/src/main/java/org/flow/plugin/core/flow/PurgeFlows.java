@@ -29,23 +29,21 @@ import lombok.experimental.SuperBuilder;
 @Schema(
     title = "Purge old flow revisions.",
     description = """
-        Deletes old flow revisions using a purge `behavior` (default keeps 1 latest revision), with optional namespace prefix and flow ID filters.
+        Deletes old flow revisions using a purge `behavior` (default keeps 1 latest revision), with optional flow ID filter.
 
         The latest revision of each flow is always kept."""
 )
 @Plugin(
     examples = {
         @Example(
-            title = "Purge old flow revisions for a namespace tree.",
+            title = "Purge old flow revisions.",
             full = true,
             code = """
                 id: purge_flow_revisions
-                namespace: system
 
                 tasks:
                   - id: purge_flows
                     type: org.flow.plugin.core.flow.PurgeFlows
-                    namespace: company
                     behavior:
                       keepAmount: 2
                 """
@@ -54,14 +52,7 @@ import lombok.experimental.SuperBuilder;
 )
 public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output>, SystemTask {
     @Schema(
-        title = "Namespace whose flows need to be purged, or namespace of the flow that needs to be purged",
-        description = "If `flowId` isn't provided, this is a namespace prefix, else the namespace of the flow."
-    )
-    private Property<String> namespace;
-
-    @Schema(
-        title = "The flow ID whose old revisions should be purged",
-        description = "You need to provide the `namespace` property if you want to purge a flow."
+        title = "The flow ID whose old revisions should be purged"
     )
     private Property<String> flowId;
 
@@ -80,21 +71,17 @@ public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output>,
         Version renderedBehavior = runContext.render(behavior).as(Version.class).orElseThrow();
         String tenantId = runContext.flowInfo().tenantId();
         FlowRepositoryInterface flowRepository = ((DefaultRunContext) runContext).services().additionalService(FlowRepositoryInterface.class);
-        String renderedNamespace = runContext.render(this.namespace).as(String.class).orElse(null);
         String renderedFlowId = runContext.render(this.flowId).as(String.class).orElse(null);
-        if (renderedNamespace == null && renderedFlowId != null) {
-            throw new IllegalArgumentException("Property `namespace` is required when `flowId` is set.");
-        }
 
-        List<FlowWithSource> flows = findFlows(runContext, flowRepository, tenantId, renderedNamespace, renderedFlowId);
+        List<FlowWithSource> flows = findFlows(flowRepository, tenantId, renderedFlowId);
         runContext.logger().info("purging old revisions from {} flows", flows.size());
 
         for (FlowWithSource flow : flows) {
-            List<Integer> revisions = renderedBehavior.revisionsToPurge(tenantId, flow.getNamespace(), flow.getId(), flowRepository).stream()
+            List<Integer> revisions = renderedBehavior.revisionsToPurge(tenantId, flow.getId(), flowRepository).stream()
                 .map(FlowWithSource::getRevision)
                 .toList();
             if (!revisions.isEmpty()) {
-                flowRepository.deleteRevisions(tenantId, flow.getNamespace(), flow.getId(), revisions);
+                flowRepository.deleteRevisions(tenantId, flow.getId(), revisions);
                 count.addAndGet(revisions.size());
             }
         }
@@ -107,25 +94,17 @@ public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output>,
     }
 
     private List<FlowWithSource> findFlows(
-        RunContext runContext,
         FlowRepositoryInterface flowRepository,
         String tenantId,
-        String renderedNamespace,
         String renderedFlowId
     ) {
-        if (renderedNamespace == null) {
-            runContext.acl().allowAllNamespaces().check();
-            return flowRepository.findAllWithSource(tenantId);
-        }
-
-        runContext.acl().allowNamespace(renderedNamespace).check();
         if (renderedFlowId != null) {
-            return flowRepository.findByIdWithSource(tenantId, renderedNamespace, renderedFlowId)
+            return flowRepository.findByIdWithSource(tenantId, renderedFlowId)
                 .map(List::of)
                 .orElseGet(List::of);
         }
 
-        return flowRepository.findByNamespacePrefixWithSource(tenantId, renderedNamespace);
+        return flowRepository.findAllWithSource(tenantId);
     }
 
     @Builder

@@ -38,11 +38,6 @@ public interface ExecutionCommand extends HasUID, DispatchEvent, AsyncOperation 
     String tenantId();
 
     /**
-     * @return the namespace
-     */
-    String namespace();
-
-    /**
      * @return the flow id
      */
     String flowId();
@@ -77,7 +72,7 @@ public interface ExecutionCommand extends HasUID, DispatchEvent, AsyncOperation 
     @JsonIgnore
     @Override
     default String uid() {
-        return IdUtils.fromParts(this.tenantId(), this.namespace(), this.flowId(), this.executionId());
+        return IdUtils.fromParts(this.tenantId(), this.flowId(), this.executionId());
     }
 
     @JsonIgnore
@@ -91,7 +86,6 @@ public interface ExecutionCommand extends HasUID, DispatchEvent, AsyncOperation 
      * Used for best effort deserialization of unexpected events due to serialization issue or removal of a supported event type.
      */
     record Invalid(String tenantId,
-        String namespace,
         String flowId,
         String executionId,
         Instant timestamp,
@@ -100,12 +94,11 @@ public interface ExecutionCommand extends HasUID, DispatchEvent, AsyncOperation 
 
         @JsonCreator
         public Invalid(@JsonProperty("id") String tenantId,
-            @JsonProperty("namespace") String namespace,
             @JsonProperty("flowId") String flowId,
             @JsonProperty("executionId") String executionId,
             @JsonProperty("timestamp") Instant timestamp,
             @JsonProperty("eventId") EventId eventId) {
-            this(tenantId, namespace, flowId, executionId, timestamp, eventId, new HashMap<>());
+            this(tenantId, flowId, executionId, timestamp, eventId, new HashMap<>());
         }
 
         @JsonAnySetter

@@ -28,8 +28,7 @@ public abstract class ExecutionStateStoreContract {
 
     protected static Flow flow() {
         return Flow.builder()
-            .tenantId(null)
-            .namespace("org.flow.unittest")
+            .tenantId("test-company")
             .id(IdUtils.create())
             .revision(1)
             .tasks(List.of(Log.builder().id("log").type(Log.class.getName()).message("test").build()))
@@ -52,7 +51,7 @@ public abstract class ExecutionStateStoreContract {
         Execution found = store().findByIdWithoutAcl(execution.getId());
         assertThat(found).isNotNull();
         assertThat(found.getId()).isEqualTo(execution.getId());
-        assertThat(found.getNamespace()).isEqualTo(flow.getNamespace());
+        assertThat(found.getTenantId()).isEqualTo(flow.getTenantId());
         assertThat(found.getFlowId()).isEqualTo(flow.getId());
     }
 

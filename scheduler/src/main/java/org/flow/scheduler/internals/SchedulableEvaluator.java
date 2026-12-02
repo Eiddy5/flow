@@ -66,9 +66,8 @@ public class SchedulableEvaluator {
                 } catch (Exception e) {
                     Logger logger = runContext.logger();
                     log.error(
-                        "Failed to evaluate trigger '{}' on flow '{}.{}': {}",
+                        "Failed to evaluate trigger '{}' on flow '{}': {}",
                         context.getTriggerId(),
-                        context.getNamespace(),
                         context.getFlowId(),
                         e.getMessage(),
                         e

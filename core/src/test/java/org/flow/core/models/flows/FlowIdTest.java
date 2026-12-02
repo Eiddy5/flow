@@ -10,19 +10,19 @@ class FlowIdTest {
 
     @Test
     void shouldGetUidWithoutRevision() {
-        String id = FlowId.uidWithoutRevision("tenant", "org.flow.unittest", "flow-id");
-        assertThat(id).isEqualTo("tenant_org.flow.unittest_flow-id");
+        String id = FlowId.uidWithoutRevision("tenant", "flow-id");
+        assertThat(id).isEqualTo("tenant_flow-id");
     }
 
     @Test
     void shouldGetUidGivenEmptyRevision() {
-        String id = FlowId.uid("tenant", "org.flow.unittest", "flow-id", Optional.empty());
-        assertThat(id).isEqualTo("tenant_org.flow.unittest_flow-id_-1");
+        String id = FlowId.uid("tenant", "flow-id", Optional.empty());
+        assertThat(id).isEqualTo("tenant_flow-id_-1");
     }
 
     @Test
     void shouldGetUidGivenRevision() {
-        String id = FlowId.uid("tenant", "org.flow.unittest", "flow-id", Optional.of(42));
-        assertThat(id).isEqualTo("tenant_org.flow.unittest_flow-id_42");
+        String id = FlowId.uid("tenant", "flow-id", Optional.of(42));
+        assertThat(id).isEqualTo("tenant_flow-id_42");
     }
 }

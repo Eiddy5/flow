@@ -51,15 +51,15 @@ public interface ExecutableTask<T extends Output> {
      */
     RestartBehavior getRestartBehavior();
 
-    record SubflowId(String namespace, String flowId, Optional<Integer> revision) {
+    record SubflowId(String flowId, Optional<Integer> revision) {
         public String flowUid() {
             // as the Flow task can only be used in the same tenant we can hardcode null here
-            return FlowId.uid(null, this.namespace, this.flowId, this.revision);
+            return FlowId.uid(null, this.flowId, this.revision);
         }
 
         public String flowUidWithoutRevision() {
             // as the Flow task can only be used in the same tenant we can hardcode null here
-            return FlowId.uidWithoutRevision(null, this.namespace, this.flowId);
+            return FlowId.uidWithoutRevision(null, this.flowId);
         }
     }
 

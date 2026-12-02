@@ -34,7 +34,7 @@ public interface ExecutionRepositoryInterface extends DistinctFieldValuesQueryIn
 
     Optional<Execution> findByIdWithoutAcl(String tenantId, String id);
 
-    ArrayListTotal<Execution> findByFlowId(String tenantId, String namespace, String id, Pageable pageable);
+    ArrayListTotal<Execution> findByFlowId(String tenantId, String id, Pageable pageable);
 
     /**
      * Finds all the executions that were triggered by the given execution id.
@@ -54,21 +54,16 @@ public interface ExecutionRepositoryInterface extends DistinctFieldValuesQueryIn
     Flux<Execution> findAllByTrigger(TriggerId triggerId);
 
     /**
-     * Finds the latest execution for the given flow and s.
+     * Finds the latest execution for the given flow and states.
      *
      * @param tenantId The tenant ID.
-     * @param namespace The namespace of execution.
      * @param flowId The flow ID of execution.
      * @param states The execution's states.
      * @return an optional {@link Execution}.
      */
-    Optional<Execution> findLatestForStates(String tenantId, String namespace, String flowId, List<State.Type> states);
+    Optional<Execution> findLatestForStates(String tenantId, String flowId, List<State.Type> states);
 
-    /**
-     * Same as {@link #findLatestForStates(String, String, String, List)} but without applying the caller's
-     * namespace ACL, for trusted callers that gate access themselves (e.g. a public App rendered anonymously).
-     */
-    Optional<Execution> findLatestForStatesWithoutAcl(String tenantId, String namespace, String flowId, List<State.Type> states);
+    Optional<Execution> findLatestForStatesWithoutAcl(String tenantId, String flowId, List<State.Type> states);
 
     ArrayListTotal<Execution> find(
         Pageable pageable,
@@ -87,21 +82,19 @@ public interface ExecutionRepositoryInterface extends DistinctFieldValuesQueryIn
         @Nullable String query,
         @Nullable String tenantId,
         @Nullable List<FlowScope> scope,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable ZonedDateTime startDate,
         @Nullable ZonedDateTime endDate,
         @Nullable List<State.Type> state,
         @Nullable Map<String, String> labels,
         @Nullable String triggerExecutionId) {
-        return find(query, tenantId, scope, namespace, flowId, startDate, endDate, state, labels, triggerExecutionId, false);
+        return find(query, tenantId, scope, flowId, startDate, endDate, state, labels, triggerExecutionId, false);
     }
 
     Flux<Execution> find(
         @Nullable String query,
         @Nullable String tenantId,
         @Nullable List<FlowScope> scope,
-        @Nullable String namespace,
         @Nullable String flowId,
         @Nullable ZonedDateTime startDate,
         @Nullable ZonedDateTime endDate,
@@ -137,8 +130,6 @@ public interface ExecutionRepositoryInterface extends DistinctFieldValuesQueryIn
     @SuperBuilder
     @NoArgsConstructor
     class FlowFilter {
-        @NotNull
-        private String namespace;
         @NotNull
         private String id;
     }

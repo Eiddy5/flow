@@ -24,7 +24,7 @@ class TriggerEventTest {
     @Test
     void shouldSerializeEvent() throws JsonProcessingException {
         // Given
-        TriggerId id = new TriggerId.Default("tenant", "namespace", "flow", "trigger");
+        TriggerId id = new TriggerId.Default("tenant", "flow", "trigger");
         TriggerCreated event = new TriggerCreated(
             id,
             1,
@@ -43,7 +43,7 @@ class TriggerEventTest {
         String serialized = """
             {
               "type": "SET_DISABLE_TRIGGER",
-              "id": {"tenantId": "tenant", "namespace": "namespace", "flowId": "flow", "triggerId": "trigger"},
+              "id": {"tenantId": "tenant", "flowId": "flow", "triggerId": "trigger"},
               "disabled": false,
               "timestamp": "2026-01-01T00:00:00Z",
               "eventId": "01942e9a-7b3c-7000-8000-000000000000"

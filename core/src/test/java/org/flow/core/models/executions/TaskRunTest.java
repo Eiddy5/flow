@@ -24,7 +24,7 @@ class TaskRunTest {
     @Test
     void shouldFoldLegacySingleAssetsIntoAssetEmitsOnDeserialize() throws Exception {
         TaskRun base = TaskRun.builder()
-            .tenantId("main").id("tr1").executionId("ex1").namespace("ns").flowId("f").taskId("t")
+            .tenantId("main").id("tr1").executionId("ex1").flowId("f").taskId("t")
             .state(new State())
             .build();
 
@@ -33,12 +33,12 @@ class TaskRunTest {
         ObjectNode legacyAssets = MAPPER.createObjectNode();
         legacyAssets.set(
             "inputs", MAPPER.createArrayNode()
-                .add(MAPPER.valueToTree(new AssetIdentifier("main", "ns", "asset_a", "org.flow.plugin.ee.assets.Table")))
+                .add(MAPPER.valueToTree(new AssetIdentifier("main", "asset_a", "org.flow.plugin.ee.assets.Table")))
         );
         // real old executions also carry polymorphic Asset outputs (e.g. Custom/Table), exercise that too
         legacyAssets.set("outputs", MAPPER.createArrayNode()
             .add(MAPPER.valueToTree(Custom.builder()
-                .tenantId("main").namespace("ns").id("asset_b").type("org.flow.plugin.ee.assets.Table").build())));
+                .tenantId("main").id("asset_b").type("org.flow.plugin.ee.assets.Table").build())));
         node.set("assets", legacyAssets);
 
         TaskRun restored = MAPPER.treeToValue(node, TaskRun.class);
@@ -54,12 +54,12 @@ class TaskRunTest {
     @Test
     void shouldSerializeAsAssetEmitsAndNotLegacyAssets() throws Exception {
         TaskRun modern = TaskRun.builder()
-            .tenantId("main").id("tr1").executionId("ex1").namespace("ns").flowId("f").taskId("t")
+            .tenantId("main").id("tr1").executionId("ex1").flowId("f").taskId("t")
             .state(new State())
             .assetEmits(
                 List.of(
                     new AssetsInOut(
-                        List.of(new AssetIdentifier("main", "ns", "asset_a", "org.flow.plugin.ee.assets.Table")),
+                        List.of(new AssetIdentifier("main", "asset_a", "org.flow.plugin.ee.assets.Table")),
                         List.of()
                     )
                 )

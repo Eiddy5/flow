@@ -20,7 +20,7 @@ class TestSuiteRunResultTest {
     @Test
     void success() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.of(
                     "id", "type", "executionId", URI.create("url"),
@@ -37,14 +37,14 @@ class TestSuiteRunResultTest {
 
     @Test
     void disabled() {
-        var res = TestSuiteRunResult.ofDisabledTestSuite("id", "testSuiteId", "namespace", "flowId");
+        var res = TestSuiteRunResult.ofDisabledTestSuite("id", "testSuiteId", "flowId");
         assertThat(res).extracting(TestSuiteRunResult::state).isEqualTo(TestState.SKIPPED);
     }
 
     @Test
     void one_assertion_failed() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.of(
                     "id", "type", "executionId", URI.create("url"),
@@ -64,7 +64,7 @@ class TestSuiteRunResultTest {
     @Test
     void one_testcase_failed() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.of(
                     "id", "type", "executionId", URI.create("url"),
@@ -90,7 +90,7 @@ class TestSuiteRunResultTest {
     @Test
     void one_testcase_error() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.of(
                     "id", "type", "executionId", URI.create("url"),
@@ -123,7 +123,7 @@ class TestSuiteRunResultTest {
     void one_testcase_skipped() {
         var skippedTestcaseId = "skipped_testcase_id";
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.of(
                     "id", "type", "executionId", URI.create("url"),
@@ -148,7 +148,7 @@ class TestSuiteRunResultTest {
     @Test
     void all_testcases_skipped() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.ofDisabled("id", "type", null),
                 UnitTestResult.ofDisabled("id", "type", null)
@@ -160,7 +160,7 @@ class TestSuiteRunResultTest {
     @Test
     void testcase_skipped() {
         var res = TestSuiteRunResult.of(
-            "id", "testSuiteId", "namespace", "flowId", Instant.now(), Instant.now(),
+            "id", "testSuiteId", "flowId", Instant.now(), Instant.now(),
             List.of(
                 UnitTestResult.ofDisabled("id", "type", null)
             )

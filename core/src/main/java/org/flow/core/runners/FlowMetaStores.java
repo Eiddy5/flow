@@ -29,7 +29,6 @@ public final class FlowMetaStores {
     public static ProcessedFlow findForRuntimeOrRaw(FlowMetaStoreInterface flowMetaStore, Flow flow) {
         Optional<ProcessedFlow> resolved = flowMetaStore.findByIdForRuntime(
             flow.getTenantId(),
-            flow.getNamespace(),
             flow.getId(),
             Optional.ofNullable(flow.getRevision())
         );

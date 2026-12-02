@@ -1552,7 +1552,6 @@ public class ExecutorService {
                 ) {
                     AssetUser assetUser = new AssetUser(
                         taskRun.getTenantId(),
-                        taskRun.getNamespace(),
                         taskRun.getFlowId(),
                         newExecution.getFlowRevision(),
                         taskRun.getExecutionId(),

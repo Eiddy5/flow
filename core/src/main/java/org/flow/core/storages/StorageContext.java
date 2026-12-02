@@ -34,45 +34,45 @@ public class StorageContext {
     /** Per-flow subdir that holds execution storage. */
     public static final String EXECUTIONS_DIR_NAME = "executions";
 
-    /** Prefix of namespace-level metadata directories ({@code _trigger_state}, for example). */
-    public static final String RESERVED_NAMESPACE_DIR_PREFIX = "_";
+    /** Prefix of flow-level metadata directories ({@code _trigger_state}, for example). */
+    public static final String RESERVED_METADATA_DIR_PREFIX = "_";
 
-    // /{namespace}/{flow-id}
-    static final String PREFIX_FORMAT_FLOWS = "/%s/%s";
-    // /{namespace}/{flow-id}/executions/{execution-id}
-    static final String PREFIX_FORMAT_EXECUTIONS = "/%s/%s/executions/%s";
-    // /{namespace}/{flow-id}/executions/{execution-id}/tasks/{task-id}/{task-run-id}
-    static final String PREFIX_FORMAT_TASK = "/%s/%s/executions/%s/tasks/%s/%s";
-    // /{namespace}/{flow-id}/executions/{execution-id}/trigger/{trigger-id}
-    static final String PREFIX_FORMAT_TRIGGER = "/%s/%s/executions/%s/trigger/%s";
-    // /{namespace}/{flow-id}/executions/{execution-id}/inputs/{input-name}/{file-name}
-    static final String PREFIX_FORMAT_INPUTS = "/%s/%s/executions/%s/inputs/%s/%s";
-    // /{namespace}/{flow-id}/{cache-id}/cache/{object-id}/cache.zip
-    static final String PREFIX_FORMAT_CACHE_OBJECT = "/%s/%s/%s/cache/%s/cache.zip";
-    // /{namespace}/{flow-id}/{cache-id}/cache/cache.zip
-    static final String PREFIX_FORMAT_CACHE = "/%s/%s/%s/cache/cache.zip";
+    // /{flow-id}
+    static final String PREFIX_FORMAT_FLOWS = "/%s";
+    // /{flow-id}/executions/{execution-id}
+    static final String PREFIX_FORMAT_EXECUTIONS = "/%s/executions/%s";
+    // /{flow-id}/executions/{execution-id}/tasks/{task-id}/{task-run-id}
+    static final String PREFIX_FORMAT_TASK = "/%s/executions/%s/tasks/%s/%s";
+    // /{flow-id}/executions/{execution-id}/trigger/{trigger-id}
+    static final String PREFIX_FORMAT_TRIGGER = "/%s/executions/%s/trigger/%s";
+    // /{flow-id}/executions/{execution-id}/inputs/{input-name}/{file-name}
+    static final String PREFIX_FORMAT_INPUTS = "/%s/executions/%s/inputs/%s/%s";
+    // /{flow-id}/{cache-id}/cache/{object-id}/cache.zip
+    static final String PREFIX_FORMAT_CACHE_OBJECT = "/%s/%s/cache/%s/cache.zip";
+    // /{flow-id}/{cache-id}/cache/cache.zip
+    static final String PREFIX_FORMAT_CACHE = "/%s/%s/cache/cache.zip";
 
     /**
-     * {@code flow:///<namespace-as-path>/} — namespace root, flow dirs as direct children.
+     * {@code flow:///} — tenant storage root, flow dirs as direct children.
      */
-    public static URI namespaceRootUri(@NotNull String namespace) {
-        return URI.create(FLOW_PROTOCOL + "/" + namespaceAsPath(namespace) + "/");
+    public static URI tenantRootUri() {
+        return URI.create(FLOW_PROTOCOL + "/");
     }
 
     /**
-     * {@code flow:///<namespace-as-path>/<flow-slug>/executions/} — a flow's executions subdir.
+     * {@code flow:///<flow-slug>/} — flow root directory.
      */
-    public static URI executionsRootUri(@NotNull String namespace, @NotNull String flowId) {
+    public static URI flowRootUri(@NotNull String flowId) {
         Objects.requireNonNull(flowId, "flowId");
-        return URI.create(FLOW_PROTOCOL + "/" + namespaceAsPath(namespace) + "/" + Slugify.of(flowId) + "/" + EXECUTIONS_DIR_NAME + "/");
+        return URI.create(FLOW_PROTOCOL + "/" + Slugify.of(flowId) + "/");
     }
 
     /**
-     * Static counterpart of {@link #getNamespaceAsPath()}.
+     * {@code flow:///<flow-slug>/executions/} — a flow's executions subdir.
      */
-    public static String namespaceAsPath(@NotNull String namespace) {
-        Objects.requireNonNull(namespace, "namespace");
-        return namespace.replace(".", "/");
+    public static URI executionsRootUri(@NotNull String flowId) {
+        Objects.requireNonNull(flowId, "flowId");
+        return URI.create(FLOW_PROTOCOL + "/" + Slugify.of(flowId) + "/" + EXECUTIONS_DIR_NAME + "/");
     }
 
     /**
@@ -81,7 +81,6 @@ public class StorageContext {
     public static StorageContext forTask(TaskRun taskRun) {
         return new StorageContext.Task(
             taskRun.getTenantId(),
-            taskRun.getNamespace(),
             taskRun.getFlowId(),
             taskRun.getExecutionId(),
             taskRun.getTaskId(),
@@ -94,24 +93,23 @@ public class StorageContext {
      * Factory method for constructing a new {@link StorageContext} scoped to a given {@link FlowId}.
      */
     public static StorageContext forFlow(FlowId flow) {
-        return new StorageContext(flow.getTenantId(), flow.getNamespace(), flow.getId());
+        return new StorageContext(flow.getTenantId(), flow.getId());
     }
 
     /**
      * Factory method for constructing a new {@link StorageContext} scoped to a given {@link Execution}.
      */
     public static StorageContext forExecution(Execution execution) {
-        return forExecution(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId());
+        return forExecution(execution.getTenantId(), execution.getFlowId(), execution.getId());
     }
 
     /**
      * Factory method for constructing a new {@link StorageContext} scoped to a given Execution.
      */
     public static StorageContext forExecution(@Nullable String tenantId,
-        String namespace,
         String flowId,
         String executionId) {
-        return new StorageContext(tenantId, namespace, flowId, executionId);
+        return new StorageContext(tenantId, flowId, executionId);
     }
 
     /**
@@ -120,67 +118,59 @@ public class StorageContext {
     public static StorageContext.Input forInput(Execution execution,
         String inputName,
         String fileName) {
-        return new StorageContext.Input(execution.getTenantId(), execution.getNamespace(), execution.getFlowId(), execution.getId(), inputName, fileName);
+        return new StorageContext.Input(execution.getTenantId(), execution.getFlowId(), execution.getId(), inputName, fileName);
     }
 
     /**
      * Factory method for constructing a new {@link StorageContext} scoped to a given Task.
      */
     public static StorageContext.Task forTask(@Nullable String tenantId,
-        String namespace,
         String flowId,
         String executionId,
         String taskId,
         String taskRunId,
         @Nullable String taskRunValue) {
-        return new StorageContext.Task(tenantId, namespace, flowId, executionId, taskId, taskRunId, taskRunValue);
+        return new StorageContext.Task(tenantId, flowId, executionId, taskId, taskRunId, taskRunValue);
     }
 
     /**
      * Factory method for constructing a new {@link StorageContext} scoped to a given Trigger.
      */
     public static StorageContext.Trigger forTrigger(@Nullable String tenantId,
-        String namespace,
         String flowId,
         String executionId,
         String triggerId) {
-        return new StorageContext.Trigger(tenantId, namespace, flowId, executionId, triggerId);
+        return new StorageContext.Trigger(tenantId, flowId, executionId, triggerId);
     }
 
     private final String tenantId;
-    private final String namespace;
     private final String flowId;
     private final String executionId;
 
     @VisibleForTesting
     public StorageContext() {
         this.tenantId = null;
-        this.namespace = null;
         this.flowId = null;
         this.executionId = null;
     }
 
     private StorageContext(final @Nullable String tenantId,
-        final String namespace,
         final String flowId) {
         this.tenantId = tenantId;
-        this.namespace = Objects.requireNonNull(namespace, "namespace cannot be null");
         this.flowId = Objects.requireNonNull(flowId, "flowId cannot be null");
         this.executionId = null;
     }
 
     private StorageContext(final @Nullable String tenantId,
-        final String namespace,
         final String flowId,
         final String executionId) {
         this.tenantId = tenantId;
-        this.namespace = Objects.requireNonNull(namespace, "namespace cannot be null");
         this.flowId = Objects.requireNonNull(flowId, "flowId cannot be null");
         this.executionId = Objects.requireNonNull(executionId, "executionId cannot be null");
     }
 
     public static Optional<String> extractExecutionId(URI path) {
-        Pattern pattern = Pattern.compile("^/(.+)/executions/([^/]+)/", Pattern.CASE_INSENSITIVE);
+        Pattern pattern = Pattern.compile("^/([^/]+)/executions/([^/]+)/", Pattern.CASE_INSENSITIVE);
         Matcher matcher = pattern.matcher(path.getPath());
 
         if (!matcher.find() || matcher.group(2).isEmpty()) {
@@ -204,7 +194,6 @@ public class StorageContext {
         if (objectId == null) {
             prefix = String.format(
                 PREFIX_FORMAT_CACHE,
-                getNamespaceAsPath(),
                 Slugify.of(getFlowId()),
                 Slugify.of(cacheId)
             );
@@ -212,7 +201,6 @@ public class StorageContext {
             String hashedObjectId = Hashing.hashToString(objectId);
             prefix = String.format(
                 PREFIX_FORMAT_CACHE_OBJECT,
-                getNamespaceAsPath(),
                 Slugify.of(getFlowId()),
                 Slugify.of(cacheId),
                 hashedObjectId
@@ -221,26 +209,15 @@ public class StorageContext {
         return URI.create(prefix);
     }
 
-    public String getNamespaceAsPath() {
-        return getNamespace().replace(".", "/");
-    }
-
     /**
      * Gets the storage prefix for the given state store ID.
      *
      * @param id the primary ID of the state.
-     * @param isNamespace specify whether the state is on namespace or flow level.
      * @param value the secondary ID (e.g., the runTaskValue).
      * @return the storage prefix.
      */
-    public String getStateStorePrefix(String id, Boolean isNamespace, String value) {
-        ArrayList<String> paths = new ArrayList<>(List.of(getNamespaceAsPath()));
-
-        if (!isNamespace) {
-            paths.add(Slugify.of(getFlowId()));
-        }
-
-        paths.add("states");
+    public String getStateStorePrefix(String id, String value) {
+        ArrayList<String> paths = new ArrayList<>(List.of(Slugify.of(getFlowId()), "states"));
 
         if (id != null) {
             paths.add(id);
@@ -260,7 +237,7 @@ public class StorageContext {
      */
     public URI getFlowStorageURI() {
         try {
-            var prefix = String.format(PREFIX_FORMAT_FLOWS, getNamespaceAsPath(), Slugify.of(getFlowId()));
+            var prefix = String.format(PREFIX_FORMAT_FLOWS, Slugify.of(getFlowId()));
             return new URI("//" + prefix);
         } catch (URISyntaxException e) {
             throw new IllegalArgumentException(e);
@@ -290,7 +267,6 @@ public class StorageContext {
 
             var prefix = String.format(
                 PREFIX_FORMAT_EXECUTIONS,
-                getNamespaceAsPath(),
                 Slugify.of(flowId),
                 executionId
             );
@@ -328,13 +304,12 @@ public class StorageContext {
         private final String taskRunValue;
 
         private Task(final String tenantId,
-            final String namespace,
             final String flowId,
             final String executionId,
             final String taskId,
             final String taskRunId,
             @Nullable final String taskRunValue) {
-            super(tenantId, namespace, flowId, executionId);
+            super(tenantId, flowId, executionId);
             this.taskId = Objects.requireNonNull(taskId, "taskID cannot be null");
             this.taskRunId = Objects.requireNonNull(taskRunId, "taskRunID cannot be null");
             this.taskRunValue = taskRunValue;
@@ -348,7 +323,6 @@ public class StorageContext {
             try {
                 var prefix = String.format(
                     PREFIX_FORMAT_TASK,
-                    getNamespaceAsPath(),
                     Slugify.of(getFlowId()),
                     getExecutionId(),
                     Slugify.of(getTaskId()),
@@ -378,11 +352,10 @@ public class StorageContext {
         private final String triggerId;
 
         private Trigger(final String tenantId,
-            final String namespace,
             final String flowId,
             final String executionId,
             final String triggerId) {
-            super(tenantId, namespace, flowId, executionId);
+            super(tenantId, flowId, executionId);
             this.triggerId = Objects.requireNonNull(triggerId, "triggerId cannot be null");
         }
 
@@ -394,7 +367,6 @@ public class StorageContext {
             try {
                 String prefix = String.format(
                     PREFIX_FORMAT_TRIGGER,
-                    getNamespaceAsPath(),
                     Slugify.of(getFlowId()),
                     getExecutionId(),
                     Slugify.of(getTriggerId())
@@ -415,7 +387,7 @@ public class StorageContext {
     }
 
     /**
-     * A storage context scoped to a Trigger.
+     * A storage context scoped to an Execution Input.
      */
     @Getter
     public static class Input extends StorageContext {
@@ -424,12 +396,11 @@ public class StorageContext {
         private final String fileName;
 
         private Input(final String tenantId,
-            final String namespace,
             final String flowId,
             final String executionId,
             final String inputName,
             final String fileName) {
-            super(tenantId, namespace, flowId, executionId);
+            super(tenantId, flowId, executionId);
             this.inputName = Objects.requireNonNull(inputName, "inputName cannot be null");
             this.fileName = Objects.requireNonNull(fileName, "fileName cannot be null");
         }
@@ -442,7 +413,6 @@ public class StorageContext {
             try {
                 var prefix = String.format(
                     PREFIX_FORMAT_INPUTS,
-                    getNamespaceAsPath(),
                     Slugify.of(getFlowId()),
                     getExecutionId(),
                     inputName,

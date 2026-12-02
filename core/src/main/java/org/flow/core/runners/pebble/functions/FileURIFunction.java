@@ -17,7 +17,7 @@ public class FileURIFunction extends AbstractFileFunction {
     private static final String ERROR_MESSAGE = "The 'fileURI' function expects an argument 'path' that is an execution storage or local file URI.";
 
     @Override
-    protected Object fileFunction(EvaluationContext context, URI path, String namespace, String tenantId, Map<String, Object> args) throws IOException {
+    protected Object fileFunction(EvaluationContext context, URI path, String tenantId, Map<String, Object> args) throws IOException {
         return switch (path.getScheme()) {
             case StorageContext.FLOW_SCHEME -> path.toString();
             case LocalPath.FILE_SCHEME -> path.toString();
