@@ -1,0 +1,4 @@
+interface:
+  display_name: "实现 PostgreSQL Repository"
+  short_description: "按领域契约生成并验证 PostgreSQL 仓储实现"
+  default_prompt: "Use $implement-postgres-repository to implement a PostgreSQL Repository from the existing domain contract."
