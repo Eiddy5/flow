@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenAPI JSON API 文档"
+  short_description: "按模块层级生成 API 文档和索引"
+  default_prompt: "使用 $openapi-json-api-docs，根据用户指定的业务领域和功能模块，在目标模块根目录下按模块层级生成或更新 Markdown 索引及真实 OpenAPI JSON 文档。"
