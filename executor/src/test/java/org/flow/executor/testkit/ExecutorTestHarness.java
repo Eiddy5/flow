@@ -250,6 +250,10 @@ public final class ExecutorTestHarness {
             return Optional.ofNullable(executionStateStore.findByIdWithoutAcl(executionId))
                 .filter(execution -> tenantId.equals(execution.getTenantId()));
         });
+        Mockito.when(executionRepository.findAllByTriggerExecutionId(Mockito.any(), Mockito.anyString()))
+            .thenReturn(reactor.core.publisher.Flux.empty());
+        Mockito.when(executionRepository.findLoopSubExecutions(Mockito.any(), Mockito.anyString(), Mockito.any()))
+            .thenReturn(List.of());
         // a spy so tests can stub the methods that reach for other services while the rest stays real
         this.executionService = Mockito.spy(
             new ExecutionService(

@@ -1375,11 +1375,14 @@ public class ExecutionService {
 
         Execution newExecution;
         State.Type killingOrAfterKillState = afterKillState.orElse(State.Type.KILLING);
-        if (execution.getState().isPaused()) {
+        boolean hasPausedTaskRun = ListUtils.emptyOnNull(execution.getTaskRunList())
+            .stream()
+            .anyMatch(t -> t.getState().isPaused());
+        if (execution.getState().isPaused() || hasPausedTaskRun) {
             // Must be resumed and killed, no need to send killing event to the worker as the execution is not executing anything in it.
             // An edge case can exist where the execution is resumed automatically before we resume it with a killing.
             try {
-                newExecution = this.resume(execution, flow, State.Type.KILLING, null);
+                newExecution = this.resumeAllPausedForKill(execution, flow);
                 newExecution = newExecution.withState(killingOrAfterKillState);
             } catch (Exception e) {
                 // if we cannot resume, we set it anyway to killing, so we don't throw
@@ -1398,6 +1401,48 @@ public class ExecutionService {
         // Because this method is expected to be called by the Executor we can return the Execution
         // immediately without publishing a CrudEvent like it's done on pause/resume method.
         return newExecution;
+    }
+
+    /**
+     * Resume every paused non-Loop task run (for example multiple Pause tasks inside a Parallel branch)
+     * into KILLING/KILLED so the executor can converge parent flowables and the execution to KILLED.
+     */
+    private Execution resumeAllPausedForKill(Execution execution, FlowInterface flow) throws Exception {
+        List<TaskRun> pausedTaskRuns = ListUtils.emptyOnNull(execution.getTaskRunList())
+            .stream()
+            .filter(t -> t.getState().isPaused())
+            .toList();
+
+        if (pausedTaskRuns.isEmpty()) {
+            return this.resume(execution, flow, State.Type.KILLING, null);
+        }
+
+        FlowWithSource flowWithSource = flow instanceof FlowWithSource fws ? fws : flowParsingService.parse(flow, false);
+        Execution current = execution;
+        boolean resumedNonLoop = false;
+        for (TaskRun pausedTaskRun : pausedTaskRuns) {
+            Task task = flowWithSource.findTaskByTaskId(pausedTaskRun.getTaskId());
+            if (task instanceof Loop) {
+                // Loop sub-executions are cascaded separately by ExecutionKilledExecutionMessageHandler#killLoopSubExecutions.
+                continue;
+            }
+            current = this.markAs(current, flowWithSource, pausedTaskRun.getId(), State.Type.KILLING, null, null);
+            resumedNonLoop = true;
+        }
+
+        if (!resumedNonLoop && execution.getState().isPaused()) {
+            return this.resume(execution, flowWithSource, State.Type.KILLING, null);
+        }
+
+        if (resumedNonLoop) {
+            this.eventPublisher.publishEvent(CrudEvent.of(execution, current));
+            if (execution.getKind() == ExecutionKind.LOOP) {
+                loopExecutionEventQueue.emit(
+                    new LoopExecutionEvent(current.getLoopRun(), current.getId(), current.getState().getCurrent(), null)
+                );
+            }
+        }
+        return current;
     }
 
     public Execution kill(Execution execution, FlowInterface flow) {

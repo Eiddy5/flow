@@ -90,10 +90,10 @@ public class FlowableUtils {
             return Collections.singletonList(currentTasks.getFirst().toNextTaskRun(execution));
         }
 
-        // if it has any created/submitted or running, we leave
+        // if any child task run is still in-flight (CREATED/SUBMITTED/RUNNING/PAUSED/RETRYING/etc.), we leave
         if (
             taskRuns.stream()
-                .anyMatch(taskRun -> taskRun.getState().isCreated() || taskRun.getState().getCurrent() == State.Type.SUBMITTED || taskRun.getState().isRunning())
+                .anyMatch(taskRun -> !taskRun.getState().isTerminated())
         ) {
             return Collections.emptyList();
         }
@@ -131,10 +131,10 @@ public class FlowableUtils {
             );
         }
 
-        // if it has any created/submitted or running, we leave
+        // if any child task run is still in-flight (CREATED/SUBMITTED/RUNNING/PAUSED/RETRYING/etc.), we leave
         if (
             taskRuns.stream()
-                .anyMatch(taskRun -> taskRun.getState().isCreated() || taskRun.getState().getCurrent() == State.Type.SUBMITTED || taskRun.getState().isRunning())
+                .anyMatch(taskRun -> !taskRun.getState().isTerminated())
         ) {
             return Collections.emptyList();
         }
