@@ -2,6 +2,7 @@
 
 ## 当前有效决策链概览
 
+- **校验器隔离**：按 [ADR 0139](0139-isolate-flow-model-validator.md)，移除 `micronaut-hibernate-validator` 与全局 `@Replaces` 校验器 Bean，`ModelValidator` 私有封装 Hibernate Validator 供 Flow 内部模型与插件校验，不再替换或污染宿主容器的默认校验器与扩展。
 - **多租户隔离与去命名空间**：按 [ADR 0138](0138-remove-namespace-and-isolate-by-company.md)，彻底移除 `namespace` 业务逻辑、命名空间 ACL 及 `MAIN_TENANT` 兜底，全链路统一以宿主 `Session.getCompanyId()`（底层 `tenant_id NOT NULL`）作为多租户隔离边界；对外服务移除 `namespace` 参数并自动从 `Session` 绑定租户，历史 YAML 中的 `namespace` 字段静默忽略。
 - **数据库基线与触发器保留**：按 [ADR 0137](0137-provision-postgres-schema-explicitly.md) 与 [ADR 0138](0138-remove-namespace-and-isolate-by-company.md)，宿主显式调用 `PostgresSchema.initialize()` 初始化 PostgreSQL，核心运行数据库包含 13 张表（`core/src/main/resources/db/postgres/`，核心表无 `namespace` 列且 `tenant_id NOT NULL`），移除增量升级与迁移历史机制；按 [ADR 0136](0136-retain-triggers-in-the-core-schema.md) 保留原生触发器和多条件窗口（其中升级部分已由 ADR 0137 修订）。
 - **公开服务、Session 与 HTTP 路由**：当前业务入口以 [ADR 0133](0133-session-aware-public-services.md) 与 [ADR 0134](0134-limit-session-to-user-service-entrypoints.md) 为准，`org.flow.core.services` 下的 `FlowService`、`ExecutionService` 和 `PluginService` 各保留唯一实现，采用 Java 25 与本地 PaaS `pass-2.0-neworg` 联合构建；`FlowService` 和 `ExecutionService` 的用户操作接收宿主 `Session`，`PluginService` 直接查询全局目录，异步执行消费命令与操作者标识，Session 开关由宿主管理。按 [ADR 0135](0135-expose-plugin-queries-through-host-paas-web.md) 增加可选的 `http` 模块，复用宿主 PaaS Web 与鉴权暴露插件查询接口。
@@ -12,12 +13,13 @@
 
 ## 文档定位
 
-本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0138`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../harness/kestra-source-backup.md)中查阅。
+本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0139`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../harness/kestra-source-backup.md)中查阅。
 
 阅读同一主题时按 ADR 编号和正文中的修订关系确定当前生效决策；较新的 Accepted ADR 可以修订较早决策的局部条款。目录位置和当前文件落位以 [`../project-structure.md`](../project-structure.md) 为准。
 
-## 原生引擎架构决策列表（ADR 0114–0138）
+## 原生引擎架构决策列表（ADR 0114–0139）
 
+- [ADR 0139](0139-isolate-flow-model-validator.md)：**Accepted**，移除 `micronaut-hibernate-validator` 与全局 `@Replaces` 校验器 Bean，在 `ModelValidator` 内封装 Flow 私有 Hibernate Validator，消除对宿主容器校验器的污染。
 - [ADR 0138](0138-remove-namespace-and-isolate-by-company.md)：**Accepted**，移除 `namespace` 全部业务逻辑、命名空间 ACL 及 `MAIN_TENANT` 兜底，统一按上下文 `companyId`（`tenant_id NOT NULL`）隔离多租户，YAML 废弃 `namespace` 字段静默忽略。
 - [ADR 0137](0137-provision-postgres-schema-explicitly.md)：**Accepted**，宿主显式初始化 PostgreSQL，核心运行数据库收敛为 13 张表，移除升级机制与专属迁移资源（修订 ADR 0122、0127、0130、0136 的迁移升级条款）。
 - [ADR 0136](0136-retain-triggers-in-the-core-schema.md)：**Accepted**，清理退役业务表与状态，保留原生触发器和多条件窗口（其中升级部分已由 ADR 0137 修订）。

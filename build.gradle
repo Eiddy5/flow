@@ -312,6 +312,7 @@ tasks.register('verifyRuntimeIsolation') {
                     !(id.group == 'org.apache.pulsar' && id.name in pulsarClientLibraries)) ||
                 id.group == 'org.redisson' || id.group.startsWith('org.pass') || id.group.startsWith('io.kestra') || id.group in ['io.grpc', 'io.micronaut.grpc', 'com.h2database', 'com.mysql', 'mysql', 'org.mariadb.jdbc'] || id.group == 'com.github.docker-java' ||
                 (id.group == 'io.micronaut' && id.name == 'micronaut-http-server-netty') ||
+                (id.group == 'io.micronaut.beanvalidation' && id.name == 'micronaut-hibernate-validator') ||
                 (id.group == 'org.cses.flow' && ['core', 'scheduler', 'flow', 'embedded'].contains(id.name)) ||
                 (id.group == 'org.flow.fixture') ||
                 (id.group == 'org.flow' && ['http', 'embedded', 'tooling', 'tests', 'storage-local', 'cli', 'webserver', 'jdbc-h2', 'jdbc-mysql', 'jdbc-postgres', 'queue-jdbc', 'runner-memory', 'repository-memory'].contains(id.name))
