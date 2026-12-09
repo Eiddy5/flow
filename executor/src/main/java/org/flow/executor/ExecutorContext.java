@@ -66,7 +66,20 @@ public class ExecutorContext {
 
     public Boolean canBeProcessed() {
         return !(this.getException() != null || this.getFlow() == null || this.getFlow() instanceof FlowWithException || this.getFlow().getTasks() == null ||
-            this.getExecution().isDeleted() || this.getExecution().getState().isPaused() || this.getExecution().getState().isBreakpoint() || this.getExecution().getState().isQueued());
+            this.getExecution().isDeleted() || this.isGloballyPaused() || this.getExecution().getState().isBreakpoint() || this.getExecution().getState().isQueued());
+    }
+
+    /**
+     * Only freeze the executor on manual execution-level pause (execution is PAUSED with no PAUSED task run).
+     * When one or more task runs are PAUSED (e.g. inside a Parallel branch), sibling branches that are
+     * still expanding or were resumed by taskRunId must continue progressing.
+     */
+    private boolean isGloballyPaused() {
+        if (!this.getExecution().getState().isPaused()) {
+            return false;
+        }
+        List<TaskRun> taskRuns = this.getExecution().getTaskRunList();
+        return taskRuns == null || taskRuns.stream().noneMatch(t -> t.getState().isPaused());
     }
 
     public ExecutorContext withFlow(FlowWithSource flow) {
