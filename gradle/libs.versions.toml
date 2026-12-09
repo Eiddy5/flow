@@ -23,6 +23,7 @@ gson = "2.13.2"
 guava = "33.7.1-jre"
 hamcrest = "3.0"
 hamcrest-date = "2.0.8"
+hibernate-validator = "9.1.0.Final"
 httpclient5 = "5.6.4"
 jackson = "2.22.1"
 jackson-annotations = "2.22"
@@ -73,6 +74,7 @@ guava = { module = "com.google.guava:guava", version.ref = "guava" }
 hamcrest-core = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
 hamcrest-date = { module = "org.exparity:hamcrest-date", version.ref = "hamcrest-date" }
 hamcrest-library = { module = "org.hamcrest:hamcrest-library", version.ref = "hamcrest" }
+hibernate-validator = { module = "org.hibernate.validator:hibernate-validator", version.ref = "hibernate-validator" }
 httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "httpclient5" }
 jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson-annotations" }
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
@@ -132,7 +134,6 @@ micrometer-bom = { module = "io.micrometer:micrometer-bom", version.ref = "micro
 micrometer-java21 = { module = "io.micrometer:micrometer-java21" }
 micronaut-context = { module = "io.micronaut:micronaut-context" }
 micronaut-data-model = { module = "io.micronaut.data:micronaut-data-model" }
-micronaut-hibernate-validator = { module = "io.micronaut.beanvalidation:micronaut-hibernate-validator" }
 micronaut-inject-core = { module = "io.micronaut:micronaut-inject" }
 micronaut-inject-java = { module = "io.micronaut:micronaut-inject-java" }
 micronaut-jackson-databind = { module = "io.micronaut:micronaut-jackson-databind" }

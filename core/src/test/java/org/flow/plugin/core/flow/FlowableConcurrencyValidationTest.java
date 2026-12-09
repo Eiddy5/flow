@@ -6,10 +6,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.models.property.Property;
+import org.flow.core.models.validations.ModelValidator;
 import org.flow.plugin.core.log.Log;
 
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
-import io.micronaut.validation.validator.Validator;
 import jakarta.inject.Inject;
 import jakarta.validation.ConstraintViolation;
 
@@ -18,8 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @MicronautTest
 class FlowableConcurrencyValidationTest {
     @Inject
-    private Validator validator;
+    private ModelValidator modelValidator;
 
+    /**
+     * 验证负数的 {@link Parallel} 并发度会被 Flow 模型校验器拒绝。
+     */
     @Test
     void shouldRejectNegativeParallelConcurrent() {
         Parallel task = Parallel.builder()
@@ -29,10 +32,13 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        Set<? extends ConstraintViolation<?>> violations = validator.validate(task);
+        Set<? extends ConstraintViolation<?>> violations = modelValidator.validateViolations(task);
         assertThat(violations).anyMatch(v -> v.getMessage().contains("greater than or equal to 0"));
     }
 
+    /**
+     * 验证并发度为 0 的 {@link Parallel} 任务通过 Flow 模型校验。
+     */
     @Test
     void shouldAcceptZeroParallelConcurrent() {
         Parallel task = Parallel.builder()
@@ -42,9 +48,12 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        assertThat(validator.validate(task)).isEmpty();
+        assertThat(modelValidator.validateViolations(task)).isEmpty();
     }
 
+    /**
+     * 验证负数的 {@link LoopUntil} 最大迭代次数会被 Flow 模型校验器拒绝。
+     */
     @Test
     void shouldRejectNegativeLoopUntilMaxIterations() {
         LoopUntil task = LoopUntil.builder()
@@ -55,7 +64,7 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        Set<? extends ConstraintViolation<?>> violations = validator.validate(task);
+        Set<? extends ConstraintViolation<?>> violations = modelValidator.validateViolations(task);
         assertThat(violations).anyMatch(v -> v.getMessage().contains("must be greater than 0"));
     }
 }

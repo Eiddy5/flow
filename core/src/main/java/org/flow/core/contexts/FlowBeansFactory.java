@@ -8,6 +8,7 @@ import java.util.Map;
 import org.flow.core.contexts.configuration.RepositoryConfiguration;
 import org.flow.core.contexts.configuration.StorageConfiguration;
 import org.flow.core.exceptions.FlowRuntimeException;
+import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.plugins.DefaultPluginRegistry;
 import org.flow.core.plugins.PluginRegistry;
 import org.flow.core.repositories.LogDataStoreInterface;
@@ -27,7 +28,6 @@ import io.micronaut.core.convert.format.MapFormat;
 import io.micronaut.core.naming.conventions.StringConvention;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import jakarta.validation.Validator;
 
 import static org.flow.core.repositories.log.LogDataStoreInterfaceFactory.FLOW_LOGS_TYPE_CONFIG;
 import static org.flow.core.storages.StorageInterfaceFactory.FLOW_STORAGE_TYPE_CONFIG;
@@ -36,7 +36,7 @@ import static org.flow.core.storages.StorageInterfaceFactory.FLOW_STORAGE_TYPE_C
 public class FlowBeansFactory {
 
     @Inject
-    Validator validator;
+    ModelValidator modelValidator;
 
     @Inject
     StorageConfig storageConfig;
@@ -70,9 +70,15 @@ public class FlowBeansFactory {
         return registry;
     }
 
+    /**
+     * 创建存储插件工厂并绑定 Flow 内部私有校验器。
+     *
+     * @param pluginRegistry 插件注册表，不能为 {@code null}
+     * @return 存储插件工厂实例
+     */
     @Singleton
     public StorageInterfaceFactory storageInterfaceFactory(final PluginRegistry pluginRegistry) {
-        return new StorageInterfaceFactory(pluginRegistry, validator);
+        return new StorageInterfaceFactory(pluginRegistry, modelValidator.getValidator());
     }
 
     @Requires(missingBeans = StorageInterface.class)
@@ -94,10 +100,17 @@ public class FlowBeansFactory {
         );
     }
 
+    /**
+     * 创建日志存储插件工厂并绑定 Flow 内部私有校验器。
+     *
+     * @param pluginRegistry 插件注册表，不能为 {@code null}
+     * @param applicationContext Micronaut 应用上下文，不能为 {@code null}
+     * @return 日志存储插件工厂实例
+     */
     @Singleton
     public LogDataStoreInterfaceFactory logDataStoreInterfaceFactory(final PluginRegistry pluginRegistry,
         final ApplicationContext applicationContext) {
-        return new LogDataStoreInterfaceFactory(pluginRegistry, validator, applicationContext);
+        return new LogDataStoreInterfaceFactory(pluginRegistry, modelValidator.getValidator(), applicationContext);
     }
 
     @Singleton

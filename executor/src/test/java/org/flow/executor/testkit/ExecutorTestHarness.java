@@ -28,6 +28,7 @@ import org.flow.core.models.executions.LoopExecutionEvent;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.flows.State;
 import org.flow.core.models.triggers.multipleflows.MultipleConditionStateStore;
+import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.queues.event.Event;
 import org.flow.core.repositories.ExecutionRepositoryInterface;
 import org.flow.core.repositories.LogDataStoreInterface;
@@ -208,6 +209,8 @@ public final class ExecutorTestHarness {
         // Task-bean validation after Property rendering is a no-op in the unit lane: a Mockito
         // Validator returns no violations (empty-set default), so RunContextProperty#as never NPEs.
         Validator validator = Mockito.mock(Validator.class);
+        ModelValidator modelValidator = Mockito.mock(ModelValidator.class);
+        Mockito.when(modelValidator.getValidator()).thenReturn(validator);
         // DefaultRunContext.services(), validate() and inputAndOutput() resolve beans through the
         // run context's ApplicationContext; this mocked locator answers only those lookups
         // (Optional-returning methods like getProperty/findBean fall back to Mockito's empty
@@ -232,6 +235,9 @@ public final class ExecutorTestHarness {
                 }
                 if (ExecutionDepthConfiguration.class.equals(beanType)) {
                     return new ExecutionDepthConfiguration(100);
+                }
+                if (ModelValidator.class.equals(beanType)) {
+                    return modelValidator;
                 }
                 if (Validator.class.equals(beanType)) {
                     return validator;

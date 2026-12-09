@@ -26,6 +26,7 @@ import org.flow.plugin.api.Plugin;
 import org.flow.core.models.executions.AbstractMetricEntry;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.property.Property;
+import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.tasks.common.EncryptedString;
 import org.flow.core.models.triggers.AbstractTrigger;
@@ -204,7 +205,7 @@ public class DefaultRunContext extends RunContext {
             this.meterRegistry = applicationContext.getBean(MetricRegistry.class);
             this.version = applicationContext.getBean(VersionProvider.class);
             this.secretKey = applicationContext.getBean(EncryptionConfig.class).asOptional();
-            this.validator = applicationContext.getBean(Validator.class);
+            this.validator = applicationContext.getBean(ModelValidator.class).getValidator();
             this.localPath = applicationContext.getBean(LocalPathFactory.class).createLocalPath(this);
             this.assetManagerFactory = applicationContext.getBean(AssetManagerFactory.class);
             this.sdk = applicationContext.getBean(RunContextSDKFactory.class).create(applicationContext, this);
@@ -387,10 +388,17 @@ public class DefaultRunContext extends RunContext {
         return rendered;
     }
 
+    /**
+     * 使用 Flow 内部私有校验器校验任务或插件对象；当存在校验违规时抛出 {@link ConstraintViolationException}。
+     *
+     * @param bean 待校验的对象实例，不能为 {@code null}
+     * @param <T> 待校验对象类型
+     * @throws ConstraintViolationException 当对象存在至少一条约束违规时抛出
+     */
     @Override
     public <T> void validate(T bean) {
         // It can be null in unit test as init() is not always called there
-        Validator theValidator = validator != null ? validator : applicationContext.getBean(Validator.class);
+        Validator theValidator = validator != null ? validator : applicationContext.getBean(ModelValidator.class).getValidator();
         Set<ConstraintViolation<T>> violations = theValidator.validate(bean);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);

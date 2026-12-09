@@ -57,7 +57,7 @@ dependencies {
     api libs.micronaut.data.model
     api libs.micronaut.http
     implementation libs.micronaut.validation.runtime
-    implementation libs.micronaut.hibernate.validator
+    implementation libs.hibernate.validator
     implementation libs.micronaut.jackson.databind
     implementation libs.micronaut.retry
     implementation libs.micronaut.micrometer.core
