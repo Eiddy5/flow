@@ -69,11 +69,10 @@ AssertJ 有两个别名：`libs.assertj.core.managed` 显式记录原 BOM 选定
 
 ## 内部 Micronaut 与消费方仓库
 
-当前 TOML 选择 `io.micronaut.platform:micronaut-platform:5.0.3.29`，对齐本地 PaaS
-`pass-2.0-neworg`。用户已确认本次采用 Java 25 联合构建，修订此前 Java 21/Micronaut 4
-组合。SessionUser 尚未发布，settings.gradle 默认 includeBuild('../paas')，路径可用
-`-PpaasSourcePath` 或 `FLOW_PAAS_SOURCE_PATH` 覆盖；不向 Maven 旧版接口回退。
-本地 PaaS 的必要模块整体按源码替换，避免 Session 和生成对象依赖的类协议错配。
+当前 TOML 选择 `io.micronaut.platform:micronaut-platform:5.0.3.29` 与内部仓库发布的固定版本
+PaaS `2.5.0.44-neworg`（包含 `SessionUser`），采用 Java 25。不再通过 `settings.gradle`
+使用本地 `includeBuild('../paas')` 联调；`paas-bom` 与 `core`/`http` 声明的 PaaS 制品统一由
+TOML 中的 `paas` 版本号固定，避免 Session 和生成对象依赖的类协议错配。
 
 各处显式 Micronaut BOM 声明均排除其自带的 PaaS BOM，例如 core 的导出声明：
 
@@ -87,7 +86,7 @@ api(platform(libs.micronaut.platform)) {
 ```
 
 `annotationProcessor` 和 `testAnnotationProcessor` 的独立 BOM 声明也使用同样
-排除。gen 另外显式引入 PaaS `2.5.0.29` 与 jOOQ `3.21.4.1` BOM，避免由框架
+排除。gen 另外显式引入 PaaS `2.5.0.44-neworg` 与 jOOQ `3.21.4.1` BOM，避免由框架
 平台隐式选择业务库版本。gen 的普通依赖和 codegen 依赖都采用普通 Micronaut
 `platform(...)`、jOOQ/PaaS `enforcedPlatform(...)`；排除 jooq-paas 固定引入的
 Micronaut JOOQ 版本，并显式使用所选平台管理的版本。
@@ -105,7 +104,7 @@ BOM 导入仅产生约束；根生产隔离对实际制品限定六个 PaaS 模�
 覆盖专项测试已通过。Flow 队列保持 JDBC，客户端类存在不等于需要连接消息服务。
 
 内部平台还以 BOM 方式导入 `redisson-micronaut-50`，其父级约束会改变
-Testcontainers 和 AssertJ 版本。Flow 直接声明的平台边排除该导入；本地 PaaS 项目导出的平台仍可能解析其 BOM 元数据，
+Testcontainers 和 AssertJ 版本。Flow 直接声明的平台边排除该导入；已发布的 PaaS 制品（如 http 测试依赖的 `paas-response-wrapper`）仍可能传递引用该模块，
 因此内部仓库规则覆盖该四段版本坐标。根与 tooling 的隔离检查明确禁止任何
 org.redisson 运行制品，解析 BOM 不代表引入 Redis 客户端。
 core 显式导出官方 Micrometer `1.15.12` 和 Netty `4.2.18.Final` BOM，保留切换前
@@ -401,7 +400,7 @@ Jackson 2，并由独立 ObjectMapper 工厂提供，不再替换框架的 Jacks
 中的类型；不要用旧依赖或通配泛型掩盖缺少导入的编译错误。
 
 若命令行通过而 IDEA 仍无法解析 `org.flow.plugin.api.Plugin` 或 PaaS Session，
-检查 Gradle 同步日志和模块依赖。当前 core 必须依赖 plugin-api 及本地 paas-session；
+检查 Gradle 同步日志和模块依赖。当前 core 必须依赖 plugin-api 及固定版本 paas-session；
 旧 model、tests、storage-local、plugin-fixture、queue-jdbc、jdbc-postgres 不应残留。
 
 本机曾出现 `removeContentEntry: removed content entry url .../gen/build/generated/

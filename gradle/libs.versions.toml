@@ -36,7 +36,7 @@ java-uuid-generator = "5.2.0"
 jetty = "12.1.8"
 jollyday = "2.19.0"
 jooq = "3.21.4.1"
-paas = "2.5.0.29"
+paas = "2.5.0.44-neworg"
 json-patch = "1.13"
 json-schema-validator = "3.0.6"
 jsonschema = "4.38.0"
@@ -102,9 +102,9 @@ jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
 jooq-bom = { module = "org.jooq:jooq-bom", version.ref = "jooq" }
 jooq-paas = { module = "org.jooq:jooq-paas", version.ref = "jooq" }
 jooq-codegen-extension = { module = "org.jooq:jooq-codegen-extension", version.ref = "jooq" }
-paas-common = { module = "org.paas:paas-common" }
-paas-json = { module = "org.paas:paas-json" }
-paas-session = { module = "org.paas:paas-session" }
+paas-common = { module = "org.paas:paas-common", version.ref = "paas" }
+paas-json = { module = "org.paas:paas-json", version.ref = "paas" }
+paas-session = { module = "org.paas:paas-session", version.ref = "paas" }
 paas-response-wrapper = { module = "org.paas:paas-response-wrapper", version.ref = "paas" }
 paas-bom = { module = "org.paas:paas-bom", version.ref = "paas" }
 json-patch = { module = "com.github.java-json-tools:json-patch", version.ref = "json-patch" }
