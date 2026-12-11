@@ -8,17 +8,18 @@
 
 ## 使用
 
-调用应用依赖根 `flow` Java Library，在自己的 Micronaut ApplicationContext 中配置
+调用应用只需引入单一依赖 `org.flow:flow:<version>`，在自己的 Micronaut ApplicationContext 中配置
 `datasources.flow`。显式准备数据库后，注入 `org.flow.core.runners.FlowEngine` 并调用
 `start()`。三个公开服务位于 `org.flow.core.services`。`FlowService` 和
 `ExecutionService` 直接接收宿主 Session，从中提取租户和操作者。
 `PluginService` 直接查询全局插件目录，调用无需 Session。
 
-PaaS 宿主可引入可选的 `http` 模块，在同一个 HTTP 服务上直接使用 Flow 插件查询路由。
-接入步骤和接口契约见 [Flow HTTP API](http/api/README.md)。
+根 `flow` 制品已同时聚合：
+- 全部原生运行模块与插件 API（外部直接编写 `@Plugin` 自定义插件由引擎启动期自动发现，无需额外引入 `annotationProcessor`）；
+- `http` 插件查询路由模块（默认关闭，PaaS 宿主配置 `flow.http.plugins.enabled: true` 即可在同一个 HTTP 服务上启用，契约见 [Flow HTTP API](http/api/README.md)）。
 
 完整配置与 Java 示例见 [直接使用指南](docs/harness/java-engine.md)。根制品负责依赖
-聚合，需连同依赖使用；单独复制根 JAR 不会包含所有模块。目前没有发布新 Maven 制品。
+聚合，需连同依赖使用；单独复制根 JAR 不会包含所有模块。发布任务覆盖根 `flow` 与 11 个运行/扩展子模块（含 `http`，排除离线工具 `tooling`，共 12 个模块）。
 
 Micronaut 按 main 的内部仓库与 BOM 方式接入，依赖统一由 TOML 管理，各模块继续
 按实际需要声明框架组件。数据库对象由 gen 使用 CSES 同款内部 jOOQ 生成器和
@@ -38,6 +39,8 @@ jOOQ/PaaS 依赖边界和生成命令见 [生成指南](docs/harness/jooq-genera
 
 ```bash
 ./gradlew classes jar verifyRuntimeIsolation
+./gradlew publishToMavenLocal
+MAVEN_REPO_USER=... MAVEN_REPO_PASSWORD=... ./gradlew publish
 ./gradlew :tooling:exportPluginSchemas -PschemaPlugins=/absolute/path/plugins
 python3 verify-upstream.py
 bash docs/harness/verify-flow.sh

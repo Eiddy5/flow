@@ -9,8 +9,7 @@ scheduler、indexer 和需要的 script，以及其 jdbc/gen 依赖，并由宿�
 
 ## 从另一个 Java 工程引用
 
-当前源码尚未发布新的 Maven 制品。Gradle 调用工程可以通过 composite build 直接消费
-本项目，模块版本和传递依赖使用本仓库配置，不需要复制 JAR：
+外部工程可直接从内部 Maven 仓库消费已发布的 `org.flow:flow` 单一依赖（无需再单独引入 `org.flow:http` 或 `annotationProcessor 'org.flow:processor'`）；本地联调时也可继续通过 Gradle composite build 消费源码：
 
 框架使用与 PaaS `2.5.0.44-neworg` 对齐的内部 Micronaut 平台 `5.0.3.29`。调用工程也必须
 配置内部框架仓库；仓库配置不会随 `includeBuild` 或发布元数据传递。具体仓库
@@ -25,19 +24,16 @@ JDBC 模块自动提供最低优先级默认值：`jooq.send-event=false`、
 版本及生成边界见 [数据库对象生成指南](jooq-generation.md)。
 
 ```groovy
-// 调用工程的 settings.gradle
-includeBuild('/absolute/path/to/flow')
-```
-
-```groovy
-// 调用工程的 build.gradle
+// 调用工程的 build.gradle（只需单一依赖，同时包含引擎、HTTP 插件查询路由与自定义 @Plugin 自动发现）
 dependencies {
-    implementation 'org.flow:flow:2.0.5'
+    implementation 'org.flow:flow:2.0.6'
 }
 ```
 
+引擎启动时自动发现内置插件及宿主 classpath 上的自定义 `@Plugin` 类（也支持可选配置 `flow.plugins.scan-packages` 收窄扫描包前缀）；如需启用插件查询 HTTP 路由，配置 `flow.http.plugins.enabled: true` 即可。
+
 调用应用继续使用自己的 Micronaut ApplicationContext。根依赖通过 core 公开 Java API，
-通过运行依赖带入实现模块；tooling 不进入运行 classpath。
+通过运行依赖带入实现与 HTTP 适配模块；tooling 不进入运行 classpath。
 `tests` 与 `storage-local` 已移除，当前边界见
 [ADR 0129](../decisions/0129-remove-tests-and-local-storage-modules.md)。
 

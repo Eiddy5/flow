@@ -1,9 +1,17 @@
-tasks.register('copyGradleProperties', Copy) {
+tasks.register('copyGradleProperties') {
     group = "build"
     shouldRunAfter compileJava
 
-    from '../gradle.properties'
-    into layout.buildDirectory.dir('generated/version')
+    def resolvedVersion = project.version.toString()
+    def outputDir = layout.buildDirectory.dir('generated/version')
+    inputs.property('version', resolvedVersion)
+    outputs.dir(outputDir)
+
+    doLast {
+        def targetFile = outputDir.get().file('gradle.properties').asFile
+        targetFile.parentFile.mkdirs()
+        targetFile.setText("version=${resolvedVersion}\n", 'UTF-8')
+    }
 }
 
 processResources.dependsOn copyGradleProperties
@@ -33,7 +41,6 @@ dependencies {
 
     // Flow
     api project(':plugin-api')
-    annotationProcessor project(':processor')
 
     // serializers
     implementation libs.jackson.dataformat.ion
@@ -126,7 +133,6 @@ dependencies {
     testAnnotationProcessor libs.micronaut.validation.processor
     testImplementation libs.micronaut.test.junit5
     testImplementation libs.assertj.core.pinned
-    testAnnotationProcessor project(':processor')
 
 
 }

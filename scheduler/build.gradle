@@ -25,7 +25,6 @@ dependencies {
 
     testImplementation libs.assertj.core.pinned
 
-    annotationProcessor project(':processor')
     implementation project(":core")
     implementation libs.caffeine
 

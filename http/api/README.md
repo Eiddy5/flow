@@ -6,17 +6,11 @@
 
 ## 宿主接入
 
-在 CSES 的 `settings.gradle` 引入 Flow 工程。以下路径假定两个仓库同级。
-
-```groovy
-includeBuild('../flow')
-```
-
-在 CSES `server` 模块引入 Flow HTTP 模块，并沿用宿主的 PaaS Web 依赖。联合构建使用 Flow 所需的 Java 25 和同一套兼容的 PaaS/Micronaut 依赖。
+`http` 模块已聚合进根制品 `org.flow:flow`，宿主只需引入单一依赖并沿用宿主的 PaaS Web 依赖（Java 25）：
 
 ```groovy
 dependencies {
-    implementation('org.flow:http:2.0.5')
+    implementation('org.flow:flow:2.0.6')
 }
 ```
 

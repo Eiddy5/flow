@@ -1,6 +1,5 @@
 rootProject.name = "flow"
 include 'plugin-api'
-include 'processor'
 include 'gen'
 include 'core'
 include 'queue'
