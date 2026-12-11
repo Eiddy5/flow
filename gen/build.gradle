@@ -17,9 +17,11 @@ dependencies {
             exclude group: 'org.redisson', module: 'redisson-micronaut-50'
             exclude group: 'com.fasterxml.jackson', module: 'jackson-bom'
         }
-        add(configuration, enforcedPlatform(libs.jooq.bom))
-        add(configuration, enforcedPlatform(libs.paas.bom))
     }
+    api platform(libs.jooq.bom)
+    api platform(libs.paas.bom)
+    codegenImplementation enforcedPlatform(libs.jooq.bom)
+    codegenImplementation enforcedPlatform(libs.paas.bom)
     api(libs.jooq) {
         exclude group: 'io.micronaut', module: 'micronaut-http-server-netty'
         exclude group: 'org.apache.pulsar', module: 'pulsar-client-admin-original'

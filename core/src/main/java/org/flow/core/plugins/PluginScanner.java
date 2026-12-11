@@ -1,6 +1,7 @@
 package org.flow.core.plugins;
 
 import java.io.IOException;
+import java.lang.reflect.Modifier;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -37,9 +38,22 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PluginScanner {
     ClassLoader parent;
+    private final List<String> scanPackagePrefixes;
 
     public PluginScanner(final ClassLoader parent) {
+        this(parent, List.of());
+    }
+
+    public PluginScanner(final ClassLoader parent, final List<String> scanPackages) {
         this.parent = parent;
+        this.scanPackagePrefixes = PluginBytecodeScanner.normalizePackagePrefixes(scanPackages);
+    }
+
+    /**
+     * 解析逗号或分号分隔的扫描包配置。
+     */
+    public static List<String> parseScanPackages(final String configuredPackages) {
+        return PluginBytecodeScanner.parseScanPackagePrefixes(configuredPackages);
     }
 
     /**
@@ -129,87 +143,82 @@ public class PluginScanner {
             manifest = getManifest(classLoader);
         }
 
-        final ServiceLoader<Plugin> sl = ServiceLoader.load(Plugin.class, classLoader);
-        try {
-            for (Plugin plugin : sl) {
-                if (plugin.getClass().isAnnotationPresent(Hidden.class)) {
+        Set<String> candidateClassNames = externalPlugin != null
+            ? PluginBytecodeScanner.scanUrls(externalPlugin.getResources())
+            : PluginBytecodeScanner.scanClasspath(classLoader, this.scanPackagePrefixes);
+
+        for (String className : candidateClassNames) {
+            try {
+                Class<?> rawClass = Class.forName(className, false, classLoader);
+                if (!Plugin.class.isAssignableFrom(rawClass)
+                    || rawClass.isInterface()
+                    || Modifier.isAbstract(rawClass.getModifiers())
+                    || rawClass.isAnnotationPresent(Hidden.class)) {
                     continue;
                 }
 
-                switch (plugin) {
-                    case Task task -> {
-                        log.debug("Loading Task plugin: '{}'", plugin.getClass());
-                        tasks.add(task.getClass());
-                    }
-                    case AbstractTrigger trigger -> {
-                        log.debug("Loading Trigger plugin: '{}'", plugin.getClass());
-                        triggers.add(trigger.getClass());
-                    }
-                    case StorageInterface storage -> {
-                        log.debug("Loading Storage plugin: '{}'", plugin.getClass());
-                        storages.add(storage.getClass());
-                    }
-                    case SecretPluginInterface storage -> {
-                        log.debug("Loading Secret plugin: '{}'", plugin.getClass());
-                        secrets.add(storage.getClass());
-                    }
-                    case LogDataStoreInterface logDataStore -> {
-                        log.debug("Loading LogDataStore plugin: '{}'", plugin.getClass());
-                        logDataStores.add(logDataStore.getClass());
-                    }
-                    case TaskRunner<?> runner -> {
-                        log.debug("Loading TaskRunner plugin: '{}'", plugin.getClass());
-                        //noinspection unchecked
-                        taskRunners.add((Class<? extends TaskRunner<?>>) runner.getClass());
-                    }
-                    case Asset asset -> {
-                        log.debug("Loading Asset plugin: '{}'", plugin.getClass());
-                        assets.add(asset.getClass());
-                    }
-                    case AssetExporter<?> assetExporter -> {
-                        log.debug("Loading AssetExporter plugin: '{}'", plugin.getClass());
-                        //noinspection unchecked
-                        assetExporters.add((Class<? extends AssetExporter<?>>) assetExporter.getClass());
-                    }
-                    case AppPluginInterface app -> {
-                        log.debug("Loading App plugin: '{}'", plugin.getClass());
-                        apps.add(app.getClass());
-                    }
-                    case AppBlockInterface appBlock -> {
-                        log.debug("Loading AppBlock plugin: '{}'", plugin.getClass());
-                        appBlocks.add(appBlock.getClass());
-                    }
-                    case LogExporter<?> shipper -> {
-                        log.debug("Loading LogExporter plugin: '{}'", plugin.getClass());
-                        logExporter.add((Class<? extends LogExporter<?>>) shipper.getClass());
-                    }
-                    case RulePluginInterface rule -> {
-                        log.debug("Loading Rule plugin: '{}'", plugin.getClass());
-                        rules.add(rule.getClass());
-                    }
-                    case AdditionalPlugin additionalPlugin -> {
-                        log.debug("Loading additional plugin: '{}'", plugin.getClass());
-                        additionalPlugins.add(additionalPlugin.getClass());
-                    }
-                    case FileRenderer fileRenderer -> {
-                        log.debug("Loading fileRenderer plugin: '{}'", plugin.getClass());
-                        fileRenderers.add(fileRenderer.getClass());
-                    }
-                    default -> {
-                    }
+                boolean matched = true;
+                if (Task.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Task plugin: '{}'", rawClass);
+                    tasks.add((Class<? extends Task>) rawClass);
+                } else if (AbstractTrigger.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Trigger plugin: '{}'", rawClass);
+                    triggers.add((Class<? extends AbstractTrigger>) rawClass);
+                } else if (StorageInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Storage plugin: '{}'", rawClass);
+                    storages.add((Class<? extends StorageInterface>) rawClass);
+                } else if (SecretPluginInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Secret plugin: '{}'", rawClass);
+                    secrets.add((Class<? extends SecretPluginInterface>) rawClass);
+                } else if (LogDataStoreInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading LogDataStore plugin: '{}'", rawClass);
+                    logDataStores.add((Class<? extends LogDataStoreInterface>) rawClass);
+                } else if (TaskRunner.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading TaskRunner plugin: '{}'", rawClass);
+                    taskRunners.add((Class<? extends TaskRunner<?>>) rawClass);
+                } else if (Asset.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Asset plugin: '{}'", rawClass);
+                    assets.add((Class<? extends Asset>) rawClass);
+                } else if (AssetExporter.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading AssetExporter plugin: '{}'", rawClass);
+                    assetExporters.add((Class<? extends AssetExporter<?>>) rawClass);
+                } else if (AppPluginInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading App plugin: '{}'", rawClass);
+                    apps.add((Class<? extends AppPluginInterface>) rawClass);
+                } else if (AppBlockInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading AppBlock plugin: '{}'", rawClass);
+                    appBlocks.add((Class<? extends AppBlockInterface>) rawClass);
+                } else if (LogExporter.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading LogExporter plugin: '{}'", rawClass);
+                    logExporter.add((Class<? extends LogExporter<?>>) rawClass);
+                } else if (RulePluginInterface.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading Rule plugin: '{}'", rawClass);
+                    rules.add((Class<? extends RulePluginInterface>) rawClass);
+                } else if (AdditionalPlugin.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading additional plugin: '{}'", rawClass);
+                    additionalPlugins.add((Class<? extends AdditionalPlugin>) rawClass);
+                } else if (FileRenderer.class.isAssignableFrom(rawClass)) {
+                    log.debug("Loading fileRenderer plugin: '{}'", rawClass);
+                    fileRenderers.add((Class<? extends FileRenderer>) rawClass);
+                } else {
+                    matched = false;
                 }
 
-                Plugin.getAliases(plugin.getClass()).forEach(alias -> aliases.put(alias, plugin.getClass()));
+                if (matched) {
+                    Plugin.getAliases((Class<? extends Plugin>) rawClass)
+                        .forEach(alias -> aliases.put(alias, rawClass));
+                }
+            } catch (ClassNotFoundException | LinkageError e) {
+                Object location = getLocation(externalPlugin);
+                log.error(
+                    "Unable to load plugin class '{}' from '{}'. Cause: [{}] {}",
+                    className,
+                    location,
+                    e.getClass().getSimpleName(),
+                    e.getMessage(),
+                    e
+                );
             }
-        } catch (ServiceConfigurationError | NoClassDefFoundError e) {
-            Object location = getLocation(externalPlugin);
-            log.error(
-                "Unable to load all plugin classes from '{}'. Cause: [{}] {}",
-                location,
-                e.getClass().getSimpleName(),
-                e.getMessage(),
-                e
-            );
         }
 
         var guidesDirectory = classLoader.getResource("doc/guides");

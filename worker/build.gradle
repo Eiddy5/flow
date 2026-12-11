@@ -27,7 +27,6 @@ dependencies {
     testImplementation libs.assertj.core.pinned
 
     // Flow
-    annotationProcessor project(':processor')
     implementation project(":core")
 
     implementation libs.failsafe

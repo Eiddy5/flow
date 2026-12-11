@@ -17,6 +17,8 @@ Java 版本选择按 [ADR 0125](decisions/0125-use-build-selected-java-version.m
 Session 服务与 Java 25 / 本地 PaaS 联合构建按 [ADR 0133](decisions/0133-session-aware-public-services.md)。
 后台命令的身份和宿主 Session 配置按 [ADR 0134](decisions/0134-limit-session-to-user-service-entrypoints.md)。
 移除 `namespace` 并统一按上下文 `companyId` 隔离多租户按 [ADR 0138](decisions/0138-remove-namespace-and-isolate-by-company.md)。
+校验器隔离按 [ADR 0139](decisions/0139-isolate-flow-model-validator.md)。
+单包聚合 `http`、移除 `processor` 并统一运行时 `@Plugin` 字节码发现按 [ADR 0140](decisions/0140-unify-http-and-runtime-plugin-discovery-in-flow.md)。
 [ADR 0117](decisions/0117-prune-kestra-product-entrypoints.md)、
 [0118](decisions/0118-prune-kestra-core-product-features.md)、
 [0119](decisions/0119-use-postgresql-only.md)、
@@ -24,7 +26,7 @@ Session 服务与 Java 25 / 本地 PaaS 联合构建按 [ADR 0133](decisions/013
 
 ## 当前模块
 
-根 `flow` 是直接可消费的 Java Library，从 13 个注册子模块中聚合引擎运行依赖。
+根 `flow` 是直接可消费的 Java Library，从 12 个注册子模块中聚合引擎运行与可选 HTTP 插件查询依赖。
 项目代码使用 `org.flow` 包，职责在所属模块内实现。旧 Flow 的 `org.cses.flow.core`、
 Pulsar 队列、server、buildSrc 及 embedded 均不参与当前构建。当前 gen 为原生数据库
 结构重新生成，不恢复旧 gen 的 Schema 或领域模型；旧项目恢复见
@@ -34,7 +36,7 @@ Pulsar 队列、server、buildSrc 及 embedded 均不参与当前构建。当前
 | --- | --- |
 | 根 `build.gradle` | Java 依赖聚合、生产依赖隔离；根无生产适配实现和测试源码 |
 | `gradle/libs.versions.toml` | 外部依赖坐标、版本和第三方 BOM；所有模块共享，独立 platform 模块已移除 |
-| `plugin-api`、`processor` | 基础插件契约、注解与编译期插件注册资源生成 |
+| `plugin-api` | 基础插件契约、注解与枚举；运行时由 `core` 的字节码扫描器自动发现 `@Plugin`，不再需要独立 `processor` 模块 |
 | `gen` | PostgreSQL 生成对象及独立 codegen 入口；运行生成类型供数据库适配器使用，普通编译不连接数据库 |
 | `jdbc` | 不依赖 core 的数据库底层：datasources.flow、jOOQ、事务执行、通用工具和宿主可覆盖的内部 DB 事件/消费者默认配置；不承载能力专属仓储 |
 | `core` | Flow/Task/Execution、服务、表达式、原生 Task、插件注册和导出；通用仓储基类、ServiceInstance 等 core 仓储、PostgreSQL Schema 初始化和锁；公开入口位于 `org.flow.core.services`，FlowService、ExecutionService 的用户操作接收宿主 Session，PluginService 直接查询全局插件目录；FlowEngine 管理生命周期 |
@@ -45,11 +47,11 @@ Pulsar 队列、server、buildSrc 及 embedded 均不参与当前构建。当前
 | `indexer` | 日志异步入库，以及相关持久化和表配置 |
 | `script` | 通用脚本基类、CommandsWrapper 和 ScriptOutput；TaskRunner SPI/Process 位于 core，脚本显式选择执行器，无内置 Docker |
 | `tooling` | 离线聚合/配置 Schema 生成器；不启动 Context，不进入根生产依赖 |
-| `http` | 可选 PaaS HTTP 适配模块。宿主启用后由 Flow Controller 提供插件查询，契约见 [HTTP API](../http/api/README.md) |
+| `http` | PaaS HTTP 插件查询适配模块，已聚合进根 `flow` 制品。宿主设置 `flow.http.plugins.enabled=true` 后由 Flow Controller 提供插件查询，契约见 [HTTP API](../http/api/README.md) |
 
 `plugin-api` 的接口为 `org.flow.plugin.api.Plugin`，注解与枚举分别位于
-`org.flow.plugin.api.annotations`、`org.flow.plugin.api.enums`。core 与 processor
-依赖该模块，插件 API 不反向依赖 core；Flow、Task、Execution 等领域模型仍在 core。
+`org.flow.plugin.api.annotations`、`org.flow.plugin.api.enums`。`core`
+依赖该模块，插件 API 不反向依赖 `core`；Flow、Task、Execution 等领域模型仍在 `core`。
 
 模块内部沿用 `src/main/java`、`src/main/resources`、`src/test/java`、`src/test/resources`。
 各能力的数据库实现使用 `org.flow.<owner>.jdbc` 包，数据库底层仍为 `org.flow.jdbc`。
@@ -62,7 +64,7 @@ PostgreSQL 具体实现位于 `org.flow.<owner>.jdbc.postgres`。
 
 ## 依赖和运行
 
-`plugin-api/processor` 支撑插件契约和扩展编译，自身不使用 Micronaut。外部依赖通过 TOML
+`plugin-api` 支撑插件契约与注解定义，自身不使用 Micronaut。外部依赖通过 TOML
 目录管理，根保留通用依赖及约束；内部 Micronaut BOM 与公开框架 API 由 core 导出，
 模块显式声明自身使用的库、生成处理器和测试依赖，不再继承整组框架配置。
 内部发布的 Micronaut、jOOQ 及生成对象必要的 PaaS 组件通过限定范围的内部仓库解析；
@@ -85,7 +87,7 @@ core 的数据库技术测试在测试运行 classpath 引入所需能力模块�
 core、queue、jdbc、executor、worker、scheduler 和 indexer
 拥有 Micronaut 装配职责。script 的主源码不直接声明 Micronaut，
 通过 core 间接依赖框架。tooling 运行时读取 Bean 元数据，不进入根生产依赖。
-`http` 依赖 core 和 Micronaut HTTP API，复用宿主 PaaS Web，独立于根引擎运行依赖。
+`http` 依赖 core 和 Micronaut HTTP API，复用宿主 PaaS Web，已纳入根 `flow` 运行聚合依赖（默认关闭）。
 具体作用域及验证方法见 [依赖管理](harness/dependency-management.md)。
 
 core 及各能力模块的数据库实现直接消费 gen 的 Table、Field、Record 和 `JooqPojo`
@@ -126,7 +128,7 @@ Pulsar 类型，Flow 队列仍是 JDBC。jdbc 的 `FlowDatabaseContextConfigurer
 
 ## 构建、来源和产物
 
-- `build.gradle`、`settings.gradle`：唯一根构建；根 Java Library 与 13 个子模块。
+- `build.gradle`、`settings.gradle`：唯一根构建；根 Java Library 与 12 个子模块。
 - `gradle/libs.versions.toml`：唯一外部依赖版本目录；维护与比较方法见 [依赖管理](harness/dependency-management.md)。
 - `gradle/`、`gradlew*`：固定 Wrapper 9.7.1；Java 版本由标准 Gradle Java 配置或构建 JDK 决定，不固定 toolchain、source、target 或 release。
 - `lombok.config`：原生构造器元数据协议，不能遗漏。

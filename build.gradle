@@ -1,6 +1,6 @@
 plugins { id 'java-library' }
 allprojects {
-    version = '2.0.5'
+    version = rootProject.providers.gradleProperty('version').get()
     repositories {
         mavenCentral()
         exclusiveContent {
@@ -26,7 +26,9 @@ allprojects {
     apply plugin: 'java-library'
     dependencies {
         // Consume third-party BOMs directly; versions live in the shared catalog.
-        ['api', 'annotationProcessor', 'testAnnotationProcessor'].each { configuration ->
+        api platform(rootProject.libs.jackson.bom)
+        api platform(rootProject.libs.jetty.bom)
+        ['annotationProcessor', 'testAnnotationProcessor'].each { configuration ->
             add(configuration, enforcedPlatform(rootProject.libs.jackson.bom))
             add(configuration, enforcedPlatform(rootProject.libs.jetty.bom))
         }
@@ -102,7 +104,6 @@ configure([project(':core'), project(':executor'), project(':indexer'), project(
 }
 
 ext.testHeapSizes = [
-    'processor'        : '256m',
     'executor'         : '768m',
     'scheduler'        : '768m',
     'worker'           : '768m',
@@ -284,7 +285,7 @@ allprojects {
     }
 }
 
-// 根 Java Library 仅聚合原生运行模块。
+// 根 Java Library 聚合原生运行模块与可选 HTTP 插件查询适配。
 dependencies {
     api project(':core')
     implementation project(':jdbc')
@@ -294,6 +295,7 @@ dependencies {
     runtimeOnly project(':scheduler')
     runtimeOnly project(':indexer')
     runtimeOnly project(':script')
+    runtimeOnly project(':http')
 }
 
 tasks.register('verifyRuntimeIsolation') {
@@ -315,7 +317,7 @@ tasks.register('verifyRuntimeIsolation') {
                 (id.group == 'io.micronaut.beanvalidation' && id.name == 'micronaut-hibernate-validator') ||
                 (id.group == 'org.cses.flow' && ['core', 'scheduler', 'flow', 'embedded'].contains(id.name)) ||
                 (id.group == 'org.flow.fixture') ||
-                (id.group == 'org.flow' && ['http', 'embedded', 'tooling', 'tests', 'storage-local', 'cli', 'webserver', 'jdbc-h2', 'jdbc-mysql', 'jdbc-postgres', 'queue-jdbc', 'runner-memory', 'repository-memory'].contains(id.name))
+                (id.group == 'org.flow' && ['embedded', 'tooling', 'processor', 'tests', 'storage-local', 'cli', 'webserver', 'jdbc-h2', 'jdbc-mysql', 'jdbc-postgres', 'queue-jdbc', 'runner-memory', 'repository-memory'].contains(id.name))
         }
         if (!forbidden.isEmpty()) {
             throw new GradleException("项目运行时包含禁止的依赖：${forbidden*.moduleVersion*.id}")
@@ -325,3 +327,42 @@ tasks.register('verifyRuntimeIsolation') {
 }
 
 tasks.named('check') { dependsOn 'verifyRuntimeIsolation' }
+
+// 发布根聚合制品及全部运行/扩展模块（排除离线工具 tooling）。
+configure(allprojects.findAll { it.name != 'tooling' }) {
+    apply plugin: 'maven-publish'
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                from components.java
+                groupId = project.group.toString()
+                artifactId = project.name
+                version = project.version.toString()
+            }
+        }
+        repositories {
+            maven {
+                name = 'internal'
+                url = uri(rootProject.providers.gradleProperty('publishRepoUrl')
+                    .orElse(rootProject.providers.gradleProperty('repoUrl'))
+                    .get())
+                allowInsecureProtocol = url.scheme == 'http'
+                if (url.scheme in ['http', 'https']) {
+                    credentials {
+                        username = rootProject.providers.gradleProperty('repoUser')
+                            .orElse(rootProject.providers.environmentVariable('MAVEN_REPO_USER'))
+                            .orNull
+                        password = rootProject.providers.gradleProperty('repoPassword')
+                            .orElse(rootProject.providers.environmentVariable('MAVEN_REPO_PASSWORD'))
+                            .orNull
+                    }
+                }
+            }
+        }
+    }
+
+    tasks.withType(PublishToMavenRepository).configureEach {
+        dependsOn rootProject.tasks.named('verifyRuntimeIsolation')
+    }
+}

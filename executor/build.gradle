@@ -24,10 +24,6 @@ dependencies {
     testImplementation libs.micronaut.test.junit5
     testImplementation libs.assertj.core.pinned
 
-    annotationProcessor project(':processor')
     implementation project(":core")
-
-    // test
-    testAnnotationProcessor project(':processor')
 
 }

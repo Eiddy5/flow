@@ -43,7 +43,7 @@ public class DefaultPluginRegistry implements PluginRegistry {
 
     protected final Map<PluginIdentifier, PluginClassAndMetadata<? extends Plugin>> pluginClassByIdentifier = new ConcurrentHashMap<>();
     private final Map<PluginBundleIdentifier, RegisteredPlugin> plugins = new ConcurrentHashMap<>();
-    private final PluginScanner scanner = new PluginScanner(DefaultPluginRegistry.class.getClassLoader());
+    private volatile PluginScanner scanner = new PluginScanner(DefaultPluginRegistry.class.getClassLoader());
     private final AtomicBoolean initialized = new AtomicBoolean(false);
     private final Set<Path> scannedPluginPaths = new HashSet<>();
 
@@ -55,8 +55,21 @@ public class DefaultPluginRegistry implements PluginRegistry {
      * @return the {@link DefaultPluginRegistry}.
      */
     public synchronized static DefaultPluginRegistry getOrCreate() {
+        return getOrCreate(List.of());
+    }
+
+    /**
+     * Gets or instantiates a {@link DefaultPluginRegistry} using optional scan package prefixes.
+     *
+     * @param scanPackages optional package prefixes to restrict classpath plugin scanning
+     * @return the {@link DefaultPluginRegistry}.
+     */
+    public synchronized static DefaultPluginRegistry getOrCreate(final List<String> scanPackages) {
         DefaultPluginRegistry instance = LazyHolder.INSTANCE;
         if (!instance.isInitialized()) {
+            if (scanPackages != null && !scanPackages.isEmpty()) {
+                instance.scanner = new PluginScanner(DefaultPluginRegistry.class.getClassLoader(), scanPackages);
+            }
             instance.init();
         }
         return instance;

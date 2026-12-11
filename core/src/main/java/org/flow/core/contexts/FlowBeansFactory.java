@@ -11,6 +11,7 @@ import org.flow.core.exceptions.FlowRuntimeException;
 import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.plugins.DefaultPluginRegistry;
 import org.flow.core.plugins.PluginRegistry;
+import org.flow.core.plugins.PluginScanner;
 import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.repositories.log.LogDataStoreInterfaceFactory;
 import org.flow.core.repositories.log.LogsConfig;
@@ -53,13 +54,16 @@ public class FlowBeansFactory {
     /**
      * 创建原生插件注册表并加载配置的外部目录，返回前完成插件发现。
      * @param pluginsPath 插件目录；空字符串只加载 classpath 插件，非空目录必须存在
+     * @param scanPackages 可选的 classpath 插件扫描包前缀（逗号分隔）；为空时自动扫描非三方库包
      * @return 已加载配置目录的原生插件注册表
      * @throws IllegalArgumentException 插件目录不存在或不是目录时抛出
      */
     @Requires(missingBeans = PluginRegistry.class)
     @Singleton
-    public PluginRegistry pluginRegistry(@Value("${flow.plugins.path:}") String pluginsPath) {
-        PluginRegistry registry = DefaultPluginRegistry.getOrCreate();
+    public PluginRegistry pluginRegistry(
+        @Value("${flow.plugins.path:}") String pluginsPath,
+        @Value("${flow.plugins.scan-packages:}") String scanPackages) {
+        PluginRegistry registry = DefaultPluginRegistry.getOrCreate(PluginScanner.parseScanPackages(scanPackages));
         if (!pluginsPath.isBlank()) {
             Path path = Path.of(pluginsPath).toAbsolutePath().normalize();
             if (!Files.isDirectory(path)) {

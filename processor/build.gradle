@@ -1,4 +1,0 @@
-dependencies {
-    // Flow
-    api project(':plugin-api')
-}
