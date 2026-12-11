@@ -8,7 +8,7 @@ sourceSets {
 
 dependencies {
     // Internal jOOQ 3.21 uses Micronaut 5/PaaS 2 in its published defaults.
-    // Keep its complete family aligned with the local PaaS Java 25 composite build.
+    // Keep its complete family aligned with the pinned PaaS BOM version in the version catalog.
     ['api', 'codegenImplementation'].each { configuration ->
         add(configuration, platform(libs.micronaut.platform)) {
             exclude group: 'org.paas'

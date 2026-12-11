@@ -32,8 +32,7 @@ jOOQ/PaaS 依赖边界和生成命令见 [生成指南](docs/harness/jooq-genera
 
 使用固定 Gradle Wrapper 9.7.1。项目不固定 Java 版本：编译、测试及工具执行遵循
 所属项目的标准 Gradle Java 配置，未配置 toolchain 时使用 Gradle 运行的 JDK。
-当前使用 Java 25 联合构建本地 PaaS `pass-2.0-neworg`，默认源码路径为 `../paas`，
-可通过 `-PpaasSourcePath` 或 `FLOW_PAAS_SOURCE_PATH` 指定；见 [ADR 0133](docs/decisions/0133-session-aware-public-services.md)。同一多模块
+当前使用 Java 25 与内部仓库发布的固定版本 PaaS（`2.5.0.44-neworg`，不再联合构建本地 `../paas` 源码）；见 [ADR 0133](docs/decisions/0133-session-aware-public-services.md)。同一多模块
 构建可由宿主统一配置 toolchain。独立构建和已发布 JAR 的边界见
 [Java 版本选择](docs/harness/java-engine.md#java-版本选择)。
 

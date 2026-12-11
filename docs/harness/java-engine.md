@@ -12,7 +12,7 @@ scheduler、indexer 和需要的 script，以及其 jdbc/gen 依赖，并由宿�
 当前源码尚未发布新的 Maven 制品。Gradle 调用工程可以通过 composite build 直接消费
 本项目，模块版本和传递依赖使用本仓库配置，不需要复制 JAR：
 
-框架使用与本地 PaaS `pass-2.0-neworg` 对齐的内部 Micronaut 平台 `5.0.3.29`。调用工程也必须
+框架使用与 PaaS `2.5.0.44-neworg` 对齐的内部 Micronaut 平台 `5.0.3.29`。调用工程也必须
 配置内部框架仓库；仓库配置不会随 `includeBuild` 或发布元数据传递。具体仓库
 过滤与 `repoUrl` 配置见 [依赖管理指南](dependency-management.md#内部-micronaut-与消费方仓库)。
 gen 通过内部 jOOQ 传递引入必要的 PaaS 组件和 Pulsar 客户端类型，调用工程不必
@@ -57,18 +57,16 @@ Flow 不硬编码 toolchain，也不设置固定的 `sourceCompatibility`、`tar
   Java 目标版本元数据保留真实值；发布时应选择与目标使用环境兼容的 JDK，不能靠
   删除元数据绕过兼容性检查。
 
-本次 Session 接入采用 Java 25：本地 PaaS neworg 使用 Micronaut 5 和 Java 25
+本次 Session 接入采用 Java 25：PaaS `2.5.0.44-neworg` 使用 Micronaut 5 和 Java 25
 字节码，不能继续声明兼容 Java 21。Flow 仍沿用标准构建环境选择，不硬编码 toolchain；
 请设置 JAVA_HOME 指向 Java 25。当前组合见 [ADR 0133](../decisions/0133-session-aware-public-services.md)，
 其修订 ADR 0125 的 Java 21 下限。
 
-## 本地 PaaS 源码
+## PaaS 依赖版本
 
-当前 SessionUser 接口尚未发布到内部 Maven 仓库，需联合构建本地 PaaS
-`pass-2.0-neworg`。默认检查 Flow 同级目录 `../paas`，不会替用户切换分支。
-自定义路径使用 `./gradlew -PpaasSourcePath=/absolute/path/paas ...`，或设置
-`FLOW_PAAS_SOURCE_PATH` 环境变量；CI 和 includeBuild 消费方也需提供该源码。
-未提供正确源码时构建会明确报错，不回退到旧版 Session。
+当前直接从内部 Maven 仓库消费固定版本 PaaS（`2.5.0.44-neworg`，已包含 `SessionUser`），
+不再通过 `settings.gradle` 联合构建本地 `../paas` 源码。版本统一由
+`gradle/libs.versions.toml` 中的 `paas` 维护。
 
 core 只引入 Session 合同所在制品，关闭该依赖的传递基础设施。
 宿主管理 `paas.session.enabled`。Flow 不依赖宿主的 `SessionFactory` 执行命令。

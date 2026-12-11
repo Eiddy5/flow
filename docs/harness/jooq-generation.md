@@ -84,8 +84,8 @@ Core Domain 和服务契约不使用这些数据库类型。
 | 组件 | 当前版本 |
 | --- | --- |
 | 内部 jOOQ、jooq-paas、codegen extension 及 BOM | `3.21.4.1` |
-| PaaS BOM / 本地源码 | `2.5.0.29` / `pass-2.0-neworg` |
-| Micronaut 平台 | `5.0.3.29`，与本地 PaaS 联合构建对齐 |
+| PaaS BOM 及制品 | `2.5.0.44-neworg`（内部仓库固定版本） |
+| Micronaut 平台 | `5.0.3.29`，与 PaaS `2.5.0.44-neworg` 对齐 |
 
 gen 的生成和运行 classpath 均使用普通 Micronaut platform 与 enforced jOOQ/PaaS
 BOM，避免内部制品默认的 PaaS 2.5/Micronaut 5 提高 JDK 下限。jooq-paas 固定引入

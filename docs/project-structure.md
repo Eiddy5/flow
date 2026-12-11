@@ -68,7 +68,7 @@ PostgreSQL 具体实现位于 `org.flow.<owner>.jdbc.postgres`。
 内部发布的 Micronaut、jOOQ 及生成对象必要的 PaaS 组件通过限定范围的内部仓库解析；
 其余官方组件仍使用 Maven Central。PaaS 范围包括 common、json、sql、exception，
 以及内部 Bean 装配所需的 paas-pulsar 和必要客户端；原有 Service 的 Session 接口另引入非传递的
-paas-session，联合构建本地 PaaS pass-2.0-neworg，采用 Java 25。见 [ADR 0133](decisions/0133-session-aware-public-services.md)。不引入 PaaS 聚合包、AuthX 或
+paas-session，统一使用内部仓库固定版本 PaaS（`2.5.0.44-neworg`，不再使用本地源码联合构建），采用 Java 25。见 [ADR 0133](decisions/0133-session-aware-public-services.md)。不引入 PaaS 聚合包、AuthX 或
 CSES 业务模块。
 外部调用工程也需配置内部仓库，仓库配置不随依赖发布元数据传递；框架规则见
 [依赖管理](harness/dependency-management.md)，jOOQ/PaaS 增量规则见
