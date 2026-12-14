@@ -3,8 +3,6 @@ package org.flow.core.plugins;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.security.AccessController;
-import java.security.PrivilegedAction;
 import java.util.Enumeration;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -55,11 +53,16 @@ public class PluginClassLoader extends URLClassLoader {
 
     private final URL pluginLocation;
 
-    @SuppressWarnings("removal")
+    /**
+     * 创建插件子优先类加载器实例。
+     *
+     * @param pluginLocation 插件顶层目录或制品 URL；不能为 {@code null}
+     * @param urls 需要加载的类路径 URL 数组
+     * @param parent 父级 {@link ClassLoader}
+     * @return 新建的 {@link PluginClassLoader} 实例
+     */
     public static PluginClassLoader of(final URL pluginLocation, final URL[] urls, final ClassLoader parent) {
-        return AccessController.doPrivileged(
-            (PrivilegedAction<PluginClassLoader>) () -> new PluginClassLoader(pluginLocation, urls, parent)
-        );
+        return new PluginClassLoader(pluginLocation, urls, parent);
     }
 
     /**

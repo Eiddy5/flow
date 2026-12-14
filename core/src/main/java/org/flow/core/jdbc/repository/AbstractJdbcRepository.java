@@ -273,53 +273,63 @@ public abstract class AbstractJdbcRepository {
         return defaultHandlers(getColumnField(field), value, operation);
     }
 
+    /**
+     * 按通用比较操作符构造字段过滤条件，并通过 {@link DSL#val(Object, Field)} 复用目标列的数据类型与转换器。
+     *
+     * @param column 目标数据库列；不能为 {@code null}
+     * @param value 待比较的过滤值；对于 {@code EQUALS}/{@code NOT_EQUALS} 可为 {@code null}
+     * @param operation 过滤操作符；不能为 {@code null}
+     * @param <T> 列的 Java 类型
+     * @return 构造完成的 jOOQ 查询条件
+     * @throws InvalidQueryFiltersException 当操作符缺少必需值、值类型不合法或操作符不受支持时抛出
+     */
     private <T> Condition defaultHandlers(Field<T> column, Object value, QueryFilter.Op operation) {
 
         // Default handling for other fields
         return switch (operation) {
             case EQUALS -> {
                 Object v = primitiveOrToString(value);
-                yield v == null ? column.isNull() : column.eq(column.getDataType().convert(v));
+                yield v == null ? column.isNull() : column.eq(DSL.val(v, column));
             }
             case NOT_EQUALS -> {
                 Object v = primitiveOrToString(value);
-                yield v == null ? column.isNotNull() : column.ne(column.getDataType().convert(v));
+                yield v == null ? column.isNotNull() : column.ne(DSL.val(v, column));
             }
             case GREATER_THAN -> {
                 if (value == null) {
                     throw new InvalidQueryFiltersException("GREATER_THAN operation requires a non-null value");
                 }
-                yield column.greaterThan(column.getDataType().convert(value));
+                yield column.greaterThan(DSL.val(value, column));
             }
             case LESS_THAN -> {
                 if (value == null) {
                     throw new InvalidQueryFiltersException("LESS_THAN operation requires a non-null value");
                 }
-                yield column.lessThan(column.getDataType().convert(value));
+                yield column.lessThan(DSL.val(value, column));
             }
             case IN -> {
                 if (value == null) {
                     throw new InvalidQueryFiltersException("IN operation requires a non-null value");
                 }
-                yield column.in(ListUtils.convertToListString(value).stream().map(column.getDataType()::convert).toList());
+                yield column.in(ListUtils.convertToListString(value).stream().map(v -> DSL.val(v, column)).toList());
             }
             case NOT_IN -> {
                 if (value == null) {
                     throw new InvalidQueryFiltersException("NOT_IN operation requires a non-null value");
                 }
-                yield column.notIn(ListUtils.convertToListString(value).stream().map(column.getDataType()::convert).toList());
+                yield column.notIn(ListUtils.convertToListString(value).stream().map(v -> DSL.val(v, column)).toList());
             }
             case STARTS_WITH -> {
                 String s = requireStringValue(value, "STARTS_WITH");
-                yield column.startsWith(column.getDataType().convert(s));
+                yield column.startsWith(DSL.val(s, column));
             }
             case ENDS_WITH -> {
                 String s = requireStringValue(value, "ENDS_WITH");
-                yield column.endsWith(column.getDataType().convert(s));
+                yield column.endsWith(DSL.val(s, column));
             }
             case CONTAINS -> {
                 String s = requireStringValue(value, "CONTAINS");
-                yield column.contains(column.getDataType().convert(s));
+                yield column.contains(DSL.val(s, column));
             }
             case REGEX -> {
                 String s = requireStringValue(value, "REGEX");
@@ -327,8 +337,8 @@ public abstract class AbstractJdbcRepository {
             }
             case PREFIX -> {
                 String s = requireStringValue(value, "PREFIX");
-                yield column.eq(column.getDataType().convert(s))
-                    .or(column.startsWith(column.getDataType().convert(s + ".")));
+                yield column.eq(DSL.val(s, column))
+                    .or(column.startsWith(DSL.val(s + ".", column)));
             }
             default -> throw new InvalidQueryFiltersException("Unsupported operation: " + operation);
         };

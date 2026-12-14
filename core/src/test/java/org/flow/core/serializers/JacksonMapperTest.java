@@ -1,6 +1,7 @@
 package org.flow.core.serializers;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -140,6 +141,34 @@ class JacksonMapperTest {
         assertThat(value.getLeft().toString()).isEqualTo("[{\"op\":\"replace\",\"path\":\"\",\"value\":null}]");
         // Revert
         assertThat(value.getRight().toString()).isEqualTo("[{\"op\":\"replace\",\"path\":\"\",\"value\":{\"value\":\"value\"}}]");
+    }
+
+    /**
+     * 验证字符串形式的正负小数秒能够正确反序列化为 {@link Duration}。
+     *
+     * @throws IOException JSON 解析失败时抛出
+     */
+    @Test
+    void shouldDeserializePositiveAndNegativeDecimalDurationStrings() throws IOException {
+        ObjectMapper mapper = JacksonMapper.ofJson();
+
+        assertThat(mapper.readValue("\"1.5\"", Duration.class)).isEqualTo(Duration.ofMillis(1500));
+        assertThat(mapper.readValue("\"-1.5\"", Duration.class)).isEqualTo(Duration.ofMillis(-1500));
+    }
+
+    /**
+     * 验证 {@link ObjectMapperFactory#objectMapper()} 启用 {@code NON_NULL} 序列化规则且不输出空值字段。
+     *
+     * @throws JsonProcessingException JSON 序列化失败时抛出
+     */
+    @Test
+    void shouldExcludeNullPropertiesInObjectMapperFactory() throws JsonProcessingException {
+        ObjectMapper mapper = new ObjectMapperFactory().objectMapper();
+
+        String json = mapper.writeValueAsString(pojo());
+
+        assertThat(json).contains("\"string\":\"te\\n\\nst\"");
+        assertThat(json).doesNotContain("\"nullable\"");
     }
 
     private record DummyObject(String value) {
