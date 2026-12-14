@@ -31,6 +31,24 @@ public @interface Plugin {
     boolean internal() default false;
 
     /**
+     * 声明该插件是否允许对外暴露给可视化编排器或业务目录。
+     * <p>
+     * 默认值为 {@code false}（白名单制），仅用于目录发现过滤，不影响现有 YAML 解析与执行行为。
+     *
+     * @return {@code true} 表示允许对外暴露，{@code false} 表示默认不对外暴露
+     */
+    boolean exposed() default false;
+
+    /**
+     * 声明该插件的通用标签列表。
+     * <p>
+     * 标签由调用方或宿主按需用于目录筛选，Flow 引擎本身不赋予固定业务语义。
+     *
+     * @return 标签数组；未声明时为空数组
+     */
+    String[] tags() default {};
+
+    /**
      * Specifies optional plugin aliases.
      * <p>
      * Aliases are alternate name for the plugin that will resolve to the class annotated.

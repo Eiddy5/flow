@@ -25,13 +25,26 @@ public final class PluginController {
         this.plugins = plugins;
     }
 
-    /** Lists registered plugin types, optionally restricted to one category. */
+    /**
+     * 列出已注册的插件类型摘要，支持按类别、是否对外暴露及通用标签筛选。
+     * <p>
+     * 省略可选查询参数时不过滤对应维度；传入空白的 {@code category} 或 {@code tag} 时返回 {@code 400 Bad Request}。
+     *
+     * @param category 插件注册类别（如 {@code tasks}、{@code triggers}）；为 {@code null} 时不过滤，空白时返回 400
+     * @param exposed 是否允许对外暴露给编排目录；为 {@code null} 时不过滤，{@code true} 仅返回对外暴露插件，{@code false} 仅返回未暴露插件
+     * @param tag 通用标签筛选条件（忽略大小写）；为 {@code null} 时不过滤，空白时返回 400
+     * @return 符合筛选条件的插件摘要列表；参数非法时返回 400 响应
+     */
     @Get
-    public HttpResponse<List<PluginModels.Metadata>> list(@QueryValue @Nullable String category) {
-        if (category != null && category.isBlank()) {
+    public HttpResponse<List<PluginModels.Metadata>> list(
+        @QueryValue @Nullable String category,
+        @QueryValue @Nullable Boolean exposed,
+        @QueryValue @Nullable String tag
+    ) {
+        if ((category != null && category.isBlank()) || (tag != null && tag.isBlank())) {
             return HttpResponse.badRequest();
         }
-        return HttpResponse.ok(plugins.list(category));
+        return HttpResponse.ok(plugins.list(category, exposed, tag));
     }
 
     /** Returns the configuration schema, examples and output fields for one canonical type. */

@@ -27,7 +27,7 @@
         "tags": ["Plugins"],
         "operationId": "listFlowPlugins",
         "summary": "列出已注册的插件类型",
-        "description": "每个规范类型返回一条摘要，按 type 升序排列。编排器新增任务时使用 category=tasks，新增触发器时使用 category=triggers。省略 category 时返回当前目录中所有类别。分类没有匹配项时返回空数组。",
+        "description": "每个规范类型返回一条摘要，按 type 升序排列。编排器新增任务时使用 category=tasks，新增触发器时使用 category=triggers；省略 category 时返回当前目录中所有类别。可叠加 exposed 按 @Plugin(exposed = ...) 精确筛选，或按 tag 忽略大小写筛选通用标签；省略可选参数时不做对应过滤。无匹配项时返回空数组。",
         "parameters": [
           {
             "name": "category",
@@ -35,6 +35,20 @@
             "description": "按插件注册表的类别精确筛选。示例值为 tasks 或 triggers。",
             "schema": { "type": "string", "minLength": 1 },
             "example": "tasks"
+          },
+          {
+            "name": "exposed",
+            "in": "query",
+            "description": "按插件 @Plugin(exposed = ...) 标记精确筛选；省略时不过滤。",
+            "schema": { "type": "boolean" },
+            "example": true
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "按插件 @Plugin(tags = ...) 通用标签忽略大小写包含筛选；传入空白字符串时返回 400。",
+            "schema": { "type": "string", "minLength": 1 },
+            "example": "notify"
           }
         ],
         "responses": {
@@ -50,7 +64,10 @@
                   {
                     "type": "org.flow.plugin.core.log.Log",
                     "category": "tasks",
-                    "title": "Emit log entries from a flow."
+                    "title": "Emit log entries from a flow.",
+                    "group": "org.flow.plugin.core",
+                    "exposed": false,
+                    "tags": []
                   }
                 ]
               }
@@ -83,7 +100,10 @@
                       "metadata": {
                         "type": "org.flow.plugin.core.log.Log",
                         "category": "tasks",
-                        "title": "Emit log entries from a flow."
+                        "title": "Emit log entries from a flow.",
+                        "group": "org.flow.plugin.core",
+                        "exposed": false,
+                        "tags": []
                       },
                       "schema": {
                         "$schema": "https://json-schema.org/draft/2019-09/schema",
@@ -172,7 +192,7 @@
       }
     },
     "responses": {
-      "InvalidQuery": { "description": "传入的 category 或 type 为空白" },
+      "InvalidQuery": { "description": "传入的 category、tag 或 type 为空白，或查询参数类型不合法" },
       "HostUnauthenticated": { "description": "宿主未认证请求身份" },
       "HostForbidden": { "description": "宿主拒绝当前身份访问插件目录" },
       "PluginNotFound": { "description": "当前引擎未注册该规范插件类型" }
@@ -180,13 +200,21 @@
     "schemas": {
       "PluginMetadata": {
         "type": "object",
-        "required": ["type", "category", "title"],
+        "required": ["type", "category", "title", "exposed", "tags"],
         "properties": {
           "type": { "type": "string", "description": "规范插件类型，可原样写入相应的 Flow 节点" },
           "category": { "type": "string", "description": "插件的注册类别，例如 tasks、triggers 或 task-runners" },
           "title": { "type": "string", "description": "插件类型的显示名称，缺少声明时使用类的简单名称" },
           "description": { "type": "string", "description": "插件声明的用途和行为说明" },
-          "group": { "type": "string", "description": "插件包的分组，用于目录展示" }
+          "group": { "type": "string", "description": "插件包的分组，用于目录展示" },
+          "exposed": { "type": "boolean", "description": "是否允许对外暴露给可视化编排器或业务目录，默认为 false" },
+          "tags": {
+            "type": "array",
+            "description": "插件通过 @Plugin(tags = ...) 声明的通用标签列表（已去空白、去重并保持声明顺序），无标签时为空数组",
+            "items": { "type": "string" }
+          },
+          "id": { "type": "string", "description": "插件通过 @Plugin.Id 声明的短标识（小写），未声明或为空时省略" },
+          "subGroupTitle": { "type": "string", "description": "插件所在包通过 @PluginSubGroup 声明的子分组标题，未声明或为空时省略" }
         }
       },
       "PluginDetails": {
