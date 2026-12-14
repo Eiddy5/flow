@@ -22,7 +22,10 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.flow.core.serializers.JacksonMapper;
 import org.flow.core.services.PluginService;
+import org.flow.http.plugins.fixture.ExposedCatalogTask;
+import org.flow.http.plugins.fixture.HiddenTaggedTask;
 import org.flow.plugin.core.debug.Return;
+import org.flow.plugin.core.http.Request;
 import org.flow.plugin.core.log.Log;
 import org.junit.jupiter.api.Test;
 import org.paas.diagnostic.service.impl.ServerServiceImpl;
@@ -47,6 +50,9 @@ import static org.mockito.Mockito.mock;
 class PluginControllerTest {
     private static final String ROUTE = "/flow/plugins";
     private static final String LOG_TYPE = Log.class.getName();
+    private static final String HTTP_REQUEST_TYPE = Request.class.getName();
+    private static final String EXPOSED_TASK_TYPE = ExposedCatalogTask.class.getName();
+    private static final String HIDDEN_TASK_TYPE = HiddenTaggedTask.class.getName();
 
     @Inject
     EmbeddedServer server;
@@ -69,9 +75,76 @@ class PluginControllerTest {
             names.add(task.path("type").asText());
         });
         assertTrue(names.contains(LOG_TYPE));
+        assertTrue(names.contains(EXPOSED_TASK_TYPE));
+        assertTrue(names.contains(HIDDEN_TASK_TYPE));
         assertEquals(names.stream().distinct().sorted().toList(), names);
         assertEquals(0, body(get(ROUTE + "?category=unknown", "allowed")).size());
         assertEquals(400, get(ROUTE + "?category=%20", "allowed").statusCode());
+        assertEquals(400, get(ROUTE + "?tag=%20", "allowed").statusCode());
+        assertEquals(400, get(ROUTE + "?tag=", "allowed").statusCode());
+    }
+
+    /**
+     * 验证 {@code exposed} 和 {@code tag} 查询参数的筛选行为及元数据字段返回。
+     *
+     * @throws Exception HTTP 请求或 JSON 解析失败时抛出
+     */
+    @Test
+    void filtersByExposedFlagAndCaseInsensitiveTagAndExposesExtendedMetadata() throws Exception {
+        JsonNode exposedTasks = body(get(ROUTE + "?category=tasks&exposed=true", "allowed"));
+        assertTrue(exposedTasks.isArray());
+        List<String> exposedTypes = new ArrayList<>();
+        exposedTasks.forEach(item -> {
+            assertEquals("tasks", item.path("category").asText());
+            assertTrue(item.path("exposed").asBoolean());
+            exposedTypes.add(item.path("type").asText());
+        });
+        assertEquals(List.of(EXPOSED_TASK_TYPE), exposedTypes);
+
+        JsonNode exposedMeta = exposedTasks.get(0);
+        assertEquals("Exposed Catalog Task", exposedMeta.path("title").asText());
+        assertTrue(exposedMeta.path("exposed").asBoolean());
+        assertEquals(List.of("notify", "action"), toStringList(exposedMeta.path("tags")));
+        assertEquals("exposedcatalog", exposedMeta.path("id").asText());
+        assertEquals("Sample Catalog", exposedMeta.path("subGroupTitle").asText());
+
+        JsonNode unexposedTasks = body(get(ROUTE + "?category=tasks&exposed=false", "allowed"));
+        List<String> unexposedTypes = new ArrayList<>();
+        unexposedTasks.forEach(item -> {
+            assertFalse(item.path("exposed").asBoolean());
+            unexposedTypes.add(item.path("type").asText());
+        });
+        assertTrue(unexposedTypes.contains(LOG_TYPE));
+        assertTrue(unexposedTypes.contains(HIDDEN_TASK_TYPE));
+        assertFalse(unexposedTypes.contains(EXPOSED_TASK_TYPE));
+
+        JsonNode actionTagged = body(get(ROUTE + "?tag=ACTION", "allowed"));
+        List<String> actionTypes = new ArrayList<>();
+        actionTagged.forEach(item -> actionTypes.add(item.path("type").asText()));
+        assertEquals(List.of(EXPOSED_TASK_TYPE, HIDDEN_TASK_TYPE), actionTypes);
+
+        JsonNode combined = body(get(ROUTE + "?category=tasks&exposed=true&tag=NoTiFy", "allowed"));
+        assertEquals(1, combined.size());
+        assertEquals(EXPOSED_TASK_TYPE, combined.get(0).path("type").asText());
+
+        assertEquals(0, body(get(ROUTE + "?tag=non-existent-tag", "allowed")).size());
+
+        JsonNode logDetailMeta = body(get(ROUTE + "/" + LOG_TYPE, "allowed")).path("metadata");
+        assertFalse(logDetailMeta.path("exposed").asBoolean());
+        assertEquals(List.of(), toStringList(logDetailMeta.path("tags")));
+        assertTrue(logDetailMeta.path("id").isMissingNode());
+        assertTrue(logDetailMeta.path("subGroupTitle").isMissingNode());
+
+        JsonNode httpDetailMeta = body(get(ROUTE + "/" + HTTP_REQUEST_TYPE, "allowed")).path("metadata");
+        assertFalse(httpDetailMeta.path("exposed").asBoolean());
+        assertEquals(List.of(), toStringList(httpDetailMeta.path("tags")));
+        assertEquals("HTTP", httpDetailMeta.path("subGroupTitle").asText());
+
+        JsonNode exposedDetailMeta = body(get(ROUTE + "/" + EXPOSED_TASK_TYPE, "allowed")).path("metadata");
+        assertTrue(exposedDetailMeta.path("exposed").asBoolean());
+        assertEquals(List.of("notify", "action"), toStringList(exposedDetailMeta.path("tags")));
+        assertEquals("exposedcatalog", exposedDetailMeta.path("id").asText());
+        assertEquals("Sample Catalog", exposedDetailMeta.path("subGroupTitle").asText());
     }
 
     @Test
@@ -139,6 +212,19 @@ class PluginControllerTest {
         assertEquals(200, response.statusCode(), response::body);
         assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith("application/json"));
         return JacksonMapper.ofJson().readTree(response.body());
+    }
+
+    /**
+     * 将 JSON 数组节点转换为字符串列表，用于断言元数据中的标签内容与顺序。
+     *
+     * @param arrayNode 待转换的 JSON 节点
+     * @return 按数组顺序提取的字符串列表
+     */
+    private static List<String> toStringList(JsonNode arrayNode) {
+        assertTrue(arrayNode.isArray());
+        List<String> values = new ArrayList<>();
+        arrayNode.forEach(node -> values.add(node.asText()));
+        return values;
     }
 
     private static void assertSchemaRefsResolve(JsonNode schema, JsonNode node) {
