@@ -90,8 +90,10 @@ class FileSerdeTest {
     void readAll_fromEmptySource() throws IOException {
         final Path inputTempFilePath = createTempFile();
 
-        final List<Object> outputValues = FileSerde.readAll(Files.newBufferedReader(inputTempFilePath)).collectList().block();
-        assertThat(outputValues).isEmpty();
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(inputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<Object> outputValues = FileSerde.readAll(inputStream).collectList().block();
+            assertThat(outputValues).isEmpty();
+        }
     }
 
     @Test
@@ -101,10 +103,12 @@ class FileSerdeTest {
         final List<String> inputLines = List.of("{id:1,value:\"value1\"}");
         Files.write(inputTempFilePath, inputLines);
 
-        final List<SimpleEntry> outputValues = FileSerde.readAll(Files.newBufferedReader(inputTempFilePath), new TypeReference<SimpleEntry>() {
-        }).collectList().block();
-        assertThat(outputValues).hasSize(1);
-        assertThat(outputValues.getFirst()).isEqualTo(new SimpleEntry(1, "value1"));
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(inputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<SimpleEntry> outputValues = FileSerde.readAll(inputStream, new TypeReference<SimpleEntry>() {
+            }).collectList().block();
+            assertThat(outputValues).hasSize(1);
+            assertThat(outputValues.getFirst()).isEqualTo(new SimpleEntry(1, "value1"));
+        }
     }
 
     @Test
@@ -114,20 +118,24 @@ class FileSerdeTest {
         final List<String> inputLines = List.of("{id:1,value:\"value1\"}", "{id:2,value:\"value2\"}", "{id:3,value:\"value3\"}");
         Files.write(inputTempFilePath, inputLines);
 
-        final List<SimpleEntry> outputValues = FileSerde.readAll(Files.newBufferedReader(inputTempFilePath), new TypeReference<SimpleEntry>() {
-        }).collectList().block();
-        assertThat(outputValues).hasSize(3);
-        assertThat(outputValues.getFirst()).isEqualTo(new SimpleEntry(1, "value1"));
-        assertThat(outputValues.get(1)).isEqualTo(new SimpleEntry(2, "value2"));
-        assertThat(outputValues.get(2)).isEqualTo(new SimpleEntry(3, "value3"));
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(inputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<SimpleEntry> outputValues = FileSerde.readAll(inputStream, new TypeReference<SimpleEntry>() {
+            }).collectList().block();
+            assertThat(outputValues).hasSize(3);
+            assertThat(outputValues.getFirst()).isEqualTo(new SimpleEntry(1, "value1"));
+            assertThat(outputValues.get(1)).isEqualTo(new SimpleEntry(2, "value2"));
+            assertThat(outputValues.get(2)).isEqualTo(new SimpleEntry(3, "value3"));
+        }
     }
 
     @Test
     void writeAll_fromEmptySource() throws IOException {
         final Path outputTempFilePath = createTempFile();
 
-        final Long outputCount = FileSerde.writeAll(Files.newBufferedWriter(outputTempFilePath), Flux.empty()).block();
-        assertThat(outputCount).isEqualTo(0L);
+        try (OutputStream outputStream = new BufferedOutputStream(Files.newOutputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final Long outputCount = FileSerde.writeAll(outputStream, Flux.empty()).block();
+            assertThat(outputCount).isEqualTo(0L);
+        }
     }
 
     @Test
@@ -135,12 +143,15 @@ class FileSerdeTest {
         final Path outputTempFilePath = createTempFile();
 
         final List<SimpleEntry> inputValues = List.of(new SimpleEntry(1, "value1"));
-        final Long outputCount = FileSerde.writeAll(Files.newBufferedWriter(outputTempFilePath), Flux.fromIterable(inputValues)).block();
-        assertThat(outputCount).isEqualTo(1L);
+        try (OutputStream outputStream = new BufferedOutputStream(Files.newOutputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final Long outputCount = FileSerde.writeAll(outputStream, Flux.fromIterable(inputValues)).block();
+            assertThat(outputCount).isEqualTo(1L);
+        }
 
-        final List<String> outputLines = Files.readAllLines(outputTempFilePath);
-        assertThat(outputLines).hasSize(1);
-        assertThat(outputLines.getFirst()).isEqualTo("{id:1,value:\"value1\"}");
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<SimpleEntry> outputValues = FileSerde.readAll(inputStream, SimpleEntry.class).collectList().block();
+            assertThat(outputValues).containsExactly(new SimpleEntry(1, "value1"));
+        }
     }
 
     @Test
@@ -148,14 +159,15 @@ class FileSerdeTest {
         final Path outputTempFilePath = createTempFile();
 
         final List<SimpleEntry> inputValues = List.of(new SimpleEntry(1, "value1"), new SimpleEntry(2, "value2"), new SimpleEntry(3, "value3"));
-        final Long outputCount = FileSerde.writeAll(Files.newBufferedWriter(outputTempFilePath), Flux.fromIterable(inputValues)).block();
-        assertThat(outputCount).isEqualTo(3L);
+        try (OutputStream outputStream = new BufferedOutputStream(Files.newOutputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final Long outputCount = FileSerde.writeAll(outputStream, Flux.fromIterable(inputValues)).block();
+            assertThat(outputCount).isEqualTo(3L);
+        }
 
-        final List<String> outputLines = Files.readAllLines(outputTempFilePath);
-        assertThat(outputLines).hasSize(3);
-        assertThat(outputLines.getFirst()).isEqualTo("{id:1,value:\"value1\"}");
-        assertThat(outputLines.get(1)).isEqualTo("{id:2,value:\"value2\"}");
-        assertThat(outputLines.get(2)).isEqualTo("{id:3,value:\"value3\"}");
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<SimpleEntry> outputValues = FileSerde.readAll(inputStream, SimpleEntry.class).collectList().block();
+            assertThat(outputValues).containsExactlyElementsOf(inputValues);
+        }
     }
 
     @Test
@@ -166,12 +178,23 @@ class FileSerdeTest {
         final List<String> inputLines = List.of("{id:1,value:\"value1\"}", "{id:2,value:\"value2\"}", "{id:3,value:\"value3\"}");
         Files.write(inputTempFilePath, inputLines);
 
-        final Flux<Object> inputFlux = FileSerde.readAll(Files.newBufferedReader(inputTempFilePath));
-        final Long outputCount = FileSerde.writeAll(Files.newBufferedWriter(outputTempFilePath), inputFlux).block();
-        assertThat(outputCount).isEqualTo(3L);
+        try (
+            InputStream inputStream = new BufferedInputStream(Files.newInputStream(inputTempFilePath), FileSerde.BUFFER_SIZE);
+            OutputStream outputStream = new BufferedOutputStream(Files.newOutputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)
+        ) {
+            final Flux<Object> inputFlux = FileSerde.readAll(inputStream);
+            final Long outputCount = FileSerde.writeAll(outputStream, inputFlux).block();
+            assertThat(outputCount).isEqualTo(3L);
+        }
 
-        final List<String> outputLines = Files.readAllLines(outputTempFilePath);
-        assertThat(outputLines).isEqualTo(inputLines);
+        try (InputStream verifyStream = new BufferedInputStream(Files.newInputStream(outputTempFilePath), FileSerde.BUFFER_SIZE)) {
+            final List<SimpleEntry> outputValues = FileSerde.readAll(verifyStream, SimpleEntry.class).collectList().block();
+            assertThat(outputValues).containsExactly(
+                new SimpleEntry(1, "value1"),
+                new SimpleEntry(2, "value2"),
+                new SimpleEntry(3, "value3")
+            );
+        }
     }
 
     @SuppressWarnings("unchecked")

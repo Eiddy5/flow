@@ -35,7 +35,10 @@ public class ObjectMapperFactory {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .serializationInclusion(JsonInclude.Include.NON_NULL)
+            .defaultPropertyInclusion(JsonInclude.Value.construct(
+                JsonInclude.Include.NON_NULL,
+                JsonInclude.Include.NON_NULL
+            ))
             .build();
     }
 }

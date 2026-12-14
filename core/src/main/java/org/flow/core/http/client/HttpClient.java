@@ -36,8 +36,9 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
+import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
-import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory;
+import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHeaders;
@@ -208,7 +209,7 @@ public class HttpClient implements Closeable {
         // ssl
         if (this.configuration.getSsl() != null) {
             if (this.configuration.getSsl().getInsecureTrustAllCertificates() != null) {
-                connectionManagerBuilder.setSSLSocketFactory(this.selfSignedConnectionSocketFactory());
+                connectionManagerBuilder.setTlsSocketStrategy(this.selfSignedTlsSocketStrategy());
             }
         }
 
@@ -245,14 +246,23 @@ public class HttpClient implements Closeable {
         return client;
     }
 
-    private SSLConnectionSocketFactory selfSignedConnectionSocketFactory() {
+    /**
+     * 构造信任所有证书并跳过主机名校验的经典 TLS 套接字策略。
+     *
+     * @return 用于 HttpClient 连接池管理器的 {@link TlsSocketStrategy}
+     * @throws IllegalArgumentException 当初始化 {@link SSLContext} 失败时抛出
+     */
+    private TlsSocketStrategy selfSignedTlsSocketStrategy() {
         try {
             SSLContext sslContext = SSLContexts
                 .custom()
                 .loadTrustMaterial(null, (chain, authType) -> true)
                 .build();
 
-            return new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
+            return ClientTlsStrategyBuilder.create()
+                .setSslContext(sslContext)
+                .setHostnameVerifier(NoopHostnameVerifier.INSTANCE)
+                .buildClassic();
         } catch (NoSuchAlgorithmException | KeyStoreException | KeyManagementException e) {
             throw new IllegalArgumentException(e);
         }
