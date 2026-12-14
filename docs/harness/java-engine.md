@@ -26,7 +26,7 @@ JDBC 模块自动提供最低优先级默认值：`jooq.send-event=false`、
 ```groovy
 // 调用工程的 build.gradle（只需单一依赖，同时包含引擎、HTTP 插件查询路由与自定义 @Plugin 自动发现）
 dependencies {
-    implementation 'org.flow:flow:2.0.6'
+    implementation 'org.flow:flow:2.0.7'
 }
 ```
 
