@@ -99,8 +99,9 @@ flow:
   server:
     service:
       purge:
-        initial-delay: PT1H
-        fixed-delay: P1D
+        initial-delay: ${FLOW_SERVER_PURGE_INITIAL_DELAY:PT1H}
+        fixed-delay: ${FLOW_SERVER_PURGE_FIXED_DELAY:P1D}
+        retention: ${FLOW_SERVER_PURGE_RETENTION:P30D}
 ```
 
 首次部署时，宿主调用 `PostgresSchema.initialize()`，然后启动 FlowEngine。初始化使用

@@ -81,7 +81,23 @@ public record ServerConfig(
 
         @ConfigurationProperties("purge")
         public record Purge(
+            @Bindable(defaultValue = "P30D")
             @Nullable Duration retention) {
+
+            public static final Duration DEFAULT_RETENTION = Duration.ofDays(30);
+
+            /**
+             * 返回清理空服务实例时使用的保留时长。调用方读取该值时总能获得非空时长；
+             * 未配置或显式传入 {@code null} 时返回默认值 {@link #DEFAULT_RETENTION}（30 天）。
+             *
+             * @return 非空的保留时长；配置值为 {@code null} 时返回 30 天
+             */
+            @Override
+            public Duration retention() {
+                return Optional
+                    .ofNullable(retention)
+                    .orElse(DEFAULT_RETENTION);
+            }
         }
     }
 }
