@@ -116,9 +116,10 @@ public class DefaultServiceLivenessCoordinator extends AbstractServiceLivenessTa
         this.executionStateStore = executionStateStore;
         this.triggerEventQueue = triggerEventQueue;
         this.metricRegistry = metricRegistry;
-        this.purgeRetention = serverConfig.service() != null && serverConfig.service().purge() != null
-            ? serverConfig.service().purge().retention()
-            : null;
+        this.purgeRetention = Optional.ofNullable(serverConfig.service())
+            .map(ServerConfig.Service::purge)
+            .map(ServerConfig.Service.Purge::retention)
+            .orElse(ServerConfig.Service.Purge.DEFAULT_RETENTION);
         this.vNodeController = vNodeController;
         this.serviceResourceReleasers = serviceResourceReleasers;
     }
@@ -276,7 +277,16 @@ public class DefaultServiceLivenessCoordinator extends AbstractServiceLivenessTa
         });
     }
 
-    @Scheduled(initialDelay = "${flow.server.service.purge.initial-delay}", fixedDelay = "${flow.server.service.purge.fixed-delay}")
+    /**
+     * 定时清理已处于空/非活跃状态且超过保留时长的服务实例记录。
+     * 首次延迟和固定间隔分别由 {@code flow.server.service.purge.initial-delay}（默认 {@code PT1H}）
+     * 与 {@code flow.server.service.purge.fixed-delay}（默认 {@code P1D}）控制，保留时长由
+     * {@code flow.server.service.purge.retention}（默认 {@code P30D}）控制。
+     */
+    @Scheduled(
+        initialDelay = "${flow.server.service.purge.initial-delay:PT1H}",
+        fixedDelay = "${flow.server.service.purge.fixed-delay:P1D}"
+    )
     public void purgeEmptyInstances() {
         int purged = serviceInstanceRepository.purgeEmptyInstances(Instant.now().minus(purgeRetention));
         log.info("Purged {} service instances", purged);
