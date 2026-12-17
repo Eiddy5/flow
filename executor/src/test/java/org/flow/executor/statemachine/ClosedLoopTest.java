@@ -5,14 +5,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 import org.flow.core.models.executions.Execution;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.executor.command.SessionCommand;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.flows.State;
+import org.flow.core.models.tasks.retrys.Constant;
 import org.flow.core.runners.ExecutionEvent;
 import org.flow.core.runners.ExecutionEventType;
 import org.flow.core.runners.WorkerJobEvent;
@@ -21,11 +25,14 @@ import org.flow.core.serializers.JacksonMapper;
 import org.flow.executor.testkit.Executions;
 import org.flow.executor.testkit.ExecutorTestHarness;
 import org.flow.executor.testkit.Flows;
+import org.flow.executor.testkit.Results;
 import org.flow.executor.testkit.ScriptedWorker;
 import org.flow.executor.testkit.Trace;
+import org.flow.plugin.core.flow.Loop;
 import org.flow.plugin.core.flow.Parallel;
 import org.flow.plugin.core.flow.Pause;
 import org.flow.plugin.core.flow.Sequential;
+import org.flow.plugin.core.flow.Subflow;
 import org.paas.session.Session;
 import org.paas.session.User;
 
@@ -455,5 +462,413 @@ class ClosedLoopTest {
         harness.executionService().resume(session, execution.getId(), pSib.getId(), Map.of());
         harness.run(List.of(), worker);
         assertThat(harness).hasExecutionInState(execution, State.Type.SUCCESS);
+    }
+
+    /**
+     * 构造指定租户与操作者的测试会话，供各并行等待与终止回归测试调用。
+     *
+     * @param tenantId 租户标识，不能为 {@code null}
+     * @param actorId 操作者标识，不能为 {@code null}
+     * @return 包含对应用户的 {@link Session} 实例
+     */
+    private static Session<User> sessionFor(String tenantId, String actorId) {
+        var user = new User();
+        user.setId(actorId);
+        user.setCompanyId(tenantId);
+        var session = new Session<User>();
+        session.setUser(user);
+        return session;
+    }
+
+    /**
+     * 验证竞态窗口：分支 1 已进入 PAUSED、分支 2 的 Pause 仍处于 RUNNING（尚未进入 PAUSED）时收到 kill，
+     * 外层执行不得被分支 2 反写回 PAUSED、不得派发分支 2 的 onPause，且全树最终收敛为 KILLED。
+     *
+     * @throws Exception 当调用终止入口失败时抛出
+     */
+    @Test
+    void killsParallelExecutionEvenWhenSiblingPauseIsStillRunning() throws Exception {
+        var p1 = Pause.builder().id("p1").type(Pause.class.getName()).onPause(Flows.log("e1")).build();
+        var b2 = Sequential.builder()
+            .id("b2")
+            .type(Sequential.class.getName())
+            .tasks(List.of(Pause.builder().id("p2").type(Pause.class.getName()).onPause(Flows.log("e2")).build()))
+            .build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(p1, b2)).build();
+        var flow = Flows.of(par, Flows.log("done"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.step(execution);
+        boolean hitWindow = false;
+        for (int i = 0; i < 30; i++) {
+            Execution cur = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+            if (cur != null && cur.getTaskRunList() != null) {
+                boolean p1Paused = cur.getTaskRunList().stream().anyMatch(tr -> "p1".equals(tr.getTaskId()) && tr.getState().isPaused());
+                boolean p2Running = cur.getTaskRunList().stream().anyMatch(tr -> "p2".equals(tr.getTaskId()) && tr.getState().getCurrent() == State.Type.RUNNING);
+                if (p1Paused && p2Running) {
+                    harness.executionService().kill(sessionFor(flow.getTenantId(), "approver"), execution.getId());
+                    hitWindow = true;
+                    break;
+                }
+            }
+            if (!harness.deliverNextExecutionEvent()) {
+                break;
+            }
+        }
+        assertThat(hitWindow).as("应命中 p1=PAUSED 且 p2=RUNNING 的竞态窗口").isTrue();
+
+        // 优先投递终止消息，确保在 p2 进入 PAUSED 之前执行实例先转入 KILLING
+        while (harness.deliverNextKill()) {
+            // drain kill events first
+        }
+        harness.run(List.of(), worker);
+
+        assertThat(harness).hasExecutionInState(execution, State.Type.KILLED);
+        Execution killed = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(killed.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+        assertThat(killed.getTaskRunList())
+            .as("KILLING 阶段不得再派发未暂停分支 p2 的 onPause")
+            .noneMatch(tr -> "e2".equals(tr.getTaskId()));
+        assertThat(killed.getTaskRunList()).noneMatch(tr -> "done".equals(tr.getTaskId()));
+    }
+
+    /**
+     * 验证外层执行直接处于 KILLING（例如 KillSwitch 或异常回退）且仍存在 PAUSED 任务时，
+     * 执行器能够自愈终止残留的 PAUSED 任务并将整棵执行树收敛为 KILLED。
+     */
+    @Test
+    void convergesKillingExecutionWithRemainingPausedTaskRuns() {
+        var par = Parallel.builder()
+            .id("par")
+            .type(Parallel.class.getName())
+            .tasks(List.of(
+                Pause.builder().id("p1").type(Pause.class.getName()).build(),
+                Pause.builder().id("p2").type(Pause.class.getName()).build()
+            ))
+            .build();
+        var flow = Flows.of(par, Flows.log("done"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.run(execution, worker);
+        Execution paused = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        Execution killing = paused.withState(State.Type.KILLING);
+        harness.executionStateStore().save(killing);
+
+        harness.run(List.of(new ExecutionEvent(killing, ExecutionEventType.UPDATED)), worker);
+
+        assertThat(harness).hasExecutionInState(execution, State.Type.KILLED);
+        Execution actual = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(actual.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+    }
+
+    /**
+     * 验证并行分支中带 errors 且带 onPause 的 Pause 任务在收到 kill 后不会陷入 KILLING 死循环，
+     * 能够正常收敛为 KILLED。
+     *
+     * @throws Exception 当调用终止入口失败时抛出
+     */
+    @Test
+    void killsParallelPauseWithErrorsAndOnPauseWithoutSpinning() throws Exception {
+        var p1 = Pause.builder()
+            .id("p1")
+            .type(Pause.class.getName())
+            .onPause(Flows.log("e1"))
+            .errors(List.of(Flows.log("err1")))
+            .build();
+        var p2 = Pause.builder()
+            .id("p2")
+            .type(Pause.class.getName())
+            .onPause(Flows.log("e2"))
+            ._finally(List.of(Flows.log("fin2")))
+            .build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(p1, p2)).build();
+        var flow = Flows.of(par, Flows.log("done"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.run(execution, worker);
+        harness.executionService().kill(sessionFor(flow.getTenantId(), "approver"), execution.getId());
+        harness.run(List.of(), worker);
+
+        assertThat(harness).hasExecutionInState(execution, State.Type.KILLED);
+        Execution actual = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(actual.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+        assertThat(actual.getTaskRunList()).noneMatch(tr -> "err1".equals(tr.getTaskId()) || "fin2".equals(tr.getTaskId()) || "done".equals(tr.getTaskId()));
+    }
+
+    /**
+     * 验证无尾任务的 Parallel 中一侧已 PAUSED、另一侧仍有在途 WorkerTask 时发起 kill：
+     * 在途任务回报前外层与父 Parallel 保持 KILLING 不提前终结，待在途任务结束后全树统一收敛为 KILLED。
+     *
+     * @throws Exception 当调用终止入口失败时抛出
+     */
+    @Test
+    void waitsForInFlightSiblingBeforeTerminatingParallelExecution() throws Exception {
+        var b1 = Sequential.builder()
+            .id("b1")
+            .type(Sequential.class.getName())
+            .tasks(List.of(Pause.builder().id("p1").type(Pause.class.getName()).build(), Flows.log("after1")))
+            .build();
+        var b2 = Sequential.builder()
+            .id("b2")
+            .type(Sequential.class.getName())
+            .tasks(List.of(Flows.log("slow_b"), Pause.builder().id("p2").type(Pause.class.getName()).build()))
+            .build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(b1, b2)).build();
+        var flow = Flows.of(par);
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+
+        harness.step(execution);
+        while (harness.deliverNextExecutionEvent()) {
+            // drain until p1=PAUSED and slow_b=SUBMITTED
+        }
+
+        harness.executionService().kill(sessionFor(flow.getTenantId(), "approver"), execution.getId());
+        while (harness.deliverNextKill() || harness.deliverNextExecutionEvent()) {
+            // drain executor steps before worker answers slow_b
+        }
+
+        Execution mid = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(mid.getState().getCurrent()).as("在途任务未结束前外层必须保持 KILLING").isEqualTo(State.Type.KILLING);
+        assertThat(mid.getTaskRunList())
+            .filteredOn(tr -> "par".equals(tr.getTaskId()))
+            .extracting(tr -> tr.getState().getCurrent())
+            .containsExactly(State.Type.KILLING);
+
+        harness.run(List.of(), ScriptedWorker.killedFor(execution, T0));
+        assertThat(harness).hasExecutionInState(execution, State.Type.KILLED);
+        Execution finalExec = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(finalExec.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+    }
+
+    /**
+     * 验证无尾任务的 Parallel 并行执行两个暂停中的 Subflow 时，第一个子流程先终止回报 KILLED 后，
+     * 父 Parallel 与外层执行保持 KILLING，待全部子流程终止后才统一收敛为 KILLED。
+     *
+     * @throws Exception 当调用终止入口失败时抛出
+     */
+    @Test
+    void waitsForAllSubflowsBeforeTerminatingParallelExecution() throws Exception {
+        var childFlow = Flows.of(Pause.builder().id("sub_pause").type(Pause.class.getName()).build())
+            .toBuilder()
+            .id("approval_subflow")
+            .build();
+        harness.registerFlow(childFlow);
+
+        var subA = Subflow.builder().id("sub_a").type(Subflow.class.getName()).flowId("approval_subflow").wait(true).build();
+        var subB = Subflow.builder().id("sub_b").type(Subflow.class.getName()).flowId("approval_subflow").wait(true).build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(subA, subB)).build();
+        var parentFlow = Flows.of(par);
+        harness.registerFlow(parentFlow);
+        var parentExec = Executions.created(parentFlow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.run(parentExec, worker);
+
+        harness.executionService().kill(sessionFor(parentFlow.getTenantId(), "approver"), parentExec.getId());
+        // 仅消费父 kill（派发两个子 kill）、忽略 EXECUTED、消费第一个子 kill
+        assertThat(harness.deliverNextKill()).isTrue();
+        assertThat(harness.deliverNextKill()).isTrue();
+        assertThat(harness.deliverNextKill()).isTrue();
+        while (harness.deliverNextExecutionEvent() || harness.deliverNextSubflowEnd() || harness.deliverNextSubflowResult()) {
+            // drain first subflow termination before second subflow is killed
+        }
+
+        Execution midParent = harness.executionStateStore().findByIdWithoutAcl(parentExec.getId());
+        assertThat(midParent.getState().getCurrent()).as("仍有子流程在途时父执行必须保持 KILLING").isEqualTo(State.Type.KILLING);
+
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(parentExec, State.Type.KILLED);
+        Execution finalParent = harness.executionStateStore().findByIdWithoutAcl(parentExec.getId());
+        assertThat(finalParent.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+    }
+
+    /**
+     * 验证并行分支中一侧处于 PAUSED、另一侧恢复后执行失败触发 onChildFailure=FAIL 时，
+     * 外层执行不会永久冻结在 PAUSED，而是切出暂停态、执行流程级 finally 兜底并收敛为 FAILED。
+     *
+     * @throws Exception 当调用恢复入口失败时抛出
+     */
+    @Test
+    void convergesToFailedWhenParallelBranchFailsWhileSiblingIsPaused() throws Exception {
+        var b1 = Pause.builder().id("p1").type(Pause.class.getName()).onPause(Flows.log("e1")).build();
+        var b2 = Sequential.builder()
+            .id("b2")
+            .type(Sequential.class.getName())
+            .tasks(List.of(
+                Pause.builder().id("p2").type(Pause.class.getName()).onPause(Flows.log("e2")).build(),
+                Flows.log("reject_fail")
+            ))
+            .build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(b1, b2)).build();
+        var flow = Flows.of(par, Flows.log("done"))
+            .toBuilder()
+            ._finally(List.of(Flows.log("cleanup_finally")))
+            .build();
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        ScriptedWorker worker = task -> "reject_fail".equals(task.getTaskRun().getTaskId())
+            ? Results.failed(task, T0)
+            : Results.success(task, T0);
+
+        harness.run(execution, worker);
+        Execution paused = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        TaskRun p2 = paused.getTaskRunList().stream().filter(tr -> "p2".equals(tr.getTaskId())).findFirst().orElseThrow();
+
+        harness.executionService().resume(sessionFor(flow.getTenantId(), "approver"), execution.getId(), p2.getId(), Map.of());
+        harness.run(List.of(), worker);
+
+        assertThat(harness).hasExecutionInState(execution, State.Type.FAILED);
+        Execution failed = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        assertThat(failed.getTaskRunList()).allMatch(tr -> tr.getState().isTerminated());
+        assertThat(failed.getTaskRunList())
+            .filteredOn(tr -> "cleanup_finally".equals(tr.getTaskId()))
+            .extracting(tr -> tr.getState().getCurrent())
+            .containsExactly(State.Type.SUCCESS);
+        assertThat(failed.getTaskRunList()).noneMatch(tr -> "done".equals(tr.getTaskId()));
+    }
+
+    /**
+     * 验证多个并行 Pause 进入等待时每个暂停节点均触发 PausedTaskNotifier，且在并行兄弟分支触发任务重试期间
+     * 外层状态保持 PAUSED 不被覆写，全部完成后正常收敛为 SUCCESS。
+     *
+     * @throws Exception 当调用恢复入口失败时抛出
+     */
+    @Test
+    void notifiesEveryParallelPausedTaskAndPreservesPausedStateDuringSiblingRetry() throws Exception {
+        var flakyTask = org.flow.plugin.core.log.Log.builder()
+            .id("flaky_step")
+            .type(org.flow.plugin.core.log.Log.class.getName())
+            .message("flaky_step")
+            .retry(Constant.builder().type("constant").interval(Duration.ofSeconds(1)).maxAttempts(2).build())
+            .build();
+        var b1 = Pause.builder().id("p1").type(Pause.class.getName()).build();
+        var b2 = Sequential.builder()
+            .id("b2")
+            .type(Sequential.class.getName())
+            .tasks(List.of(
+                Pause.builder().id("p2").type(Pause.class.getName()).build(),
+                flakyTask
+            ))
+            .build();
+        var par = Parallel.builder().id("par").type(Parallel.class.getName()).tasks(List.of(b1, b2)).build();
+        var flow = Flows.of(par, Flows.log("done"));
+        harness.registerFlow(flow);
+        var execution = Executions.created(flow);
+        AtomicInteger flakyAttempts = new AtomicInteger(0);
+        ScriptedWorker worker = task -> {
+            if ("flaky_step".equals(task.getTaskRun().getTaskId()) && flakyAttempts.incrementAndGet() == 1) {
+                return Results.failed(task, T0);
+            }
+            return Results.success(task, T0);
+        };
+
+        harness.clock().set(T0);
+        harness.run(execution, worker);
+
+        ArgumentCaptor<TaskRun> notifiedCaptor = ArgumentCaptor.forClass(TaskRun.class);
+        Mockito.verify(harness.pausedTaskNotifier(), Mockito.times(2))
+            .taskPaused(Mockito.any(), Mockito.any(), notifiedCaptor.capture(), Mockito.any());
+        assertThat(notifiedCaptor.getAllValues())
+            .extracting(TaskRun::getTaskId)
+            .containsExactlyInAnyOrder("p1", "p2");
+
+        Execution paused = harness.executionStateStore().findByIdWithoutAcl(execution.getId());
+        TaskRun p1 = paused.getTaskRunList().stream().filter(tr -> "p1".equals(tr.getTaskId())).findFirst().orElseThrow();
+        TaskRun p2 = paused.getTaskRunList().stream().filter(tr -> "p2".equals(tr.getTaskId())).findFirst().orElseThrow();
+
+        // 恢复 p2 -> flaky_step 首次失败进入 RETRYING -> 外层必须仍保持 PAUSED（因 p1 还在等待）
+        harness.executionService().resume(sessionFor(flow.getTenantId(), "approver"), execution.getId(), p2.getId(), Map.of());
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.PAUSED);
+
+        // 触发重试定时器 -> flaky_step 第 2 次成功，但 p1 仍在 PAUSED，外层依然保持 PAUSED
+        harness.tickExecutionDelays(T0.plusSeconds(5));
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.PAUSED);
+
+        // 恢复 p1 -> 汇聚并完成 done 收敛为 SUCCESS
+        harness.executionService().resume(sessionFor(flow.getTenantId(), "approver"), execution.getId(), p1.getId(), Map.of());
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(execution, State.Type.SUCCESS);
+    }
+
+    /**
+     * 验证并行分支中包含暂停中的 Loop（含与普通 Pause 混用及双 Loop 并行场景）：
+     * 正常逐个恢复能够收敛为 SUCCESS，发起 kill 时外层与 Loop 任务均如实收敛为 KILLED。
+     *
+     * @throws Exception 当调用恢复或终止入口失败时抛出
+     */
+    @Test
+    void convergesParallelLoopPauseOnBothResumeAndKill() throws Exception {
+        // 1. Pause + Loop 混用场景：kill 收敛为 KILLED（不再误报 FAILED 或将 Loop 标为 SUCCESS）
+        var p1 = Pause.builder().id("p1").type(Pause.class.getName()).build();
+        var loopB = Loop.builder()
+            .id("loop_b")
+            .type(Loop.class.getName())
+            .values(List.of("a", "b"))
+            .tasks(List.of(Pause.builder().id("loop_pause").type(Pause.class.getName()).build()))
+            .build();
+        var mixedFlow = Flows.of(
+            Parallel.builder().id("par_mixed").type(Parallel.class.getName()).tasks(List.of(p1, loopB)).build(),
+            Flows.log("done_mixed")
+        );
+        harness.registerFlow(mixedFlow);
+        var mixedExec = Executions.created(mixedFlow);
+        var worker = ScriptedWorker.succeeding(T0);
+
+        harness.run(mixedExec, worker);
+        harness.executionService().kill(sessionFor(mixedFlow.getTenantId(), "approver"), mixedExec.getId());
+        harness.run(List.of(), worker);
+
+        assertThat(harness).hasExecutionInState(mixedExec, State.Type.KILLED);
+        Execution mixedKilled = harness.executionStateStore().findByIdWithoutAcl(mixedExec.getId());
+        assertThat(mixedKilled.getTaskRunList())
+            .filteredOn(tr -> "loop_b".equals(tr.getTaskId()) || "p1".equals(tr.getTaskId()) || "par_mixed".equals(tr.getTaskId()))
+            .extracting(tr -> tr.getState().getCurrent())
+            .containsOnly(State.Type.KILLED);
+
+        // 2. 双 Loop 暂停场景：kill 同样收敛为 KILLED
+        var loop1 = Loop.builder()
+            .id("loop_1")
+            .type(Loop.class.getName())
+            .values(List.of("x"))
+            .tasks(List.of(Pause.builder().id("lp1").type(Pause.class.getName()).build()))
+            .build();
+        var loop2 = Loop.builder()
+            .id("loop_2")
+            .type(Loop.class.getName())
+            .values(List.of("y"))
+            .tasks(List.of(Pause.builder().id("lp2").type(Pause.class.getName()).build()))
+            .build();
+        var dualLoopFlow = Flows.of(
+            Parallel.builder().id("par_loops").type(Parallel.class.getName()).tasks(List.of(loop1, loop2)).build(),
+            Flows.log("done_loops")
+        );
+        harness.registerFlow(dualLoopFlow);
+        var dualKillExec = Executions.created(dualLoopFlow);
+        harness.run(dualKillExec, worker);
+        harness.executionService().kill(sessionFor(dualLoopFlow.getTenantId(), "approver"), dualKillExec.getId());
+        harness.run(List.of(), worker);
+        assertThat(harness).hasExecutionInState(dualKillExec, State.Type.KILLED);
+
+        // 3. 双 Loop 暂停正常逐个恢复：外层不因首个 Loop 恢复而误打成 FAILED，最终收敛为 SUCCESS
+        var dualResumeExec = Executions.created(dualLoopFlow);
+        harness.run(dualResumeExec, worker);
+        List<Execution> loopSubs = harness.executionStateStore().all().stream()
+            .filter(e -> dualResumeExec.getId().equals(e.getParentId()))
+            .toList();
+        assertThat(loopSubs).hasSize(2);
+        for (Execution sub : loopSubs) {
+            harness.executionService().resume(sessionFor(dualLoopFlow.getTenantId(), "approver"), sub.getId(), Map.of());
+            harness.run(List.of(), worker);
+        }
+        assertThat(harness).hasExecutionInState(dualResumeExec, State.Type.SUCCESS);
     }
 }

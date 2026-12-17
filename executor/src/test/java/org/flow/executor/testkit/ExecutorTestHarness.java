@@ -149,6 +149,7 @@ public final class ExecutorTestHarness {
     private final FlowTriggerService flowTriggerService;
     private final MultipleConditionStateStore multipleConditionStateStore;
     private final ExecutionService executionService;
+    private final PausedTaskNotifier pausedTaskNotifier;
     private final KitRunContextFactory runContextFactory;
     private final MutableClock clock;
 
@@ -257,9 +258,29 @@ public final class ExecutorTestHarness {
                 .filter(execution -> tenantId.equals(execution.getTenantId()));
         });
         Mockito.when(executionRepository.findAllByTriggerExecutionId(Mockito.any(), Mockito.anyString()))
-            .thenReturn(reactor.core.publisher.Flux.empty());
+            .thenAnswer(invocation -> {
+                String tenantId = invocation.getArgument(0);
+                String triggerExecutionId = invocation.getArgument(1);
+                List<Execution> matched = executionStateStore.all().stream()
+                    .filter(execution -> tenantId == null || tenantId.equals(execution.getTenantId()))
+                    .filter(execution -> execution.getTrigger() != null
+                        && execution.getTrigger().getVariables() != null
+                        && triggerExecutionId.equals(execution.getTrigger().getVariables().get("executionId")))
+                    .toList();
+                return reactor.core.publisher.Flux.fromIterable(matched);
+            });
         Mockito.when(executionRepository.findLoopSubExecutions(Mockito.any(), Mockito.anyString(), Mockito.any()))
-            .thenReturn(List.of());
+            .thenAnswer(invocation -> {
+                String tenantId = invocation.getArgument(0);
+                String parentExecutionId = invocation.getArgument(1);
+                String taskId = invocation.getArgument(2);
+                return executionStateStore.all().stream()
+                    .filter(execution -> tenantId == null || tenantId.equals(execution.getTenantId()))
+                    .filter(execution -> execution.getKind() == org.flow.core.models.executions.ExecutionKind.LOOP
+                        && parentExecutionId.equals(execution.getParentId())
+                        && (taskId == null || (execution.getLoopRun() != null && taskId.equals(execution.getLoopRun().taskId()))))
+                    .toList();
+            });
         // a spy so tests can stub the methods that reach for other services while the rest stays real
         this.executionService = Mockito.spy(
             new ExecutionService(
@@ -293,6 +314,7 @@ public final class ExecutorTestHarness {
         this.flowTriggerService = Mockito.mock(FlowTriggerService.class);
         this.multipleConditionStateStore = Mockito.mock(MultipleConditionStateStore.class);
 
+        this.pausedTaskNotifier = Mockito.spy(new PausedTaskNotifier.NoopPausedTaskNotifier());
         this.executorService = new ExecutorService(
             runContextFactory,
             metricRegistry,
@@ -307,7 +329,7 @@ public final class ExecutorTestHarness {
             Mockito.mock(RunContextInitializer.class),
             taskOutputService,
             executionOutputService,
-            new PausedTaskNotifier.NoopPausedTaskNotifier()
+            pausedTaskNotifier
         );
 
         this.executionEventMessageHandler = new ExecutionEventMessageHandler(
@@ -772,6 +794,67 @@ public final class ExecutorTestHarness {
 
     public ExecutionService executionService() {
         return executionService;
+    }
+
+    /**
+     * 返回测试环境中用于监听任务进入 {@link State.Type#PAUSED} 的通知器替身。
+     *
+     * @return 被 {@link Mockito#spy} 包装的 {@link PausedTaskNotifier}
+     */
+    public PausedTaskNotifier pausedTaskNotifier() {
+        return pausedTaskNotifier;
+    }
+
+    /**
+     * 投递执行事件队列中的下一条待处理消息，用于在测试中精确步进状态机窗口。
+     *
+     * @return 若成功投递一条消息返回 {@code true}，队列为空时返回 {@code false}
+     */
+    public boolean deliverNextExecutionEvent() {
+        if (!executionEventQueue.hasPending()) {
+            return false;
+        }
+        executionEventQueue.deliverNext();
+        return true;
+    }
+
+    /**
+     * 投递终止广播队列中的下一条待处理消息，用于在测试中模拟指定时序的终止事件到达。
+     *
+     * @return 若成功投递一条消息返回 {@code true}，队列为空时返回 {@code false}
+     */
+    public boolean deliverNextKill() {
+        if (!killQueue.hasPending()) {
+            return false;
+        }
+        killQueue.deliverNext();
+        return true;
+    }
+
+    /**
+     * 投递子流程结束队列中的下一条待处理消息，用于控制子流程终态回传顺序。
+     *
+     * @return 若成功投递一条消息返回 {@code true}，队列为空时返回 {@code false}
+     */
+    public boolean deliverNextSubflowEnd() {
+        if (!subflowExecutionEndQueue.hasPending()) {
+            return false;
+        }
+        subflowExecutionEndQueue.deliverNext();
+        return true;
+    }
+
+    /**
+     * 投递子流程结果队列中的下一条待处理消息，用于控制父执行合并子流程结果的时机。
+     *
+     * @return 若成功投递一条消息返回 {@code true}，队列为空时返回 {@code false}
+     */
+    public boolean deliverNextSubflowResult() {
+        if (!subflowExecutionResultQueue.hasPending()) {
+            return false;
+        }
+        subflowExecutionResultQueue.deliverNext();
+        return true;
     }
 
     /**

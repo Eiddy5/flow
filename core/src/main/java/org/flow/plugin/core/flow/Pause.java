@@ -273,9 +273,21 @@ public class Pause extends Task implements FlowableTask<Pause.Output> {
             parentTaskRun.getState().getHistories().stream().noneMatch(history -> history.getState() == State.Type.PAUSED);
     }
 
-    // This method is only called when there are subtasks
+    /**
+     * 解析 {@link Pause} 任务当前应流转的目标状态；执行已处于 {@link State.Type#KILLING} 时不再转入
+     * {@link State.Type#PAUSED}，返回空结果交由执行器终止链路收敛。
+     *
+     * @param runContext 当前任务的运行上下文，不能为 {@code null}
+     * @param execution 所属执行实例，不能为 {@code null}
+     * @param parentTaskRun 当前 {@link Pause} 对应的任务运行记录，不能为 {@code null}
+     * @return 解析出的目标状态；尚无状态变更或处于终止阶段时返回空 {@link Optional}
+     * @throws IllegalVariableEvaluationException 渲染相关属性或读取上下文变量失败时抛出
+     */
     @Override
     public Optional<State.Type> resolveState(RunContext runContext, Execution execution, TaskRun parentTaskRun) throws IllegalVariableEvaluationException {
+        if (execution.getState().getCurrent() == State.Type.KILLING) {
+            return Optional.empty();
+        }
         if (this.needPause(parentTaskRun)) {
             return Optional.of(State.Type.PAUSED);
         }

@@ -54,4 +54,13 @@ public class InMemoryExecutionStateStore implements ExecutionStateStore {
     public void save(Execution execution) {
         executions.put(execution.getId(), execution);
     }
+
+    /**
+     * 返回当前内存中保存的全部执行快照，供测试替身查询子流程与循环子执行。
+     *
+     * @return 当前所有执行实例的不可变列表
+     */
+    public java.util.List<Execution> all() {
+        return java.util.List.copyOf(executions.values());
+    }
 }
