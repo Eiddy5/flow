@@ -102,18 +102,26 @@ public class ExecutorService {
         this.pausedTaskNotifier = pausedTaskNotifier;
     }
 
+    /**
+     * 推进执行实例单轮状态机周期：依次处理重启、终态收敛、终止兜底、后置任务、Worker 任务与 Flowable 容器，
+     * 并在本轮清除了最后一批任务级 {@link State.Type#PAUSED} 任务时同步将外层执行实例切出 {@link State.Type#PAUSED}。
+     *
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @return 处理后的执行上下文；若发生异常则附带异常信息返回
+     */
     public ExecutorContext process(ExecutorContext executor) {
         // previous failed (flow join can fail), just forward
         if (!executor.canBeProcessed() || executionService.isTerminated(executor.getFlow(), executor.getExecution())) {
             return executor;
         }
 
+        boolean hadPausedTaskRun = hasPausedTaskRun(executor.getExecution());
         long nanos = System.nanoTime();
         try {
             executor = this.handleRestart(executor);
             executor = this.handleEnd(executor);
-            // if killing: kill the task runs no worker will ever answer for — created (not yet started)
-            // and retrying (waiting on the executor's own retry delay, which a kill must not fire)
+            // if killing: kill the task runs no worker will ever answer for — created (not yet started),
+            // retrying (waiting on retry delay), and any remaining non-Loop paused task runs
             executor = this.handleNeverRunnedKilling(executor);
             //then set the execution to killed
             executor = this.handleKilling(executor);
@@ -140,6 +148,9 @@ public class ExecutorService {
 
             // search for flow task
             executor = this.handleExecutableTasks(executor);
+
+            // reconcile outer PAUSED state when the last task-level PAUSED task run left PAUSED in this cycle
+            executor = this.reconcilePausedState(executor, hadPausedTaskRun);
         } catch (Exception e) {
             return executor.withException(e, "process");
         } finally {
@@ -151,6 +162,38 @@ public class ExecutorService {
                 .record(Duration.ofNanos(System.nanoTime() - nanos));
         }
 
+        return executor;
+    }
+
+    /**
+     * 判断执行实例中是否存在处于 {@link State.Type#PAUSED} 状态的任务运行记录。
+     *
+     * @param execution 待检查的执行实例，不能为 {@code null}
+     * @return 至少存在一个 {@link State.Type#PAUSED} 任务时返回 {@code true}，否则返回 {@code false}
+     */
+    private static boolean hasPausedTaskRun(Execution execution) {
+        return ListUtils.emptyOnNull(execution.getTaskRunList())
+            .stream()
+            .anyMatch(t -> t.getState().isPaused());
+    }
+
+    /**
+     * 对齐任务级暂停与外层执行状态：若本轮开始前存在任务级暂停，本轮处理后已无任何 {@link State.Type#PAUSED} 任务，
+     * 且外层执行实例仍停留在 {@link State.Type#PAUSED}，则将其切回 {@link State.Type#RUNNING} 以允许后续正常收敛。
+     *
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @param hadPausedTaskRun 本轮 {@link #process(ExecutorContext)} 开始前是否存在 {@link State.Type#PAUSED} 任务；
+     *                         为 {@code true} 时才执行任务级暂停退出的对齐，为 {@code false} 时直接返回
+     * @return 对齐状态后的执行上下文
+     */
+    private ExecutorContext reconcilePausedState(ExecutorContext executor, boolean hadPausedTaskRun) {
+        if (
+            hadPausedTaskRun
+                && executor.getExecution().getState().isPaused()
+                && !hasPausedTaskRun(executor.getExecution())
+        ) {
+            return executor.withExecution(executor.getExecution().withState(State.Type.RUNNING), "reconcilePausedState");
+        }
         return executor;
     }
 
@@ -188,6 +231,17 @@ public class ExecutorService {
         return executor.withExecution(failedExecutionWithLog.execution(), "exception");
     }
 
+    /**
+     * 计算 Flowable 父任务当前应产生的状态迁移结果；在执行处于 {@link State.Type#KILLING} 时忽略非终态解析结果，
+     * 按父容器作用域收敛全部已创建的子任务并最终将父容器标为 {@link State.Type#KILLED}。
+     *
+     * @param flow 运行时流程定义，不能为 {@code null}
+     * @param execution 当前执行实例，不能为 {@code null}
+     * @param parentTaskRun 目标 Flowable 父任务运行记录，不能为 {@code null}
+     * @param runContext 当前任务的运行上下文，不能为 {@code null}
+     * @return 若父任务应发生状态迁移则返回对应的 {@link WorkerTaskResult}，否则返回空 {@link Optional}
+     * @throws InternalException 查找任务定义或保存输出失败时抛出
+     */
     private Optional<WorkerTaskResult> childWorkerTaskResult(FlowWithSource flow, Execution execution, TaskRun parentTaskRun, RunContext runContext) throws InternalException {
         Task parent = flow.findTaskByTaskId(parentTaskRun.getTaskId());
 
@@ -208,7 +262,8 @@ public class ExecutorService {
                 parentTaskRun
             );
 
-            if (endedTask.isPresent()) {
+            boolean isExecutionKilling = execution.getState().getCurrent() == State.Type.KILLING;
+            if (endedTask.isPresent() && (!isExecutionKilling || endedTask.get().getTaskRun().getState().isTerminated())) {
                 WorkerTaskResult workerTaskResult = endedTask.get();
                 // Compute outputs for the parent Flowable task if a terminated state was resolved
                 if (workerTaskResult.getTaskRun().getState().isTerminated()) {
@@ -248,7 +303,7 @@ public class ExecutorService {
             }
 
             // after if the execution is KILLING, we find if all already started tasks if finished
-            if (execution.getState().getCurrent() == State.Type.KILLING) {
+            if (isExecutionKilling) {
                 // first notified the parent taskRun of killing to avoid new creation of tasks
                 if (parentTaskRun.getState().getCurrent() != State.Type.KILLING) {
                     return childWorkerTaskTypeToWorkerTask(
@@ -261,7 +316,8 @@ public class ExecutorService {
                 List<ResolvedTask> currentTasks = execution.findTaskDependingFlowState(
                     flowableParent.childTasks(runContext, parentTaskRun),
                     FlowableUtils.resolveTasks(flowableParent.getErrors(), parentTaskRun),
-                    FlowableUtils.resolveTasks(flowableParent.getFinally(), parentTaskRun)
+                    FlowableUtils.resolveTasks(flowableParent.getFinally(), parentTaskRun),
+                    parentTaskRun
                 );
 
                 List<TaskRun> taskRunByTasks = execution.findTaskRunByTasks(currentTasks, parentTaskRun);
@@ -490,14 +546,22 @@ public class ExecutorService {
         List<ExecutionDelay> executionDelays = new ArrayList<>();
         List<ExecutorContext.ExecutorWorkerTask> onPauses = new ArrayList<>();
 
+        boolean isExecutionKilling = executor.getExecution().getState().getCurrent() == State.Type.KILLING;
         for (TaskRun taskRun : executor.getExecution().getTaskRunList()) {
             Task task = executor.getFlow().findTaskByTaskIdOrNull(taskRun.getTaskId());
 
-            // For running flowable tasks: compute both next task runs and the worker task result in a single pass.
-            if (taskRun.getState().isRunning() && task instanceof FlowableTask<?> && this.canChildrenProgress(executor.getExecution(), taskRun)) {
+            // For RUNNING flowable tasks: compute next task runs (when not killing) and the worker task result.
+            // Uses onlyRunning() so KILLING flowables are handled exclusively by the branch below without double evaluation.
+            if (
+                taskRun.getState().getCurrent().onlyRunning()
+                    && task instanceof FlowableTask<?>
+                    && (isExecutionKilling || this.canChildrenProgress(executor.getExecution(), taskRun))
+            ) {
                 RunContext runContext = runContextFactory.of(executor.getFlow(), task, executor.getExecution(), taskRun);
                 try {
-                    nextTaskRuns.addAll(this.childNextsTaskRun(executor, taskRun, runContext));
+                    if (!isExecutionKilling) {
+                        nextTaskRuns.addAll(this.childNextsTaskRun(executor, taskRun, runContext));
+                    }
                     Optional<WorkerTaskResult> flowableResult = this.childWorkerTaskResult(executor.getFlow(), executor.getExecution(), taskRun, runContext);
                     if (flowableResult.isPresent()) {
                         list.add(flowableResult.get());
@@ -611,6 +675,9 @@ public class ExecutorService {
                             }
                         }
                         case Pause pause when pause.getOnPause() != null -> {
+                            if (isExecutionKilling || executor.getExecution().getState().isTerminated()) {
+                                break;
+                            }
                             boolean enteringPause = list.stream()
                                 .anyMatch(result -> result.getTaskRun().getId().equals(taskRun.getId()) && result.getTaskRun().getState().isPaused());
                             boolean alreadyDispatched = executor.getExecution().getTaskRunList().stream()
@@ -971,7 +1038,25 @@ public class ExecutorService {
             .anyMatch(t -> !t.getState().isTerminated());
     }
 
+    /**
+     * 处理本轮新进入 {@link State.Type#PAUSED} 状态的任务：为每个暂停任务触发 {@link PausedTaskNotifier}、
+     * 登记超时延迟并将非暂停中的外层执行状态切换为 {@link State.Type#PAUSED}。
+     * 当执行已处于 {@link State.Type#KILLING} 或终态时直接返回，禁止覆盖终止状态或生成延迟。
+     *
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @param workerTaskResults 本轮解析出的任务状态迁移结果列表，不能为 {@code null}
+     * @return 更新后的执行上下文
+     * @throws InternalException 查找任务定义或渲染暂停时长失败时抛出
+     * @throws QueueException 发出循环暂停事件失败时抛出
+     */
     private ExecutorContext handlePausedDelay(ExecutorContext executor, List<WorkerTaskResult> workerTaskResults) throws InternalException, QueueException {
+        if (
+            executor.getExecution().getState().getCurrent() == State.Type.KILLING
+                || executor.getExecution().getState().isTerminated()
+        ) {
+            return executor;
+        }
+
         if (
             workerTaskResults
                 .stream()
@@ -1015,20 +1100,21 @@ public class ExecutorService {
             .filter(Objects::nonNull)
             .toList();
 
-        if (executor.getExecution().getState().getCurrent() != State.Type.PAUSED) {
-            workerTaskResults
-                .stream()
-                .filter(workerTaskResult -> workerTaskResult.getTaskRun().getState().getCurrent() == State.Type.PAUSED)
-                .forEach(throwConsumer(workerTaskResult ->
-                {
-                    try {
-                        Task task = executor.getFlow().findTaskByTaskId(workerTaskResult.getTaskRun().getTaskId());
-                        pausedTaskNotifier.taskPaused(executor.getFlow(), executor.getExecution(), workerTaskResult.getTaskRun(), task);
-                    } catch (Exception e) {
-                        log.warn("Unable to notify paused task '{}' for execution '{}'", workerTaskResult.getTaskRun().getTaskId(), executor.getExecution().getId(), e);
-                    }
-                }));
+        // 每个新进入 PAUSED 的任务都需要发出通知，不受外层是否已因其他并行分支处于 PAUSED 影响
+        workerTaskResults
+            .stream()
+            .filter(workerTaskResult -> workerTaskResult.getTaskRun().getState().getCurrent() == State.Type.PAUSED)
+            .forEach(throwConsumer(workerTaskResult ->
+            {
+                try {
+                    Task task = executor.getFlow().findTaskByTaskId(workerTaskResult.getTaskRun().getTaskId());
+                    pausedTaskNotifier.taskPaused(executor.getFlow(), executor.getExecution(), workerTaskResult.getTaskRun(), task);
+                } catch (Exception e) {
+                    log.warn("Unable to notify paused task '{}' for execution '{}'", workerTaskResult.getTaskRun().getTaskId(), executor.getExecution().getId(), e);
+                }
+            }));
 
+        if (executor.getExecution().getState().getCurrent() != State.Type.PAUSED) {
             ExecutorContext updated = executor
                 .withExecution(executor.getExecution().withState(State.Type.PAUSED), "handlePausedDelay")
                 .withWorkerTaskDelays(list, "handlePausedDelay");
@@ -1048,6 +1134,15 @@ public class ExecutorService {
         return executor.withWorkerTaskDelays(list, "handlePausedDelay");
     }
 
+    /**
+     * 在执行处于 {@link State.Type#KILLING} 时，终止不会由 Worker 主动回报的任务运行记录：
+     * 包括 {@link State.Type#CREATED}、{@link State.Type#RETRYING} 以及残留的非 {@link Loop} 类型的
+     * {@link State.Type#PAUSED} 任务。
+     *
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @return 更新后的执行上下文
+     * @throws InternalException 合并任务终止结果失败时抛出
+     */
     private ExecutorContext handleNeverRunnedKilling(ExecutorContext executor) throws InternalException {
         if (executor.getExecution().getTaskRunList() == null || executor.getExecution().getState().getCurrent() != State.Type.KILLING) {
             return executor;
@@ -1056,13 +1151,25 @@ public class ExecutorService {
         List<WorkerTaskResult> workerTaskResults = executor.getExecution()
             .getTaskRunList()
             .stream()
-            .filter(taskRun -> taskRun.getState().getCurrent().isCreated() || taskRun.getState().getCurrent() == State.Type.RETRYING)
-            .map(
-                t -> childWorkerTaskTypeToWorkerTask(
-                    Optional.of(State.Type.KILLED),
-                    t
-                )
-            )
+            .filter(taskRun ->
+            {
+                State.Type current = taskRun.getState().getCurrent();
+                if (current.isCreated() || current == State.Type.RETRYING) {
+                    return true;
+                }
+                if (current.isPaused()) {
+                    Task task = executor.getFlow().findTaskByTaskIdOrNull(taskRun.getTaskId());
+                    return !(task instanceof Loop);
+                }
+                return false;
+            })
+            .map(t ->
+            {
+                if (t.getState().isPaused()) {
+                    return Optional.of(new WorkerTaskResult(t.withStateAndAttempt(State.Type.KILLED)));
+                }
+                return childWorkerTaskTypeToWorkerTask(Optional.of(State.Type.KILLED), t);
+            })
             .filter(Optional::isPresent)
             .map(Optional::get)
             .toList();
@@ -1092,8 +1199,22 @@ public class ExecutorService {
         return executor;
     }
 
+    /**
+     * 检查当前执行实例的顶层任务是否已全部终结并在满足条件时调用 {@link #onEnd(ExecutorContext)}；
+     * 跳过已终态、{@link State.Type#PAUSED}、{@link State.Type#RETRYING} 以及 {@link State.Type#KILLING} 状态
+     * （终止路径统一由 {@link #handleKilling(ExecutorContext)} 在全树终结后收敛）。
+     *
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @return 更新后的执行上下文
+     * @throws InternalException 查找循环任务定义失败时抛出
+     */
     private ExecutorContext handleEnd(ExecutorContext executor) throws InternalException {
-        if (executor.getExecution().getState().isTerminated() || executor.getExecution().getState().isPaused() || executor.getExecution().getState().isRetrying()) {
+        if (
+            executor.getExecution().getState().isTerminated()
+                || executor.getExecution().getState().isPaused()
+                || executor.getExecution().getState().isRetrying()
+                || executor.getExecution().getState().getCurrent() == State.Type.KILLING
+        ) {
             return executor;
         }
 

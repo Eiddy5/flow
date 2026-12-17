@@ -126,6 +126,14 @@ public class LoopExecutionEventMessageHandler implements ExecutorMessageHandler<
                     logLoopIterationFailure(parentTaskRun, loop, executor, message);
                     // immediately terminate the loop
                     return terminateLoop(parentTaskRun, loop, executor, message.state());
+                } else if (execution.getState().getCurrent() == State.Type.KILLING) {
+                    // 父执行正在终止时不再启动新的循环迭代，待所有在途迭代结束后收敛为 KILLED
+                    computeOutputs(parentTaskRun, taskOutputs, iterationCount, runningIteration, terminatedByState, null);
+                    if (runningIteration <= 0) {
+                        return terminateLoop(parentTaskRun, loop, executor, State.Type.KILLED);
+                    }
+                    followExecutionEventQueue.emit(new FollowExecutionEvent(execution, ExecutionEventType.UPDATED));
+                    return null;
                 } else {
                     // Check the next iteration index
                     int nextIndex = runningIteration + terminatedIteration;
@@ -227,9 +235,19 @@ public class LoopExecutionEventMessageHandler implements ExecutorMessageHandler<
         });
     }
 
+    /**
+     * 处理来自循环子执行的暂停事件，将对应的父 {@link Loop} 任务置为 {@link State.Type#PAUSED}；
+     * 若父执行已进入 {@link State.Type#KILLING} 或终态则忽略该事件，避免覆盖终止状态。
+     *
+     * @param message 循环暂停事件，不能为 {@code null}
+     * @return 更新后的执行上下文；被忽略时返回空 {@link Optional}
+     */
     private Optional<ExecutorContext> handlePaused(LoopExecutionEvent message) {
         return executionStateStore.lock(message.loopRun().parent().getId(), execution ->
         {
+            if (execution.getState().getCurrent() == State.Type.KILLING || execution.getState().isTerminated()) {
+                return null;
+            }
             try {
                 ExecutorContext executor = new ExecutorContext(execution);
                 // throws InternalException if not found — treated as a hard failure below
@@ -244,18 +262,27 @@ public class LoopExecutionEventMessageHandler implements ExecutorMessageHandler<
         });
     }
 
+    /**
+     * 处理来自循环子执行的恢复事件，将对应的父 {@link Loop} 任务切回 {@link State.Type#RUNNING}；
+     * 若父执行已进入 {@link State.Type#KILLING} 或终态则直接忽略，避免将终止中的父执行误判为失败。
+     *
+     * @param message 循环恢复事件，不能为 {@code null}
+     * @return 更新后的执行上下文；被忽略时返回空 {@link Optional}
+     */
     private Optional<ExecutorContext> handleRestarted(LoopExecutionEvent message) {
         return executionStateStore.lock(message.loopRun().parent().getId(), execution ->
         {
-            // handleRestarted should only come from a paused loop iteration that has been restarted
-            if (!execution.getState().isPaused()) {
-                return executorService.handleFailedExecutionFromExecutor(new ExecutorContext(execution), new IllegalArgumentException("The execution should be paused."));
+            if (execution.getState().getCurrent() == State.Type.KILLING || execution.getState().isTerminated()) {
+                return null;
             }
 
             try {
                 ExecutorContext executor = new ExecutorContext(execution);
                 // throws InternalException if not found — treated as a hard failure below
                 TaskRun loopTaskRun = execution.findTaskRunByTaskRunId(message.loopRun().taskRunId());
+                if (!execution.getState().isPaused() && !loopTaskRun.getState().isPaused()) {
+                    return executorService.handleFailedExecutionFromExecutor(executor, new IllegalArgumentException("The execution should be paused."));
+                }
 
                 Execution resumedExecution = executionService.resumeFlowable(execution, loopTaskRun);
 
@@ -306,9 +333,23 @@ public class LoopExecutionEventMessageHandler implements ExecutorMessageHandler<
         taskOutputService.saveOutputs(parentTaskRun, outputs);
     }
 
-    // terminate the loop and its attempts
+    /**
+     * 结束父 {@link Loop} 任务及其当前尝试：失败态按容错配置折算，{@link State.Type#KILLED} 与
+     * {@link State.Type#CANCELLED} 如实保留，其余按 {@link State.Type#SUCCESS} 收敛。
+     *
+     * @param parentTaskRun 父 {@link Loop} 任务运行记录，不能为 {@code null}
+     * @param task 对应的 {@link Loop} 任务定义，不能为 {@code null}
+     * @param executor 当前执行上下文，不能为 {@code null}
+     * @param state 触发结束的子执行终态，不能为 {@code null}
+     * @return 更新后的执行上下文
+     * @throws InternalException 合并任务终态结果失败时抛出
+     */
     private ExecutorContext terminateLoop(TaskRun parentTaskRun, Task task, final ExecutorContext executor, State.Type state) throws InternalException {
-        State.Type finalState = state == State.Type.FAILED ? stateFailure(task) : State.Type.SUCCESS;
+        State.Type finalState = switch (state) {
+            case FAILED -> stateFailure(task);
+            case KILLED, CANCELLED -> state;
+            default -> State.Type.SUCCESS;
+        };
         // as loops can run concurrently, the state might already be set by another task run
         TaskRun newTaskRun = parentTaskRun.getState().getCurrent() == finalState ? parentTaskRun : parentTaskRun.withStateAndAttempt(finalState);
 
