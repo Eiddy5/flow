@@ -10,7 +10,7 @@
 
 ```groovy
 dependencies {
-    implementation('org.flow:flow:2.0.8')
+    implementation('org.flow:flow:2.0.9')
 }
 ```
 
