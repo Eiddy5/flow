@@ -6,6 +6,7 @@ flow_check_root="$(cd "$(dirname "$0")/../.." && pwd)"
 flow_check_container_id=""
 flow_check_plugins="$(mktemp -d "${TMPDIR:-/tmp}/flow-check-plugins.XXXXXX")"
 flow_check_tasks=(:core:test --tests 'org.flow.core.runners.FlowEngineTest'
+    --tests 'org.flow.core.runners.ParallelWaitConvergenceEndToEndTest'
     --tests 'org.flow.core.jdbc.postgres.PostgresSettingRepositoryTest'
     --tests 'org.flow.core.jdbc.postgres.PostgresSortMetadataTest'
     --tests 'org.flow.core.jdbc.postgres.PostgresSchemaTest')
@@ -40,12 +41,10 @@ if [[ "$flow_check_ready" != true ]]; then
     exit 1
 fi
 docker exec "$flow_check_container_id" createdb --username flow flow_unit
-docker exec "$flow_check_container_id" createdb --username flow flow_logs
 flow_check_binding="$(docker port "$flow_check_container_id" 5432/tcp)"
 flow_check_port="${flow_check_binding##*:}"
 
 FLOW_UPSTREAM_TEST_URL="jdbc:postgresql://127.0.0.1:$flow_check_port/flow_unit" \
-FLOW_LOGS_TEST_URL="jdbc:postgresql://127.0.0.1:$flow_check_port/flow_logs" \
 FLOW_UPSTREAM_TEST_USER=flow \
 FLOW_UPSTREAM_TEST_PASSWORD=flow \
     "$flow_check_root/gradlew" -p "$flow_check_root" \

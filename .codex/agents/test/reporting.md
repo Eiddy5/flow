@@ -1,14 +1,14 @@
 # Test Agent 报告
 
 生成、复验或清理 UC 测试报告时使用本文件。报告内容和滚动保留的权威规范是
-[`docs/standards/uc-testing.md`](../../../docs/standards/uc-testing.md)。
+[`docs/verification/uc-testing.md`](../../../docs/verification/uc-testing.md)。
 
 ## 独立报告
 
 每次执行为每个 UC 创建：
 
 ```text
-docs/test-reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
+docs/verification/reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
 ```
 
 报告至少包含：
@@ -38,7 +38,7 @@ docs/test-reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
 一次验证两个或更多 UC 时，除各 UC 的独立报告外，为每个涉及的领域创建：
 
 ```text
-docs/test-reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
+docs/verification/reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
 ```
 
 批量报告汇总 UC、主测试类、场景数量、四种状态数量、执行命令、活动资源数量和
@@ -47,7 +47,7 @@ docs/test-reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
 
 ## 滚动清理
 
-写入全部本次报告后，立即执行 `docs/standards/uc-testing.md` 的滚动保留规则。只清理
+写入全部本次报告后，立即执行 `docs/verification/uc-testing.md` 的滚动保留规则。只清理
 规范明确识别为超出上限的同类报告，并确认每个 UC 独立报告组和每个领域批量报告组
 均未超限。仍未解决的 `CE-*` 必须完整带入新报告。
 

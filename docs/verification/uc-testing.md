@@ -59,8 +59,8 @@ UC 测试不是技术架构符合性测试。ADR、模块依赖、领域内部�
 例如：
 
 ```text
-core/src/main/java/org/cses/flow/core/services/flows/FlowService.java
-core/src/test/java/org/cses/flow/core/services/flows/Uc01FlowLifecycleTest.java
+core/src/main/java/org/flow/core/services/FlowService.java
+core/src/test/java/org/flow/core/services/Uc01FlowLifecycleTest.java
 ```
 
 主测试类注释记录 UC 路径：
@@ -264,7 +264,7 @@ BLOCKED      因环境或外部依赖无法执行
 报告路径：
 
 ```text
-docs/test-reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
+docs/verification/reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
 ```
 
 报告包含：
@@ -283,7 +283,7 @@ docs/test-reports/<uc-domain>/<UC-ID>-<YYYY-MM-DD-HHmm>.md
 批量验证两个或更多 UC 时，除每个 UC 的独立报告外，创建：
 
 ```text
-docs/test-reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
+docs/verification/reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
 ```
 
 批量报告汇总每个 UC 的主测试类、场景数量、PASS、FAIL、NOT_COVERED、BLOCKED、
@@ -299,14 +299,14 @@ docs/test-reports/<uc-domain>/BATCH-<YYYY-MM-DD-HHmm>.md
 - 同一个领域只保留文件名时间最新的 3 份 `BATCH` 报告。
 - 第 4 份及更早的同类报告直接删除，不因 PASS、FAIL、NOT_COVERED、BLOCKED
   或包含 `CE-*` 而扩大上限。
-- `docs/test-reports/README.md` 不参与数量计算。
+- `docs/verification/reports/README.md` 不参与数量计算。
 
 排序以文件名中的 `YYYY-MM-DD-HHmm` 为准。清理只作用于上述命名规则匹配的报告，
 不能删除其他 UC、其他领域或当前刚生成的报告。写入、清理并确认数量不超过上限，
 共同构成一次报告生成的完成条件。
 
 仍未解决的反例必须完整带入下一份报告，直到复验解决。需要长期维护的用户预期、
-架构决策或复用验证方法分别进入 `docs/uc/`、`docs/decisions/` 或 `docs/harness/`；
+架构决策或复用验证方法分别进入 `docs/uc/`、`docs/architecture/decisions/` 或 `docs/harness/`；
 任何长期有效结论都不能只存在于可能被滚动清理的测试报告中。
 
 ## 完成标准

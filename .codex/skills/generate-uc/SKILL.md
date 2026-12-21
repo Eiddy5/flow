@@ -47,7 +47,7 @@ description: 将 UC Agent 从已确认用户需求中提炼的流程编排、流
 5. 不使用技术架构、ADR、领域模型、生产代码、测试代码、测试报告或实现缺口定义
    正确行为。
 6. Flow 运行类 UC 额外遵守
-   `docs/standards/uc-testing.md#真实用户操作完整路径`。
+   `docs/verification/uc-testing.md#真实用户操作完整路径`。
 
 领域、编号、目标文件和场景边界必须先由 UC Agent 确认。
 

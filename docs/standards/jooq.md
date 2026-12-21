@@ -2,12 +2,12 @@
 
 ## 当前原生模块适用边界
 
-当前生成对象依据 [ADR 0127](../decisions/0127-use-generated-database-objects.md)，
+当前生成对象依据 [ADR 0127](../architecture/decisions/0127-use-generated-database-objects.md)，
 生成步骤见 [生成指南](../harness/jooq-generation.md)。使用内部生成器和 `JooqPojo`
 统一 Table、Field、Record、POJO，生成目录仍为 `gen/src/main/java/org/flow/gen/flow/`。
 生成文件不可手改。数据库结构统一来自 core 的 `src/main/resources/db/postgres/`；
-宿主显式初始化，生成使用独立测试库。见 [ADR 0137](../decisions/0137-provision-postgres-schema-explicitly.md)。
-按 [ADR 0130](../decisions/0130-co-locate-persistence-with-owning-modules.md)，数据库
+宿主显式初始化，生成使用独立测试库。见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)。
+按 [ADR 0130](../architecture/decisions/0130-co-locate-persistence-with-owning-modules.md)，数据库
 底层位于 jdbc，能力专属实现位于所属模块的 `org.flow.<owner>.jdbc` 包；core 模块
 中的数据库实现可以消费 gen，Core Domain 和服务契约仍不使用生成类型。
 
@@ -22,7 +22,7 @@ Flow 队列仍采用 JDBC。jdbc 以最低优先级属性源默认关闭内部 D
 允许宿主显式配置覆盖；配置边界与验证状态见生成指南。
 生成器和 jOOQ meta 留在 codegen classpath，不进入根生产运行产物。
 
-依据 [ADR 0128](../decisions/0128-use-generated-tables-directly.md)，原生存储直接使用
+依据 [ADR 0128](../architecture/decisions/0128-use-generated-tables-directly.md)，原生存储直接使用
 实际生成表及其字段。禁止复制生成表元数据、将物理字段重建为 `Field<Object>` 或
 为未知表提供字符串兜底。配置改名使用生成 `rename(Name)`，查询别名使用 `as(...)`；
 排序与通用过滤只能解析当前生成表已有字段。JSON、全文、UTC、聚合和窗口等计算
@@ -780,7 +780,7 @@ Entry 列表暴露给 Core 调用方。
 
 领域与 Repository 边界见
 [`domain-object-modeling.md`](domain-object-modeling.md) 及
-[`../decisions/README.md`](../decisions/README.md) 中对应的架构决策。
+[`../architecture/decisions/README.md`](../architecture/decisions/README.md) 中对应的架构决策。
 
 ## 12. 禁止事项
 

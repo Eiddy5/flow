@@ -9,20 +9,20 @@ AI Agent 在开始编码或审查代码前必须阅读本文件。
 方法说明、复用和小范围重构。领域对象、聚合和状态机的设计规则由
 [`domain-object-modeling.md`](domain-object-modeling.md) 维护；Flow Core 当前选择的
 具体对象、包和运行边界通过
-[`../decisions/README.md`](../decisions/README.md) 查找对应 ADR。
+[`../architecture/decisions/README.md`](../architecture/decisions/README.md) 查找对应 ADR。
 
 领域、模块或场景规范可以增加更严格的要求，但不得绕过本规范。改变公共接口、
 模块边界、领域模型、数据模型或本规范核心规则时，必须新增或修订 ADR。
 
 ## 引擎源码适用边界
 
-按 [ADR 0115](../decisions/0115-migrate-kestra-core-before-business.md) 和
-[ADR 0116](../decisions/0116-replace-flow-root-with-kestra-sources.md)，当前根项目以
-固定上游源码为本体。按 [ADR 0122](../decisions/0122-use-flow-namespace-and-configuration.md)，
+按 [ADR 0115](../architecture/decisions/0115-migrate-kestra-core-before-business.md) 和
+[ADR 0116](../architecture/decisions/0116-replace-flow-root-with-kestra-sources.md)，当前根项目以
+固定上游源码为本体。按 [ADR 0122](../architecture/decisions/0122-use-flow-namespace-and-configuration.md)，
 当前源码和测试统一使用 `org.flow.*`，配置使用 `flow.*`。除命名协议外，保留上游的 ID、时间、
 序列化、Java 类型、事务和代码风格；下面旧 Flow 的 StringUtil、毫秒 bigint、PAAS JSON
 及领域模型约定不覆盖这些协议，也不适用于必须传递原生类型的宿主装配边界。
-按 [ADR 0121](../decisions/0121-use-native-modules-directly.md)，运行职责直接归原生模块，
+按 [ADR 0121](../architecture/decisions/0121-use-native-modules-directly.md)，运行职责直接归原生模块，
 不再设置 embedded 宿主适配层。新增手写代码仍遵守缩进、命名、复用和方法说明等通用规则。
 新增业务领域模型须另行确认，不能在本阶段为套用旧规范而改写引擎模型。
 
@@ -241,7 +241,7 @@ JOOQ 生成类型、Entry 和 Repository 直接使用对应的 `Long`，不在�
 
 - 相同领域和相邻 Module 中的类、Interface 与方法。
 - 已有公共组件、领域行为和基础设施 Adapter。
-- `docs/standards/` 与 `docs/decisions/` 已确定的实现模式和边界。
+- `docs/standards/` 与 `docs/architecture/decisions/` 已确定的实现模式和边界。
 - 已有测试中能够说明现有能力用法的场景。
 
 不能只比较名称或代码形状，还必须比较业务语义、输入输出、生命周期、事务边界、
@@ -374,9 +374,9 @@ public static <T> List<T> copyAsUnmodifiable(List<T> values) {
   阅读 [`domain-object-modeling.md`](domain-object-modeling.md)。
 - 涉及项目目录、Core 分包、Executor、Worker 或 Plugin 时，必须阅读
   [`../project-structure.md`](../project-structure.md) 和
-  [`../decisions/README.md`](../decisions/README.md) 中对应的架构决策。
+  [`../architecture/decisions/README.md`](../architecture/decisions/README.md) 中对应的架构决策。
 - 涉及 PostgreSQL 表、约束、索引或基线文件时阅读
   [`postgresql-schema.md`](postgresql-schema.md)。
 - 涉及 JOOQ 或持久化映射时阅读 [`jooq.md`](jooq.md)。
-- 涉及 UC 测试时阅读 [`uc-testing.md`](uc-testing.md) 和
+- 涉及 UC 测试时阅读 [`uc-testing.md`](../verification/uc-testing.md) 和
   [`.codex/agents/test/README.md`](../../.codex/agents/test/README.md)。

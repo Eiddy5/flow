@@ -20,7 +20,7 @@ Entry 都是基础设施表示，不能反向定义领域模型。
 5. 目标聚合对应的 ADR、UC、Repository 契约、领域对象和现有测试。
 6. `docs/harness/postgresql-repositories.md`。
 
-编写或运行 UC 测试前，再读取 `docs/standards/uc-testing.md` 和
+编写或运行 UC 测试前，再读取 `docs/verification/uc-testing.md` 和
 `.codex/agents/test/README.md`。编辑前检查 `git status`，保留无关修改。
 
 ## 工作流程

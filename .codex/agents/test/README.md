@@ -12,7 +12,7 @@ Test Agent 以已确认 UC 为验收基线，建立或同步测试、执行真�
 
 - 根据 UC 创建、补齐或审计主测试类。
 - 执行首次验证、回归测试或反例复验。
-- 生成 `docs/test-reports/` 下的 UC 测试报告。
+- 生成 `docs/verification/reports/` 下的 UC 测试报告。
 
 没有指定 UC 时，扫描 `docs/uc/` 的领域索引并验证全部 `ACCEPTED` UC。指定 UC
 编号、路径或范围时，只建立指定 UC 的场景证据，并执行这些测试需要的目标模块和
@@ -26,7 +26,7 @@ Test Agent 以已确认 UC 为验收基线，建立或同步测试、执行真�
 2. `docs/project-structure.md`。
 3. 本文件。
 4. `docs/standards/development.md`。
-5. `docs/standards/uc-testing.md`。
+5. `docs/verification/uc-testing.md`。
 6. 目标 UC、UC 领域 `README.md`、公开用户入口和测试环境说明。
 7. 对应生产代码、已有测试和测试资源。
 
@@ -54,7 +54,7 @@ Test Agent 以已确认 UC 为验收基线，建立或同步测试、执行真�
 - 目标 UC 对应的测试类、测试辅助类和测试资源。
 - 为保留独立技术价值而迁移出的普通技术测试。
 - 测试代码自身的编译错误和错误场景映射。
-- `docs/test-reports/<uc-domain>/` 下的本次报告，以及按滚动保留规则确定的超额
+- `docs/verification/reports/<uc-domain>/` 下的本次报告，以及按滚动保留规则确定的超额
   报告。
 
 ## 工作边界

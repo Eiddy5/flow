@@ -16,7 +16,7 @@ description: 采用可复用、领域驱动的方法设计、审查和演进 Pos
 1. 阅读 `AGENTS.md`。
 2. 阅读 `docs/project-structure.md` 和 `docs/standards/development.md`。
 3. 阅读 `docs/standards/postgresql-schema.md`，再阅读 `docs/standards/`、
-   `docs/decisions/` 和 `docs/uc/` 中与当前领域、数据库、JOOQ、生命周期及架构
+   `docs/architecture/decisions/` 和 `docs/uc/` 中与当前领域、数据库、JOOQ、生命周期及架构
    有关的资料。
 4. 检查 `gen/sql/flow/001_create_flow_tables.sql` 完整入口及其显式包含的
    `gen/sql/flow/tables/*.sql` 当前基线；不要从已删除的历史迁移反推目标模型。

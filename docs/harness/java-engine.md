@@ -3,9 +3,9 @@
 本项目的根 Java Library 聚合原生运行模块，公开服务在 `core`，实现位于各原生模块。
 在同一应用的 Micronaut ApplicationContext 中注入即可使用，无 embedded 模块、
 替换工厂或额外启用开关。直接模块消费方需带齐 core、queue、executor、worker、
-scheduler、indexer 和需要的 script，以及其 jdbc/gen 依赖，并由宿主提供存储实现。
+scheduler 和需要的 script，以及其 jdbc/gen 依赖，并由宿主按需提供存储实现（默认使用 `NoopStorage`）。
 持久化已归所属能力模块，不再引用 `jdbc-postgres` 或 `queue-jdbc`；模块边界见
-[ADR 0130](../decisions/0130-co-locate-persistence-with-owning-modules.md)。
+[ADR 0130](../architecture/decisions/0130-co-locate-persistence-with-owning-modules.md)。
 
 ## 从另一个 Java 工程引用
 
@@ -30,12 +30,12 @@ dependencies {
 }
 ```
 
-引擎启动时自动发现内置插件及宿主 classpath 上的自定义 `@Plugin` 类（也支持可选配置 `flow.plugins.scan-packages` 收窄扫描包前缀）；如需启用插件查询 HTTP 路由，配置 `flow.http.plugins.enabled: true` 即可。
+引擎启动时自动发现内置插件及宿主 classpath 上的自定义 `@Plugin` 类（也支持可选配置 `flow.plugins.scan-packages` 收窄扫描包前缀）；插件查询 HTTP 路由 `/flow/plugins/**` 默认开启（不需要时可配置 `flow.http.plugins.enabled: false` 关闭）。
 
 调用应用继续使用自己的 Micronaut ApplicationContext。根依赖通过 core 公开 Java API，
 通过运行依赖带入实现与 HTTP 适配模块；tooling 不进入运行 classpath。
 `tests` 与 `storage-local` 已移除，当前边界见
-[ADR 0129](../decisions/0129-remove-tests-and-local-storage-modules.md)。
+[ADR 0129](../architecture/decisions/0129-remove-tests-and-local-storage-modules.md)。
 
 ## Java 版本选择
 
@@ -55,7 +55,7 @@ Flow 不硬编码 toolchain，也不设置固定的 `sourceCompatibility`、`tar
 
 本次 Session 接入采用 Java 25：PaaS `2.5.0.44-neworg` 使用 Micronaut 5 和 Java 25
 字节码，不能继续声明兼容 Java 21。Flow 仍沿用标准构建环境选择，不硬编码 toolchain；
-请设置 JAVA_HOME 指向 Java 25。当前组合见 [ADR 0133](../decisions/0133-session-aware-public-services.md)，
+请设置 JAVA_HOME 指向 Java 25。当前组合见 [ADR 0133](../architecture/decisions/0133-session-aware-public-services.md)，
 其修订 ADR 0125 的 Java 21 下限。
 
 ## PaaS 依赖版本
@@ -66,13 +66,13 @@ Flow 不硬编码 toolchain，也不设置固定的 `sourceCompatibility`、`tar
 
 core 只引入 Session 合同所在制品，关闭该依赖的传递基础设施。
 宿主管理 `paas.session.enabled`。Flow 不依赖宿主的 `SessionFactory` 执行命令。
-当前约定见 [ADR 0134](../decisions/0134-limit-session-to-user-service-entrypoints.md)。
+当前约定见 [ADR 0134](../architecture/decisions/0134-limit-session-to-user-service-entrypoints.md)。
 
 ## 配置
 
-调用应用提供具名 `datasources.flow`。Repository、JDBC 队列、默认日志和初始化共用
-该连接池；存在 default 池时也不会回退到 default。数据库产品固定 PostgreSQL，
-连接、schema、池大小可配置。不要将原生表直接建入旧 Flow 已使用的同名表空间。
+调用应用只需提供具名 `datasources.flow`（固定 PostgreSQL；存在 default 池时也不会回退到 default），
+无需再配置 `flow.server-type`、`flow.repository.type`、`flow.queue.type`、`flow.storage.type` 或 `flow.http.plugins.enabled`。
+Repository 与 JDBC 队列共用该连接池；运行日志直接通过 slf4j 输出至宿主应用日志，不再入库。连接、schema、池大小可按需配置。不要将原生表直接建入旧 Flow 已使用的同名表空间。
 
 ```yaml
 datasources:
@@ -80,22 +80,26 @@ datasources:
     url: ${FLOW_DATASOURCE_URL}
     username: ${FLOW_DATASOURCE_USERNAME}
     password: ${FLOW_DATASOURCE_PASSWORD}
-    driver-class-name: org.postgresql.Driver
     schema: ${FLOW_DATASOURCE_SCHEMA:flow_engine}
-    maximum-pool-size: ${FLOW_DATASOURCE_MAXIMUM_POOL_SIZE:24}
+    # 以下均为可选：驱动由 PostgreSQL JDBC SPI 自动识别；连接池默认最大 20、最小空闲 10
+    # driver-class-name: org.postgresql.Driver
+    # maximum-pool-size: 24
+```
+
+常用可选运行参数（均有默认值，可不配置）：
+
+```yaml
 flow:
-  server-type: STANDALONE
-  repository:
-    type: postgres
-  queue:
-    type: postgres
-  storage:
-    type: ${FLOW_STORAGE_TYPE}
-  plugins:
-    path: ${FLOW_PLUGINS_PATH:}
   engine:
+    auto-start: true             # 默认随容器启动自动调用 FlowEngine.start()；设为 false 退回手动启动
     worker-threads: 4
     start-timeout: PT1M
+  http:
+    plugins:
+      enabled: true              # 默认暴露 /flow/plugins/**；不需要时可设为 false 关闭
+  plugins:
+    path: ${FLOW_PLUGINS_PATH:}
+    scan-packages: ""
   server:
     service:
       purge:
@@ -104,59 +108,35 @@ flow:
         retention: ${FLOW_SERVER_PURGE_RETENTION:P30D}
 ```
 
-首次部署时，宿主调用 `PostgresSchema.initialize()`，然后启动 FlowEngine。初始化使用
-`datasources.flow`，在同一个事务中执行 [PostgreSQL 基线](../../core/src/main/resources/db/postgres)。
-空 schema 建出 13 张表。同一基线重复执行会保留已有运行数据。需要从旧结构切换时，由宿主
-选择一个空 schema。设计见 [ADR 0137](../decisions/0137-provision-postgres-schema-explicitly.md)。
+数据库表结构由业务侧在应用启动前统一执行 [PostgreSQL 基线](../../core/src/main/resources/db/postgres)
+下的 SQL 创建（Flow 运行时不自动建表；如确需代码侧建表，仍可显式调用 `PostgresSchema.initialize()`）。
+空 schema 建出 12 张表（`types.sql` 与 `tables.sql`，已移除 `logs` 表），同一基线重复执行会保留已有运行数据。需要从旧结构切换时，由业务侧选择一个空 schema。
+设计见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)、[ADR 0141](../architecture/decisions/0141-simplify-embedded-configuration-to-flow-datasource.md) 与 [ADR 0142](../architecture/decisions/0142-remove-indexer-and-database-log-store.md)。
 
-如配置了独立 PostgreSQL 日志库或自定义日志表名，在启动前对实际日志数据源调用
-`PostgresSchema.initializeLogs(dataSource, tableName)`。该入口复用标准日志表的列与索引。
-
-当前 `FlowEngine` Bean 仅在 `flow.server-type: STANDALONE` 时装配，因此以上直接
-Java 示例保留该值。显式设置 `flow.server-type` 同时会启用
-`ServerCommandValidator`，要求 `flow.queue.type`、`flow.repository.type` 和
-`flow.storage.type` 均存在；提供宿主存储 Bean 不能绕过这项配置校验。
+当配置了 `datasources.flow.url` 时，仓储、队列、`FlowEngine` 与 `FlowEngineAutoStarter` 会自动装配，
+并在容器 `StartupEvent` 后自动拉起运行角色；未配置 `datasources.flow.url` 的轻量容器不会触发数据库和引擎装配。
 
 ## 存储实现
 
-项目保留 `org.flow.core.storages.StorageInterface` 及插件 SPI，不再附带本地文件
-存储实现。运行引擎前，宿主必须采用以下一种方式提供实际存储：
+项目保留 `org.flow.core.storages.StorageInterface` 契约，不再附带本地文件存储实现。
+当宿主未提供自定义 `StorageInterface` Bean 时，`FlowBeansFactory` 会自动装配内置的 `NoopStorage` 兜底实现：
 
-- 在同一个 Micronaut Context 中提供 `StorageInterface` Bean。现有
-  `FlowBeansFactory` 使用 `@Requires(missingBeans = StorageInterface.class)`，
-  检测到宿主 Bean 后不会再创建存储插件，无需 `@Replaces`。通过上述 `FlowEngine`
-  入口运行时，仍需提供 `flow.storage.type`；例如设置 `FLOW_STORAGE_TYPE=host`
-  满足现有配置校验。工厂已让位给宿主 Bean，不会用 `host` 查找插件。宿主负责
-  该 Bean 的初始化、配置和关闭。
-- 引入实现了 `StorageInterface` 的存储插件，按插件要求完成注册和配置，设置
-  `flow.storage.type` 为实际已注册的插件标识，并提供该插件所需配置。现有工厂会解析插件、调用 `init()`，并在
-  Context 关闭时调用 `close()`。
-
-仅设置旧的 `flow.storage.type: local` 或 `flow.storage.local.base-path` 不再提供
-存储能力；缺少宿主 Bean 或可解析的插件时会装配失败。文件输入输出及有状态触发器游标依赖实际存储。多进程 Worker 的宿主实现必须让各
-进程访问同一份数据；数据库连接和存储是分别配置的职责。
+- **不涉及文件读写 / 开箱即用**：无需任何配置或代码，容器即可正常装配和启动；清理与存在性查询安全返回空结果/`false`，实际尝试写入文件或溢出大对象时会明确抛出 `UnsupportedOperationException`。
+- **需要真实文件存储（文件输入输出、KV、有状态触发器游标、超大输出溢出）**：在同一个 Micronaut Context 中提供自定义 `StorageInterface` Bean。现有 `FlowBeansFactory` 使用 `@Requires(missingBeans = StorageInterface.class)`，检测到宿主 Bean 后会自动让位，无需 `@Replaces`，也无需配置 `flow.storage.type`。宿主负责该 Bean 的初始化、配置和关闭；多进程 Worker 需确保各进程访问同一份共享存储。
 
 ## Java 入口
 
-下面对象均由同一个 Context 注入。初始化数据库是部署准备步骤，完成后启动运行角色：
+表结构由业务侧预先通过 SQL 建好后，宿主的 Micronaut 容器启动时会自动启动 `FlowEngine`，直接注入三个公开服务即可使用：
 
 ```java
-import org.flow.core.jdbc.postgres.PostgresSchema;
-import org.flow.core.runners.FlowEngine;
 import org.flow.core.services.FlowService;
 import org.flow.core.services.ExecutionService;
 import org.flow.core.services.PluginService;
 import jakarta.inject.Inject;
 
-@Inject PostgresSchema database;
-@Inject FlowEngine engine;
 @Inject FlowService flows;
 @Inject ExecutionService executions;
 @Inject PluginService plugins;
-
-// 部署准备阶段显式调用；运行阶段不重复执行。
-database.initialize();
-engine.start();
 
 // session 由宿主提供，保留具体 Session<U> 与 U extends SessionUser 类型。
 var flow = flows.create(session, """
@@ -186,7 +166,7 @@ var registeredPlugins = plugins.plugins();
 流程服务提供创建、更新、删除、查询与定义校验；执行服务提供创建、查询、暂停、
 恢复、重启、重放。执行写操作返回原生命令，其中 executionId 用于查询实例，operationId
 用于关联原生异步操作结果。恢复操作将 actorId 写入 Pause 的 resumed.by。
-执行器消费控制命令和重放来源时再次检查租户和流程。见 [ADR 0138](../decisions/0138-remove-namespace-and-isolate-by-company.md)。
+执行器消费控制命令和重放来源时再次检查租户和流程。见 [ADR 0138](../architecture/decisions/0138-remove-namespace-and-isolate-by-company.md)。
 
 异步队列继续使用 `SessionCommand` 包装原生命令和 `actorId`。租户、目标及操作参数保存在
 原生命令中，消息不序列化 Session、cookie、token 或用户资料。消费者直接从命令读取操作者，
@@ -201,7 +181,7 @@ var registeredPlugins = plugins.plugins();
 对象的状态推进与执行清理继续使用已有运行协议，无需伪造用户 Session。
 `FlowEngine` 的启动、关闭属于应用生命周期，不需要用户 Session。
 
-`engine.close()` 幂等停止 Scheduler、Worker、SystemWorker、Executor、Indexer，
+`engine.close()` 幂等停止 Scheduler、Worker、SystemWorker、Executor，
 保留调用应用 Context 和数据源。应用关闭时也会回收引擎。
 已尝试启动的原生服务停止后不可在同一 Context 重启，应由调用方重建 Context。
 使用 FlowEngine 时，原生致命错误通过 `FlowContext.shutdown()` 请求停止这些运行角色。
@@ -212,11 +192,11 @@ var registeredPlugins = plugins.plugins();
 插件公共接口位于 `org.flow.plugin.api.Plugin`，注解位于
 `org.flow.plugin.api.annotations`，语言枚举位于 `org.flow.plugin.api.enums`。
 独立制品坐标为 `org.flow:plugin-api`；core 会传递导出该依赖。旧 `model` 制品与旧包名
-不提供兼容入口，外部插件须更新引用并重新运行 processor 编译，生成
-`META-INF/services/org.flow.plugin.api.Plugin` 注册资源。
+不提供兼容入口；依据 [ADR 0140](../architecture/decisions/0140-unify-http-and-runtime-plugin-discovery-in-flow.md)，
+`processor` 模块与 `ServiceLoader` 清单机制已移除，外部插件只需在类上声明 `@Plugin` 注解，由运行时字节码扫描器自动发现。
 
 `flow.plugins.path` 非空时必须指向存在的目录，原生 Registry 工厂在返回注册表前
-扫描该目录。外部插件由 processor 生成注册资源，使用独立 JAR/ClassLoader 加载。
+扫描该目录中的外部插件 JAR（或扫描宿主 classpath，可配 `flow.plugins.scan-packages` 收窄扫描前缀）。
 
 插件查询通过 `PluginService.plugins()`、`plugin(identifier)` 和 `versions(type)`
 直接读取引擎级共享目录。宿主对用户暴露目录时，负责相应的权限检查。
@@ -396,7 +376,7 @@ bash docs/harness/verify-flow.sh --full-regression --no-build-cache --console=pl
   build :tooling:exportPluginSchemas
 ```
 
-范围与宿主运行前提见 [ADR 0133](../decisions/0133-session-aware-public-services.md#验证)。
+范围与宿主运行前提见 [ADR 0133](../architecture/decisions/0133-session-aware-public-services.md#验证)。
 
 ## 2026-10-19 直接 Service 调整验证
 
@@ -413,4 +393,4 @@ SessionServiceWiringTest 在真实 Micronaut 容器中装配三个唯一 Service
 无文件操作；本次未启动引擎或执行宿主真实存储上的完整流程。
 
 日志与结果汇总保存在本机忽略目录 `build/direct-service-validation/`；详细验证边界见
-[ADR 0133](../decisions/0133-session-aware-public-services.md#本次直接-service-调整)。
+[ADR 0133](../architecture/decisions/0133-session-aware-public-services.md#本次直接-service-调整)。

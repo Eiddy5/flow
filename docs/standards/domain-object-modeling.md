@@ -7,7 +7,7 @@
 Flow、Task、Execution、PAUSE 或其他具体业务对象当前必须有哪些字段和状态。
 
 具体领域对象、状态机、模块形态和运行协议属于架构决策，通过
-[`../decisions/README.md`](../decisions/README.md) 查找对应 ADR。
+[`../architecture/decisions/README.md`](../architecture/decisions/README.md) 查找对应 ADR。
 
 ## 1. 基本原则
 
@@ -32,7 +32,7 @@ Flow、Task、Execution、PAUSE 或其他具体业务对象当前必须有哪些
 
 - `CONTEXT.md` 是否已有同义或相近术语。
 - `docs/standards/` 是否已有适用的通用实现规则。
-- `docs/decisions/` 是否已有相关聚合、生命周期、模块或存储决策。
+- `docs/architecture/decisions/` 是否已有相关聚合、生命周期、模块或存储决策。
 - `docs/uc/` 是否已有正向、反向和变异场景。
 - Domain、Repository、Service 和测试中是否已有相同业务能力。
 
@@ -350,5 +350,5 @@ Repository 边界：
 - [`development.md`](development.md)：技术 ID、Java 类型、
   timestamp、复用与重构。
 - [`README.md`](README.md)：通用规范索引和文档边界。
-- [`../decisions/README.md`](../decisions/README.md)：具体领域和架构决策索引。
-- [`uc-testing.md`](uc-testing.md)：UC 场景和验证标准。
+- [`../architecture/decisions/README.md`](../architecture/decisions/README.md)：具体领域和架构决策索引。
+- [`uc-testing.md`](../verification/uc-testing.md)：UC 场景和验证标准。

@@ -58,10 +58,8 @@ fi
 flow_gen_port="${flow_gen_binding##*:}"
 
 # Apply the same baseline as PostgresSchema in a single transaction.
-{
-    cat "$flow_gen_schema/types.sql" "$flow_gen_schema/tables.sql"
-    sed 's/${table}/logs/g' "$flow_gen_schema/logs.sql"
-} | docker exec --interactive "$flow_gen_container_id" \
+cat "$flow_gen_schema/types.sql" "$flow_gen_schema/tables.sql" \
+    | docker exec --interactive "$flow_gen_container_id" \
     psql -X --single-transaction -v ON_ERROR_STOP=1 --username flow --dbname flow --no-password --file=- \
     >"$flow_gen_run_dir/schema.log" 2>&1
 

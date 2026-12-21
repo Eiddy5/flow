@@ -1,10 +1,10 @@
 # Flow 数据库对象生成
 
-依据 [ADR 0127](../decisions/0127-use-generated-database-objects.md)，gen 使用 CSES
+依据 [ADR 0127](../architecture/decisions/0127-use-generated-database-objects.md)，gen 使用 CSES
 同款内部 `ExtJavaGenerator`、`ExtJavaGeneratorStrategy` 和 `JooqPojo`。生成代码
 统一位于 `gen/src/main/java/org/flow/gen/flow/`，包括 13 张运行表的 Table、Field、
 Record、POJO，以及枚举、主键和索引。数据库底层归 jdbc，各能力在自身模块直接使用
-生成表和字段。建表基线见 [ADR 0137](../decisions/0137-provision-postgres-schema-explicitly.md)。
+生成表和字段。建表基线见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)。
 
 ## CSES 参照方式
 
@@ -36,9 +36,8 @@ schema，并使用随机本地端口。它不读取业务连接，退出时清�
 在 `build/gen-validation/run.*/`，包括 Schema、生成器和 PostgreSQL 日志；清理错误
 直接输出到终端，即使构建日志目录被删除也会尝试清理容器。
 
-脚本在同一事务内执行 core 的 `src/main/resources/db/postgres/` 中的三份文件。
-`types.sql` 创建原生类型与查询表达式，`tables.sql` 创建十二张运行表，`logs.sql` 创建
-默认 `logs` 表。宿主初始化和生成器共用这些文件。修改基线后重新生成并检查差异。
+脚本在同一事务内执行 core 的 `src/main/resources/db/postgres/` 中的两份文件。
+`types.sql` 创建原生类型与查询表达式，`tables.sql` 创建十二张运行表（`logs` 表已按 ADR 0142 移除）。宿主初始化和生成器共用这些文件。修改基线后重新生成并检查差异。
 
 Gradle 参数可透传给生成命令，例如已缓存依赖时：
 
@@ -47,7 +46,7 @@ bash docs/harness/generate-jooq.sh --offline --console=plain
 ```
 
 不要在另一构建正在编译 gen 时重新生成。生成器会清理目标包中的旧文件；先验证
-13 张表和主键是否完整可防止明显错误连接清空输出，但不能代替生成完成后的差异
+12 张表和主键是否完整可防止明显错误连接清空输出，但不能代替生成完成后的差异
 检查。生成失败后修复环境并重新生成，不能提交不完整产物。
 
 ## 显式指定生成数据库
@@ -75,7 +74,7 @@ bash docs/harness/generate-jooq.sh --offline --console=plain
 
 `gen/build.gradle` 将 `JooqFlowGenerator` 放在独立 codegen source set，调用内部
 生成器；正常运行使用 gen 的 Table、Record 和 `JooqPojo` 子类。gen 不依赖 Flow
-运行模块；core、queue、executor、worker、scheduler、indexer 中的持久化直接依赖
+运行模块；core、queue、executor、worker、scheduler 中的持久化直接依赖
 gen，数据库底层 jdbc 不依赖 core。各能力数据库包为 `org.flow.<owner>.jdbc`，
 Core Domain 和服务契约不使用这些数据库类型。
 
@@ -132,14 +131,13 @@ includeVersionByRegex 'org[.]jooq', '.*', '[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+.*'
 includeGroupByRegex 'org[.]paas([.].*)?'
 ```
 
-生成结果不带固定 schema，运行时继续使用配置的表名、别名、schema、`search_path`
-与独立日志数据源。JSONB 仍采用原生序列化，事务和队列协议保持不变。写入只使用
+生成结果不带固定 schema，运行时继续使用配置的表名、别名、schema 与 `search_path`。JSONB 仍采用原生序列化，事务和队列协议保持不变。写入只使用
 可写列，不对 `GENERATED ALWAYS` 字段使用全列 POJO Map；旧 Entry/DataSourceEngine
 规则的适用边界见 [JOOQ 规范](../standards/jooq.md#当前原生模块适用边界)。
 
 ## 存储侧使用生成对象
 
-直接使用规则见 [ADR 0128](../decisions/0128-use-generated-tables-directly.md)。例如：
+直接使用规则见 [ADR 0128](../architecture/decisions/0128-use-generated-tables-directly.md)。例如：
 
 ```java
 var executions = jdbcRepository.getTable(Tables.EXECUTIONS);
@@ -154,7 +152,7 @@ context.select(executions.VALUE)
 API 筛选和排序只允许当前生成表已有字段。
 
 `JdbcTableConfig` 的构造入口要求显式提供生成表，不再通过中央表名 switch 推断
-元数据。core、queue、executor、worker、scheduler、indexer 各自的
+元数据。core、queue、executor、worker、scheduler 各自的
 `<Owner>JdbcTableConfigsFactory` 负责本模块表绑定，通过 `configured(...)` 逐表
 读取 `flow.jdbc.tables.<name>.table`，缺省使用该生成表名称。只覆盖其中一张表的
 物理名称时，其他表继续采用各自默认值；不能仅添加陌生配置键来生成新的物理表模型。

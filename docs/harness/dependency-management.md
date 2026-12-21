@@ -1,18 +1,18 @@
 # TOML 依赖管理
 
-版本管理依据 [ADR 0123](../decisions/0123-manage-dependencies-with-version-catalog.md)，
+版本管理依据 [ADR 0123](../architecture/decisions/0123-manage-dependencies-with-version-catalog.md)，
 采用与 CSES 相同的 Gradle Version Catalog 方式。独立 `platform` 模块已删除。
 Micronaut 按模块声明的边界依据
-[ADR 0124](../decisions/0124-scope-micronaut-dependencies-by-module.md)，内部框架接入依据
-[ADR 0126](../decisions/0126-use-internal-micronaut.md)。当前生成对象与必要 jOOQ/PaaS
-依赖依据 [ADR 0127](../decisions/0127-use-generated-database-objects.md)，修订此前
+[ADR 0124](../architecture/decisions/0124-scope-micronaut-dependencies-by-module.md)，内部框架接入依据
+[ADR 0126](../architecture/decisions/0126-use-internal-micronaut.md)。当前生成对象与必要 jOOQ/PaaS
+依赖依据 [ADR 0127](../architecture/decisions/0127-use-generated-database-objects.md)，修订此前
 “只使用内部 Micronaut、不引入 PaaS”的限制。文末历史记录保留各次验证当时的版本
 和范围，不能作为新依赖组合的验收结果。
 独立 `tests`、`storage-local` 模块已按
-[ADR 0129](../decisions/0129-remove-tests-and-local-storage-modules.md) 删除：依赖它们的
+[ADR 0129](../architecture/decisions/0129-remove-tests-and-local-storage-modules.md) 删除：依赖它们的
 测试和专用资源一并删除，不迁移测试支持；生产存储由宿主提供。
 数据库底层及持久化归属按
-[ADR 0130](../decisions/0130-co-locate-persistence-with-owning-modules.md) 调整：删除
+[ADR 0130](../architecture/decisions/0130-co-locate-persistence-with-owning-modules.md) 调整：删除
 queue-jdbc、jdbc-postgres；按 ADR 0131 移除 plugin-fixture，当前注册子模块为 13 个，script 保持独立。
 
 ## 维护位置
@@ -24,7 +24,7 @@ queue-jdbc、jdbc-postgres；按 ADR 0131 移除 plugin-fixture，当前注册�
   Micrometer/Netty BOM 保留这两组第三方组件的既有版本。
 - `jdbc/build.gradle`：数据库底层的 jOOQ、数据源、事务执行及通用工具依赖；
   不通过 core 获得依赖或约束，按需显式声明平台与实际组件。
-- queue、executor、worker、scheduler、indexer 的 `build.gradle`：按本模块的
+- queue、executor、worker、scheduler 的 `build.gradle`：按本模块的
   持久化和表配置职责依赖 core/jdbc/gen，以及所需处理器和测试库。
 - `gen/build.gradle`：生成对象与独立 codegen source set；为生成和运行 classpath
   声明配套 Micronaut 平台及内部 jOOQ/PaaS BOM，数据库适配器消费该模块。
@@ -62,8 +62,8 @@ Commons Compress、Gson、jOOQ、Plexus Utils 和 Jakarta Annotation 约束；�
 classpath 还保留 SLF4J 的版本约束。版本只在 TOML 中维护。
 
 AssertJ 有两个别名：`libs.assertj.core.managed` 显式记录原 BOM 选定的版本，
-`libs.assertj.core.pinned` 在 core、executor、worker、jdbc、scheduler、queue、indexer
-及 tooling 中显式保留已有版本；indexer 承接日志 PostgreSQL 测试，script 已无对应
+`libs.assertj.core.pinned` 在 core、executor、worker、jdbc、scheduler、queue
+及 tooling 中显式保留已有版本；indexer 已移除，script 已无对应
 测试，不再声明该依赖。
 升级时应检查两者对测试 classpath 中 Byte Buddy 等传递依赖的影响。
 
@@ -150,7 +150,7 @@ Gradle Module Metadata 保留平台排除，而 Maven POM 的平台 import 不�
 不能直接套用此前 Gradle composite build 或探针结果。
 
 当前采用 Java 25，JDK 选择原则仍按
-[ADR 0125](../decisions/0125-use-build-selected-java-version.md)：不固定 toolchain、
+[ADR 0125](../architecture/decisions/0125-use-build-selected-java-version.md)：不固定 toolchain、
 source、target 或 release；发布制品的实际字节码由其构建环境决定。内部 BOM 对
 第三方组件也有约束，调整版本时必须比较全部配置的实际解析结果，区分本次授权的
 内部 jOOQ/PaaS 变化与其他非预期升级、降级。
@@ -170,9 +170,9 @@ core 导出的 BOM 沿正常项目依赖提供版本约束；jdbc 不依赖 core
 | gen | 数据库生成对象与 JooqPojo；Micronaut Data 注解及内部 jOOQ 配套依赖 | 独立 codegen source set 显式连接数据库；普通编译不执行生成，不配置 Micronaut 注入处理器 |
 | jdbc | 数据源、jOOQ、事务执行和通用数据库工具；不依赖 core | 按底层装配需要生成元数据；测试按实际需求声明 |
 | queue | 队列 Bean、配置、生命周期、持久化及定时清理 | 主源码生成所需 Bean/配置元数据 |
-| executor、worker、scheduler、indexer | 运行角色及各自持久化与表配置；端点归 worker/scheduler | 主源码处理器；测试侧仅声明保留测试实际需要的依赖 |
-| script | 无直接 Micronaut 库声明，依赖 core 的协议及运行环境 | 保留插件 SPI 处理器；依赖已删除模块的集成测试退出 |
-| plugin-api、processor | 无自身 Micronaut 需求 | 不配置 Micronaut 处理器或 Micronaut Test |
+| executor、worker、scheduler | 运行角色及各自持久化与表配置 | 主源码处理器；测试侧仅声明保留测试实际需要的依赖 |
+| script | 无直接 Micronaut 库声明，依赖 core 的协议及运行环境 | 无测试；依赖已删除模块的集成测试已退出 |
+| plugin-api | 无自身 Micronaut 需求 | 不配置 Micronaut 处理器或 Micronaut Test（原 processor 已按 ADR 0140 移除） |
 | tooling | Context API 用于读取 Bean 元数据；经 core 带入 jdbc/gen 及数据库库，不启动容器或连接数据库 | 无主源码或测试 Micronaut 处理器，单元测试不声明 Micronaut Test |
 | http | 可选宿主 HTTP 适配模块。编译期使用 PaaS 响应包装注解，运行时使用宿主 PaaS Web | 主源码生成路由元数据。测试侧启动 Netty 并加载 PaaS 响应过滤器 |
 
@@ -191,7 +191,7 @@ core 或运行角色；core 继续通过角色契约协调运行，不反向依�
 数据库实现统一位于 `org.flow.<owner>.jdbc`，底层为 `org.flow.jdbc`。
 
 上述方向指生产依赖。core 的数据库技术测试通过 `testRuntimeOnly` 加载 queue、
-executor、worker、scheduler、indexer 的迁移和装配，使真实 PostgreSQL 测试能够
+executor、worker、scheduler 的表配置和装配，使真实 PostgreSQL 测试能够
 使用完整 Schema；这些依赖不传递给 core 的生产消费者。
 
 tooling 通过 core 得到数据库 classpath 是本次模块边界调整的取舍。工具运行隔离
@@ -379,8 +379,8 @@ Java 21 的字节码。这项检查不覆盖运行时 API 和行为兼容性。
 
 ## 2026-10-19 Session 与本地 PaaS 联合构建
 
-联合构建见 [ADR 0133](../decisions/0133-session-aware-public-services.md)，Session 使用范围见
-[ADR 0134](../decisions/0134-limit-session-to-user-service-entrypoints.md)。core 的
+联合构建见 [ADR 0133](../architecture/decisions/0133-session-aware-public-services.md)，Session 使用范围见
+[ADR 0134](../architecture/decisions/0134-limit-session-to-user-service-entrypoints.md)。core 的
 paas-session 为非传递 api 依赖，并显式导出公共签名涉及的 paas-common、paas-json
 及 micronaut-json-core 类型。`paas.session.enabled` 由宿主管理。
 与现有 gen 所需的 common/json/sql/exception/pulsar 一起使用本地 neworg 源码。
