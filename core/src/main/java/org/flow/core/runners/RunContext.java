@@ -234,11 +234,6 @@ public abstract class RunContext implements PropertyContext {
     public abstract InputAndOutput inputAndOutput();
 
     /**
-     * Get access to the SDK handler which allows interacting easily with the Flow API via the SDK.
-     */
-    public abstract SDK sdk();
-
-    /**
      * Retrieves the current task run output.
      * WARNING: as the run context is created before running a task, this is not available for most task run.
      * This is available only for flowable tasks as they are called multiple times, and for retried tasks (attempt > 1)

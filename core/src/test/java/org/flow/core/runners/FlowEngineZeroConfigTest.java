@@ -5,9 +5,7 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Map;
 
-import org.flow.core.contexts.FlowContext;
 import org.flow.core.jdbc.postgres.PostgresSchema;
-import org.flow.core.models.ServerType;
 import org.flow.core.repositories.FlowRepositoryInterface;
 import org.flow.core.services.ExecutionService;
 import org.flow.core.services.FlowService;
@@ -71,7 +69,6 @@ class FlowEngineZeroConfigTest {
                 assertThat(hostContext.getBean(FlowService.class)).isNotNull();
                 assertThat(hostContext.getBean(ExecutionService.class)).isNotNull();
                 assertThat(hostContext.getBean(PluginService.class).plugins()).isNotEmpty();
-                assertThat(FlowContext.getContext().getServerType()).isEqualTo(ServerType.STANDALONE);
             }
         } finally {
             try (Connection connection = DriverManager.getConnection(url, username, password);

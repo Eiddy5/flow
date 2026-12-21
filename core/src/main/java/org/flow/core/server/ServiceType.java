@@ -11,19 +11,15 @@ public enum ServiceType {
     EXECUTOR,
     SCHEDULER,
     WORKER,
-    SYSTEM_WORKER,
     INVALID;
 
     /**
-     * Checks whether this type denotes a service executing worker jobs, whatever the worker flavour.
-     * <p>
-     * Liveness handling must use this rather than comparing to {@link #WORKER}, otherwise the jobs
-     * of a crashed {@link #SYSTEM_WORKER} would never be re-emitted.
+     * 判断当前角色类型是否为 Worker，用于失活检测时决定是否重投运行中任务。
      *
-     * @return {@code true} if this type is a worker.
+     * @return 为 {@link #WORKER} 时返回 {@code true}
      */
     public boolean isWorker() {
-        return this == WORKER || this == SYSTEM_WORKER;
+        return this == WORKER;
     }
 
     @JsonCreator

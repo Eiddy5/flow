@@ -2,7 +2,6 @@ package org.flow.core.utils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import org.flow.core.contexts.FlowContext;
-import org.flow.core.models.ServerType;
 import org.flow.core.plugins.PluginRegistry;
 import org.flow.core.storages.StorageInterface;
 
@@ -141,33 +139,13 @@ class ThreadUncaughtExceptionHandlerTest {
         }
 
         @Override
-        public ServerType getServerType() {
-            return ServerType.STANDALONE;
-        }
-
-        @Override
         public int getAllocatedCpuCores() {
             return 1;
         }
 
         @Override
-        public Optional<Integer> getWorkerMaxNumThreads() {
-            return Optional.empty();
-        }
-
-        @Override
-        public void injectWorkerConfigs(Integer maxNumThreads) {
-            // no-op
-        }
-
-        @Override
         public String getVersion() {
             return null;
-        }
-
-        @Override
-        public EditionProvider.Edition getEdition() {
-            return EditionProvider.Edition.OSS;
         }
 
         @Override

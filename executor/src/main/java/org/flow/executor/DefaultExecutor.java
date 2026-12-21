@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,7 +21,6 @@ import org.flow.core.server.AbstractService;
 import org.flow.core.server.Metric;
 import org.flow.core.server.ServiceStateChangeEvent;
 import org.flow.core.server.ServiceType;
-import org.flow.core.services.MaintenanceService;
 import org.flow.core.utils.*;
 import org.flow.executor.configuration.ExecutorConfiguration;
 import org.flow.executor.handler.*;
@@ -51,9 +49,6 @@ public class DefaultExecutor extends AbstractService implements Executor {
     private final DispatchQueueInterface<MultipleConditionEvent> multipleConditionEventQueue;
     private final DispatchQueueInterface<LoopExecutionEvent> loopExecutionEventQueue;
 
-    private final MaintenanceService maintenanceService;
-
-
     private final MetricRegistry metricRegistry;
 
     // The context captured at construction time.
@@ -66,10 +61,7 @@ public class DefaultExecutor extends AbstractService implements Executor {
     private final ExecutorCore executorCore;
     private ScheduledFuture<?> executionDelayFuture;
 
-    // Thread-safe: populated by run() but iterated from maintenance listener and shutdown threads.
-    private final List<Runnable> receiveCancellations = new CopyOnWriteArrayList<>();
     private final List<QueueSubscriber<?>> queueSubscribers = new CopyOnWriteArrayList<>();
-    private final AtomicBoolean isPaused = new AtomicBoolean(false);
 
     private final java.util.concurrent.ExecutorService workerTaskResultExecutorService;
     private final java.util.concurrent.ExecutorService executionExecutorService;
@@ -94,7 +86,6 @@ public class DefaultExecutor extends AbstractService implements Executor {
         DispatchQueueInterface<MultipleConditionEvent> multipleConditionEventQueue,
         DispatchQueueInterface<LoopExecutionEvent> loopExecutionEventQueue,
         ExecutorCore executorCore,
-        MaintenanceService maintenanceService,
         MetricRegistry metricRegistry) {
         super(ServiceType.EXECUTOR, eventPublisher);
         this.clock = clock;
@@ -111,7 +102,6 @@ public class DefaultExecutor extends AbstractService implements Executor {
         this.multipleConditionEventQueue = multipleConditionEventQueue;
         this.loopExecutionEventQueue = loopExecutionEventQueue;
         this.executorCore = executorCore;
-        this.maintenanceService = maintenanceService;
         this.metricRegistry = metricRegistry;
 
         // By default, we start available processors count threads with a minimum of 4 by executor service
@@ -156,11 +146,7 @@ public class DefaultExecutor extends AbstractService implements Executor {
     public void run() {
         guardedStart(this::doRun, () ->
         {
-            if (this.maintenanceService.isInMaintenanceMode()) {
-                enterMaintenance();
-            } else {
-                setState(ServiceState.RUNNING);
-            }
+            setState(ServiceState.RUNNING);
             log.info("Executor started with {} thread(s)", numberOfThreads);
         });
     }
@@ -223,19 +209,6 @@ public class DefaultExecutor extends AbstractService implements Executor {
         this.queueSubscribers.addFirst(this.multipleConditionEventQueue.subscriber().subscribe(this::multipleConditionEventQueue));
         this.queueSubscribers.addFirst(this.loopExecutionEventQueue.subscriber().subscribe(this::loopExecutionEventQueue));
         this.queueSubscribers.addFirst(this.killQueue.subscriber().subscribe(this::killQueue));
-
-        // Register maintenance listener
-        this.receiveCancellations.add(this.maintenanceService.listen(new MaintenanceService.MaintenanceListener() {
-            @Override
-            public void onMaintenanceModeEnter() {
-                DefaultExecutor.this.enterMaintenance();
-            }
-
-            @Override
-            public void onMaintenanceModeExit() {
-                DefaultExecutor.this.exitMaintenance();
-            }
-        })::dispose);
 
         // A stop may have timed out waiting for this startup and already closed the scheduled
         // pool — don't schedule the loops or start their watchers on it.
@@ -361,25 +334,11 @@ public class DefaultExecutor extends AbstractService implements Executor {
      * - Failed flow that will be retried after an interval
      **/
     private void executionDelayLoop() {
-        if (isStopRequested() || this.isPaused.get()) {
+        if (isStopRequested()) {
             return;
         }
 
         executionDelayLoopTimer.record(() -> executorCore.onExpiredExecutionDelays(clock.instant()));
-    }
-
-    private void enterMaintenance() {
-        this.queueSubscribers.forEach(QueueSubscriber::pause);
-
-        this.isPaused.set(true);
-        this.setState(ServiceState.MAINTENANCE);
-    }
-
-    private void exitMaintenance() {
-        this.queueSubscribers.forEach(QueueSubscriber::resume);
-
-        this.isPaused.set(false);
-        this.setState(ServiceState.RUNNING);
     }
 
     @Override
@@ -387,7 +346,6 @@ public class DefaultExecutor extends AbstractService implements Executor {
         // AbstractService.stop() already waited for any in-flight startup, so nothing can be
         // created past this point; the loops and watchers see the stop via isStopRequested().
         try {
-            this.receiveCancellations.forEach(Runnable::run);
             this.queueSubscribers.forEach(QueueSubscriber::close);
         } finally {
             // Always stop the scheduled loops: leaving them running after the context is closed makes

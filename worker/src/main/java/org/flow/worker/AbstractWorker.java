@@ -26,7 +26,6 @@ import org.flow.core.server.Metric;
 import org.flow.core.server.ServerConfig;
 import org.flow.core.server.ServiceStateChangeEvent;
 import org.flow.core.server.ServiceType;
-import org.flow.core.services.MaintenanceService;
 import org.flow.core.utils.Await;
 import org.flow.core.utils.Disposable;
 import org.flow.core.worker.WorkerGroups;
@@ -65,7 +64,6 @@ public abstract class AbstractWorker extends AbstractService {
 
     protected final MetricRegistry metricRegistry;
     protected final ServerConfig serverConfig;
-    protected final MaintenanceService maintenanceService;
 
     protected final WorkerJobExecutor workerJobExecutor;
     protected final JobFetcher jobFetcher;
@@ -88,7 +86,6 @@ public abstract class AbstractWorker extends AbstractService {
         final WorkerJobExecutor workerJobExecutor,
         final JobFetcher jobFetcher,
         final List<? extends WorkerIOSender> workerIOSenders,
-        final MaintenanceService maintenanceService,
         final MetricRegistry metricRegistry,
         final ServerConfig serverConfig,
         final String ioThreadNamePrefix) {
@@ -96,7 +93,6 @@ public abstract class AbstractWorker extends AbstractService {
         this.workerJobExecutor = workerJobExecutor;
         this.jobFetcher = jobFetcher;
         this.workerIOSenders = List.copyOf(workerIOSenders);
-        this.maintenanceService = maintenanceService;
         this.metricRegistry = metricRegistry;
         this.serverConfig = serverConfig;
         this.workerIOThreadsExecutor = Executors.newThreadPerTaskExecutor(
@@ -127,7 +123,7 @@ public abstract class AbstractWorker extends AbstractService {
     public void start(int numThreads) {
         guardedStart(() -> doStart(numThreads), () ->
         {
-            setState(maintenanceService.isInMaintenanceMode() ? ServiceState.MAINTENANCE : ServiceState.RUNNING);
+            setState(ServiceState.RUNNING);
             log.info("Worker started with {} thread(s)", numThreads);
         });
     }
@@ -160,29 +156,11 @@ public abstract class AbstractWorker extends AbstractService {
 
         WorkerContext workerContext = new WorkerContext(getId(), workerGroupId, numThreads, jobBufferSize);
 
-        disposables.add(maintenanceService.listen(new MaintenanceService.MaintenanceListener() {
-            @Override
-            public void onMaintenanceModeEnter() {
-                enterMaintenance();
-            }
-
-            @Override
-            public void onMaintenanceModeExit() {
-                exitMaintenance();
-            }
-        }));
-
         // Initialize and start all WorkerIO senders
         workerIOSenders.forEach(sender -> sender.init(workerContext));
         workerIOSenders.forEach(workerIOThreadsExecutor::submit);
 
         workerJobExecutor.start(workerContext, jobFetcher);
-
-        boolean inMaintenanceMode = maintenanceService.isInMaintenanceMode();
-        if (inMaintenanceMode) {
-            // In maintenance mode, do not fetch new jobs but accept the ones already in flight
-            jobFetcher.pause();
-        }
 
         // Don't start fetching when a stop is already pending.
         if (isStopRequested()) {
@@ -191,17 +169,6 @@ public abstract class AbstractWorker extends AbstractService {
         }
         jobFetcher.init(workerContext);
         workerIOThreadsExecutor.submit(jobFetcher);
-    }
-
-    private void enterMaintenance() {
-        this.jobFetcher.pause();
-        this.workerJobExecutor.stopRealtimeTriggers();
-        this.setState(ServiceState.MAINTENANCE);
-    }
-
-    private void exitMaintenance() {
-        this.jobFetcher.resume();
-        this.setState(ServiceState.RUNNING);
     }
 
     /**

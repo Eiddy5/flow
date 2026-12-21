@@ -1,8 +1,6 @@
 package org.flow.core.services;
 
 import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,12 +8,9 @@ import org.flow.core.exceptions.NoMatchingWorkerQueueException;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.flows.Flow;
 import org.flow.core.models.flows.FlowInterface;
-import org.flow.core.models.tasks.WorkerSelector;
-import org.flow.core.runners.WorkerQueueRouting;
 import org.flow.core.runners.WorkerTask;
 import org.flow.core.runners.WorkerTrigger;
 import org.flow.core.runners.WorkerTriggerData;
-import org.flow.core.worker.WorkerQueues;
 import org.flow.plugin.core.debug.Return;
 import org.flow.plugin.core.execution.PurgeExecutions;
 import org.flow.plugin.core.trigger.Schedule;
@@ -27,36 +22,13 @@ class WorkerQueueServiceTest {
     private final WorkerQueueService service = new WorkerQueueService.Default();
 
     @Test
-    void shouldRouteSystemTaskToSystemQueueWhenWorkerJobIsSystemTask() throws NoMatchingWorkerQueueException {
+    void shouldRoutePurgeTaskToDefaultQueueByDefault() throws NoMatchingWorkerQueueException {
         WorkerTask workerTask = WorkerTask.builder()
             .task(PurgeExecutions.builder().id("purge").type(PurgeExecutions.class.getName()).build())
             .taskRun(TaskRun.builder().build())
             .build();
 
-        Optional<WorkerQueueRouting> result = service.resolveWorkerQueueForJob(buildFlow(), workerTask);
-
-        assertThat(result).isPresent();
-        assertThat(result.get().isSystem()).isTrue();
-        assertThat(result.get().workerQueueId()).isEqualTo(WorkerQueues.SYSTEM_ID);
-    }
-
-    @Test
-    void shouldRouteSystemTaskToSystemQueueWhenSystemTaskCarriesWorkerSelectorTags() throws NoMatchingWorkerQueueException {
-        WorkerTask workerTask = WorkerTask.builder()
-            .task(
-                PurgeExecutions.builder()
-                    .id("purge")
-                    .type(PurgeExecutions.class.getName())
-                    .workerSelector(new WorkerSelector(List.of("docker"), null))
-                    .build()
-            )
-            .taskRun(TaskRun.builder().build())
-            .build();
-
-        Optional<WorkerQueueRouting> result = service.resolveWorkerQueueForJob(buildFlow(), workerTask);
-
-        assertThat(result).isPresent();
-        assertThat(result.get().isSystem()).isTrue();
+        assertThat(service.resolveWorkerQueueForJob(buildFlow(), workerTask)).isEmpty();
     }
 
     @Test
@@ -66,7 +38,6 @@ class WorkerQueueServiceTest {
             .taskRun(TaskRun.builder().build())
             .build();
 
-        // Noop returns empty for non-SystemTask jobs.
         assertThat(service.resolveWorkerQueueForJob(buildFlow(), workerTask)).isEmpty();
     }
 
@@ -82,7 +53,6 @@ class WorkerQueueServiceTest {
             )
             .build();
 
-        // Triggers cannot be SystemTasks, so the short-circuit does not apply.
         assertThat(service.resolveWorkerQueueForJob(buildFlow(), workerTrigger)).isEmpty();
     }
 

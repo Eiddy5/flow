@@ -181,7 +181,7 @@ var registeredPlugins = plugins.plugins();
 对象的状态推进与执行清理继续使用已有运行协议，无需伪造用户 Session。
 `FlowEngine` 的启动、关闭属于应用生命周期，不需要用户 Session。
 
-`engine.close()` 幂等停止 Scheduler、Worker、SystemWorker、Executor，
+`engine.close()` 幂等停止 Scheduler、Worker、Executor，
 保留调用应用 Context 和数据源。应用关闭时也会回收引擎。
 已尝试启动的原生服务停止后不可在同一 Context 重启，应由调用方重建 Context。
 使用 FlowEngine 时，原生致命错误通过 `FlowContext.shutdown()` 请求停止这些运行角色。

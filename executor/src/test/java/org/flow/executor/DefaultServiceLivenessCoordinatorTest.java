@@ -80,7 +80,6 @@ class DefaultServiceLivenessCoordinatorTest {
             WorkerTaskRestartStrategy.AFTER_TERMINATION_GRACE_PERIOD,
             new ServerConfig.Liveness(true, Duration.ofSeconds(5), Duration.ofSeconds(45), Duration.ofSeconds(45), Duration.ofSeconds(3)),
             null,
-            null,
             null
         );
         ServiceInstanceRepositoryInterface repository = mock(ServiceInstanceRepositoryInterface.class);

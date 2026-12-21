@@ -24,7 +24,6 @@ import org.flow.core.scheduler.vnodes.VNodesAssigner;
 import org.flow.core.server.AbstractService;
 import org.flow.core.server.ServiceStateChangeEvent;
 import org.flow.core.server.ServiceType;
-import org.flow.core.services.MaintenanceService;
 import org.flow.core.utils.Disposable;
 import org.flow.core.utils.ExecutorsUtils;
 
@@ -64,16 +63,12 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
     // Services
     private final MetricRegistry metricRegistry;
 
-    private final MaintenanceService maintenanceService;
-
     // Consumers
     // Thread-safe: mutated by the vNodes rebalance listener thread and iterated from doStop().
     private final List<Disposable> consumerDisposables = new CopyOnWriteArrayList<>();
 
-    private Disposable maintenanceListener;
-
     // Published as an immutable snapshot: written by the vNodes-assignment consumer and by the
-    // teardown, while the scheduler endpoint and the trigger monitor read it from their own threads.
+    // teardown, while the trigger monitor reads it from its own thread.
     private volatile Set<Integer> currentVNodesAssignment = Set.of();
 
     private Disposable rebalanceDisposable;
@@ -85,9 +80,8 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
         final ApplicationEventPublisher<ServiceStateChangeEvent> eventPublisher,
         final TriggerEventQueue triggerEventQueue,
         @Named("cached") final TriggerStateStore triggerStateStore,
-        final MetricRegistry metricRegistry,
-        final MaintenanceService maintenanceService) {
-        this(schedulerEventLoopFactory, vNodesAssigner, executorsUtils, eventPublisher, triggerEventQueue, triggerStateStore, metricRegistry, maintenanceService, SchedulerClock.getClock());
+        final MetricRegistry metricRegistry) {
+        this(schedulerEventLoopFactory, vNodesAssigner, executorsUtils, eventPublisher, triggerEventQueue, triggerStateStore, metricRegistry, SchedulerClock.getClock());
     }
 
     @VisibleForTesting
@@ -98,7 +92,6 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
         final TriggerEventQueue triggerEventQueue,
         final TriggerStateStore triggerStateStore,
         final MetricRegistry metricRegistry,
-        final MaintenanceService maintenanceService,
         final Clock clock) {
         super(ServiceType.SCHEDULER, eventPublisher);
         this.schedulerEventLoopFactory = schedulerEventLoopFactory;
@@ -107,7 +100,6 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
         this.triggerEventQueue = triggerEventQueue;
         this.triggerStateStore = triggerStateStore;
         this.metricRegistry = metricRegistry;
-        this.maintenanceService = maintenanceService;
         this.clock = clock;
         this.setState(ServiceState.CREATED);
     }
@@ -137,7 +129,7 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
     public void start(int maxThreads) {
         guardedStart(() -> doStart(maxThreads), () ->
         {
-            setState(maintenanceService.isInMaintenanceMode() ? ServiceState.MAINTENANCE : ServiceState.RUNNING);
+            setState(ServiceState.RUNNING);
             log.info("Scheduler started with {} thread(s) [timezone={}]", maxThreads, SchedulerClock.getClock().getZone());
         });
     }
@@ -185,43 +177,10 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
                 currentVNodesAssignment = Stream.concat(currentVNodesAssignment.stream(), vNodes.stream())
                     .collect(Collectors.toUnmodifiableSet());
 
-                // Create and assign the scheduling-loops even in maintenance mode, so that exiting
-                // maintenance only has to resubmit them.
                 assignVNodesToSchedulingLoops();
-
-                // Restart scheduling only if not in maintenance mode
-                if (!maintenanceService.isInMaintenanceMode()) {
-                    startScheduling(false);
-                }
+                startScheduling(false);
             }
         });
-
-        maintenanceListener = maintenanceService.listen(new MaintenanceService.MaintenanceListener() {
-            @Override
-            public void onMaintenanceModeEnter() {
-                if (!getState().isRunning()) {
-                    return; // scheduler is either terminating or already terminated.
-                }
-
-                // vNode assignments may change during maintenance mode (e.g., a scheduler leaves or joins the cluster).
-                // it's therefore more reliable to just stop scheduling in a similar way to vNodes revokation.
-                stopAllConsumers();
-                stopAllSchedulingLoop(false);
-                setState(ServiceState.MAINTENANCE);
-            }
-
-            @Override
-            public void onMaintenanceModeExit() {
-                if (!getState().isRunning()) {
-                    return; // scheduler is either terminating or already terminated.
-                }
-
-                // restart scheduling, restoring the vNode assignments revoked when entering maintenance
-                startScheduling(true);
-                setState(ServiceState.RUNNING);
-            }
-        });
-
     }
 
     /**
@@ -359,9 +318,6 @@ public class DefaultScheduler extends AbstractService implements Scheduler {
         // Dispose the listeners first: their isRunning() guards are check-then-act, so a callback
         // that passed its guard just before we transitioned to TERMINATING could otherwise
         // recreate consumers or resubmit scheduling loops concurrently with the teardown below.
-        if (this.maintenanceListener != null) {
-            this.maintenanceListener.dispose();
-        }
         if (rebalanceDisposable != null) {
             rebalanceDisposable.dispose();
         }

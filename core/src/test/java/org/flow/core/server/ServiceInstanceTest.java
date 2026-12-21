@@ -24,7 +24,6 @@ class ServiceInstanceTest {
             Duration.ZERO
         ),
         null,
-        null,
         null
     );
 

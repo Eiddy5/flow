@@ -2,7 +2,8 @@
 
 ## 当前有效决策链概览
 
-- **移除 Indexer 与数据库执行日志链路**：按 [ADR 0142](0142-remove-indexer-and-database-log-store.md)，删除 `indexer` 模块、`Indexer` 角色、日志队列、`logs` 表与 `log_level` 枚举、`LogDataStoreInterface`、`ExecutionLogService`、`errorLogs()` 与 `PurgeLogs`，运行日志统一由 `RunContextLogger.ForwardAppender` 与 `Slf4jLogEntryEmitter` 输出至宿主 slf4j；注册子模块收敛为 11 个、`FlowEngine` 角色收敛为 4 类、核心数据库收敛为 12 张表。
+- **收敛内嵌运行角色与多 Pod/宿主隔离**：按 [ADR 0143](0143-converge-embedded-runtime-and-multi-pod-isolation.md)，修复多 Pod 心跳失活时的 `STANDALONE` 强行复活脑裂隐患、彻底禁止 `FlowContext.shutdown()` 关闭宿主 `ApplicationContext`、移除对宿主全局 Micrometer 的标签与 Binder 侵入；合并 `SystemWorker` 至 `WorkerAgent`（`FlowEngine` 角色收敛为 `Executor`、`Worker`、`Scheduler` 3 类），移除 `ServerType`/`ServerInstance.Type`/`MaintenanceService`/`EditionProvider`、重复配置与零调用方的 `SDK` / 在线 Maven 插件下载器（保留文件预览渲染器与 `flow.url`/`UriProvider`）。
+- **移除 Indexer 与数据库执行日志链路**：按 [ADR 0142](0142-remove-indexer-and-database-log-store.md)，删除 `indexer` 模块、`Indexer` 角色、日志队列、`logs` 表与 `log_level` 枚举、`LogDataStoreInterface`、`ExecutionLogService`、`errorLogs()` 与 `PurgeLogs`，运行日志统一由 `RunContextLogger.ForwardAppender` 与 `Slf4jLogEntryEmitter` 输出至宿主 slf4j；注册子模块收敛为 11 个、核心数据库收敛为 12 张表（角色数已由 ADR 0143 进一步收敛为 3 类）。
 - **零冗余配置内化与默认开箱即用**：按 [ADR 0141](0141-simplify-embedded-configuration-to-flow-datasource.md)，结构性移除 `flow.server-type`、`flow.repository.type`、`flow.queue.type`、`flow.storage.type` 外部配置要求与 `ServerCommandValidator`，统一以 `jdbc` 模块的 `@FlowDatasourceEnabled`（要求 `datasources.flow.url` 存在）激活仓储、队列、运行角色与引擎；内置 `NoopStorage` 兜底（宿主自定义 `StorageInterface` Bean 自动覆盖），新增 `FlowEngineAutoStarter` 随容器启动自动拉起引擎（不自动建表，可配 `flow.engine.auto-start: false` 关闭），`/flow/plugins/**` 路由默认开启（可配 `flow.http.plugins.enabled: false` 关闭）。宿主只需引入 `org.flow:flow` 单包、配好 `datasources.flow` 并由业务侧预建表即可直接使用。
 - **单包接入、HTTP 聚合与运行时插件发现**：按 [ADR 0140](0140-unify-http-and-runtime-plugin-discovery-in-flow.md)，将 `http` 并入根聚合包 `org.flow:flow`（默认开启条款已由 ADR 0141 修订），移除 `processor` 子模块与 `ServiceLoader` 清单机制，统一由 `PluginScanner` 基于 JDK 25 `java.lang.classfile` 在运行时自动发现内置与外部 `@Plugin` 插件（可选 `flow.plugins.scan-packages` 收窄扫描范围）。外部工程仅需声明 `implementation 'org.flow:flow:<version>'` 一个依赖。
 - **校验器隔离**：按 [ADR 0139](0139-isolate-flow-model-validator.md)，移除 `micronaut-hibernate-validator` 与全局 `@Replaces` 校验器 Bean，`ModelValidator` 私有封装 Hibernate Validator 供 Flow 内部模型与插件校验，不再替换或污染宿主容器的默认校验器与扩展。
@@ -16,11 +17,13 @@
 
 ## 文档定位
 
-本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0142`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../../archive/kestra-migration/kestra-source-backup.md)中查阅。
+本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0143`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../../archive/kestra-migration/kestra-source-backup.md)中查阅。
 
 阅读同一主题时按 ADR 编号和正文中的修订关系确定当前生效决策；较新的 Accepted ADR 可以修订较早决策的局部条款。目录位置和当前文件落位以 [`../../project-structure.md`](../../project-structure.md) 为准。
 
-## 原生引擎架构决策列表（ADR 0114–0142）
+## 原生引擎架构决策列表（ADR 0114–0143）
+
+- [ADR 0143](0143-converge-embedded-runtime-and-multi-pod-isolation.md)：**Accepted**，移除 `STANDALONE` 心跳强行复活脑裂分支、禁止 `FlowContext.shutdown()` 关闭宿主容器、移除全局监控侵入，合并 `SystemWorker` 至 `WorkerAgent`（角色收敛为 3 类），并清理 `ServerType`/`ServerInstance.Type`/`MaintenanceService`/`EditionProvider`、重复配置、`SDK` 与在线 Maven 插件下载器（修订 ADR 0141、0142 部分条款）。
 
 - [ADR 0142](0142-remove-indexer-and-database-log-store.md)：**Accepted**，移除 `indexer` 模块、`Indexer` 角色、日志队列、`logs` 表与 `LogDataStoreInterface` / `ExecutionLogService` / `errorLogs()` / `PurgeLogs`，运行日志统一由 `ForwardAppender` 与 `Slf4jLogEntryEmitter` 输出至宿主 slf4j，核心数据库收敛为 12 张表（修订 ADR 0130、0137、0140、0141 部分条款）。
 - [ADR 0141](0141-simplify-embedded-configuration-to-flow-datasource.md)：**Accepted**，从结构上移除 `flow.server-type`、`flow.repository.type`、`flow.queue.type`、`flow.storage.type` 外部配置与 `ServerCommandValidator`，统一以 `@FlowDatasourceEnabled`（`datasources.flow.url`）激活 PostgreSQL 后端与内嵌引擎，内置默认 `NoopStorage`、自动启动 `FlowEngineAutoStarter`（不自动建表）及默认开启 `/flow/plugins/**` 路由（修订 ADR 0129、0135、0140 部分条款）。

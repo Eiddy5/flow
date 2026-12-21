@@ -7,7 +7,6 @@ import org.flow.core.runners.Worker;
 import org.flow.core.server.ServerConfig;
 import org.flow.core.server.ServiceStateChangeEvent;
 import org.flow.core.server.ServiceType;
-import org.flow.core.services.MaintenanceService;
 import org.flow.worker.fetchers.WorkerJobFetcher;
 import org.flow.worker.senders.QueueWorkerIOSender;
 import org.flow.core.worker.WorkerGroups;
@@ -34,7 +33,6 @@ public class WorkerAgent extends AbstractWorker implements Worker {
         WorkerJobExecutor workerJobExecutor,
         WorkerJobFetcher workerJobFetcher,
         List<QueueWorkerIOSender<?>> workerIOSenders,
-        MaintenanceService maintenanceService,
         MetricRegistry metricRegistry,
         ServerConfig serverConfig,
         WorkerConfig workerConfig) {
@@ -44,7 +42,6 @@ public class WorkerAgent extends AbstractWorker implements Worker {
             workerJobExecutor,
             workerJobFetcher,
             workerIOSenders,
-            maintenanceService,
             metricRegistry,
             serverConfig,
             "worker-io-"

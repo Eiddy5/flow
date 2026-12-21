@@ -1,14 +1,11 @@
 package org.flow.queue;
 
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.flow.core.contexts.FlowContext;
-import org.flow.core.models.ServerType;
 import org.flow.core.plugins.PluginRegistry;
 import org.flow.core.storages.StorageInterface;
-import org.flow.core.utils.EditionProvider;
 
 /**
  * A {@link FlowContext} that intercepts {@link #shutdown()} to prevent actual ApplicationContext closure
@@ -48,34 +45,13 @@ public class NoOpShutdownContext extends FlowContext {
     }
 
     @Override
-    public ServerType getServerType() {
-        return delegate != null ? delegate.getServerType() : null;
-    }
-
-    @Override
     public int getAllocatedCpuCores() {
         return delegate != null ? delegate.getAllocatedCpuCores() : Runtime.getRuntime().availableProcessors();
     }
 
     @Override
-    public Optional<Integer> getWorkerMaxNumThreads() {
-        return delegate != null ? delegate.getWorkerMaxNumThreads() : Optional.empty();
-    }
-
-    @Override
-    public void injectWorkerConfigs(Integer maxNumThreads) {
-        if (delegate != null)
-            delegate.injectWorkerConfigs(maxNumThreads);
-    }
-
-    @Override
     public String getVersion() {
         return delegate != null ? delegate.getVersion() : "test";
-    }
-
-    @Override
-    public EditionProvider.Edition getEdition() {
-        return delegate != null ? delegate.getEdition() : EditionProvider.Edition.OSS;
     }
 
     @Override

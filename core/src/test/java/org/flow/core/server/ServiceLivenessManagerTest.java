@@ -20,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import org.flow.core.contexts.FlowContext;
-import org.flow.core.models.ServerType;
 import org.flow.core.utils.IdUtils;
 import org.flow.core.utils.Network;
 
@@ -63,19 +62,17 @@ public class ServiceLivenessManagerTest {
                 DEFAULT_DURATION
             ),
             null,
-            null,
             null
         );
 
         FlowContext context = Mockito.mock(FlowContext.class);
         FlowContext.setContext(context);
-        when(context.getServerType()).thenReturn(ServerType.WORKER);
         this.livenessListener = Mockito.mock(ServiceLivenessListener.class);
         this.serviceLivenessManager = new ServiceLivenessManager(
             config,
             new ServiceRegistry(),
-            new LocalServiceStateFactory(config, new ServerInstanceFactory(context, null)),
-            new ServerInstanceFactory(flowContext, null),
+            new LocalServiceStateFactory(config, new ServerInstanceFactory(context)),
+            new ServerInstanceFactory(flowContext),
             serviceLivenessUpdater,
             onStateTransitionFailureCallback,
             List.of(livenessListener)
@@ -300,6 +297,23 @@ public class ServiceLivenessManagerTest {
             .update(Mockito.any(ServiceInstance.class), Mockito.any(Service.ServiceState.class));
     }
 
+    /**
+     * 验证多 Pod 场景下默认失活回调不再强行覆写回 RUNNING，而是标记跳过优雅等待并请求停止本节点引擎。
+     */
+    @Test
+    void shouldShutdownLocalEngineWithoutForcingRunningOnLivenessFailure() {
+        FlowContext context = Mockito.mock(FlowContext.class);
+        Service worker = Mockito.spy(newServiceForState(Service.ServiceState.NOT_RUNNING));
+        ServiceInstance evictedInstance = serviceInstanceFor(worker);
+
+        var callback = new ServiceLivenessManager.DefaultStateTransitionFailureCallback(context);
+        var recovered = callback.execute(Instant.now(), worker, evictedInstance, true);
+
+        Assertions.assertTrue(recovered.isEmpty());
+        verify(worker).skipGracefulTermination(true);
+        verify(context).shutdown();
+    }
+
     public static Service newServiceForState(final Service.ServiceState state) {
         return new Service() {
 
@@ -334,7 +348,6 @@ public class ServiceLivenessManagerTest {
                 Duration.ZERO
             ),
             null,
-            null,
             null
         );
         return new ServiceInstance(
@@ -342,7 +355,6 @@ public class ServiceLivenessManagerTest {
             service.getType(),
             service.getState(),
             new ServerInstance(
-                ServerInstance.Type.SERVER,
                 "N/A",
                 Network.localHostname(),
                 Map.of(),

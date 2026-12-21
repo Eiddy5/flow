@@ -1,21 +1,15 @@
 package org.flow.core.services;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.flow.core.exceptions.NoMatchingWorkerQueueException;
 import org.flow.core.models.flows.FlowInterface;
-import org.flow.core.models.tasks.SystemTask;
-import org.flow.core.models.tasks.WorkerSelector;
 import org.flow.core.runners.WorkerJob;
 import org.flow.core.runners.WorkerQueueRouting;
-import org.flow.core.runners.WorkerTask;
-import org.flow.core.worker.WorkerQueues;
 
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Secondary;
 import jakarta.inject.Singleton;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Service that resolves the target Worker Queue for a Worker Job.
@@ -37,50 +31,33 @@ public interface WorkerQueueService {
     Optional<WorkerQueueRouting> resolveWorkerQueueForJob(FlowInterface flow, WorkerJob workerJob) throws NoMatchingWorkerQueueException;
 
     /**
-     * Default implementation of {@link WorkerQueueService}.
-     *
-     * <p>
-     * Enforces the {@link SystemTask} reservation: any {@code WorkerTask} whose task is
-     * a {@link SystemTask} is routed to the reserved {@link WorkerQueues#SYSTEM_ID} queue
-     * served by the in-process SystemWorker, bypassing any other resolution rule. A
-     * {@code workerSelector.tags} declared on a SystemTask is silently ignored apart from
-     * a warning log entry.
-     *
-     * <p>
-     * All other jobs delegate to {@link #doResolveWorkerQueueForJob(FlowInterface, WorkerJob)},
-     * which returns no routing by default. Subclasses may override this hook to add
-     * tag-based resolution.
+     * {@link WorkerQueueService} 默认实现：所有任务与触发器均路由至全局默认队列，子类可覆写 {@link #doResolveWorkerQueueForJob} 扩展标签路由。
      */
-    @Slf4j
     @Singleton
     @Requires(missingBeans = WorkerQueueService.class)
     @Secondary
     class Default implements WorkerQueueService {
 
+        /**
+         * 解析作业对应的队列路由；委托给 {@link #doResolveWorkerQueueForJob(FlowInterface, WorkerJob)}。
+         *
+         * @param flow 作业所属流程定义
+         * @param workerJob 待派发的工作项
+         * @return 路由决策；为空表示使用默认队列
+         * @throws NoMatchingWorkerQueueException 子类按标签路由失败时抛出
+         */
         @Override
-        public final Optional<WorkerQueueRouting> resolveWorkerQueueForJob(FlowInterface flow, WorkerJob workerJob) throws NoMatchingWorkerQueueException {
-            if (workerJob instanceof WorkerTask workerTask && workerTask.getTask() instanceof SystemTask) {
-                WorkerSelector selector = workerTask.getTask().getWorkerSelector();
-                List<String> tags = selector != null ? selector.tags() : null;
-                if (tags != null && !tags.isEmpty()) {
-                    log.warn(
-                        "Task {} is a SystemTask; ignoring workerSelector.tags={} and routing to '{}'",
-                        workerTask.getTask().getType(), tags, WorkerQueues.SYSTEM_ID
-                    );
-                }
-                return Optional.of(WorkerQueueRouting.forSystem());
-            }
+        public Optional<WorkerQueueRouting> resolveWorkerQueueForJob(FlowInterface flow, WorkerJob workerJob) throws NoMatchingWorkerQueueException {
             return doResolveWorkerQueueForJob(flow, workerJob);
         }
 
         /**
-         * Resolves the target Worker Queue routing for a non-{@link SystemTask} Worker Job.
-         * Returns {@link Optional#empty()} by default (no routing → default queue).
-         * Subclasses may override this hook to add tag-based resolution.
+         * 默认返回空，交由默认 Worker 队列消费；子类可覆写以按标签进行定向路由。
          *
-         * <p>
-         * Subclasses must not handle the SystemTask reservation — it is enforced by
-         * {@link #resolveWorkerQueueForJob(FlowInterface, WorkerJob)} before delegating here.
+         * @param flow 作业所属流程定义
+         * @param workerJob 待派发的工作项
+         * @return 路由决策；默认返回 {@link Optional#empty()}
+         * @throws NoMatchingWorkerQueueException 子类按标签路由失败时抛出
          */
         protected Optional<WorkerQueueRouting> doResolveWorkerQueueForJob(FlowInterface flow, WorkerJob workerJob) throws NoMatchingWorkerQueueException {
             return Optional.empty();

@@ -9,7 +9,6 @@ import org.flow.plugin.api.annotations.Plugin;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.RunnableTask;
-import org.flow.core.models.tasks.SystemTask;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.repositories.FlowRepositoryInterface;
 import org.flow.core.runners.DefaultRunContext;
@@ -50,7 +49,7 @@ import lombok.experimental.SuperBuilder;
         )
     }
 )
-public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output>, SystemTask {
+public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output> {
     @Schema(
         title = "The flow ID whose old revisions should be purged"
     )

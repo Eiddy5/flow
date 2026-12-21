@@ -17,9 +17,9 @@ import org.flow.core.worker.WorkerQueues;
  * {@link #disposition()} rather than re-checking availability.
  *
  * @param workerQueueId the resolved Worker Queue id; {@link WorkerQueues#DEFAULT_ID} for
- *        {@link #toDefault()}, {@link WorkerQueues#SYSTEM_ID} for {@link #forSystem()}.
+ *        {@link #toDefault()}.
  * @param tags the source tags that drove resolution; {@code null} or empty for
- *        default and system routing. Useful for log/diagnostic messages.
+ *        default routing. Useful for log/diagnostic messages.
  * @param fallback the user-configured fallback policy; {@code null} when the routing
  *        resolved successfully against an available worker. {@code null},
  *        {@link WorkerQueueFallback#FAIL}, {@link WorkerQueueFallback#WAIT},
@@ -52,20 +52,8 @@ public record WorkerQueueRouting(String workerQueueId, List<String> tags, Worker
         return new WorkerQueueRouting(WorkerQueues.DEFAULT_ID, null, null, Disposition.DISPATCH);
     }
 
-    /**
-     * Sentinel routing for the reserved {@link WorkerQueues#SYSTEM_ID} queue.
-     */
-    public static WorkerQueueRouting forSystem() {
-        return new WorkerQueueRouting(WorkerQueues.SYSTEM_ID, null, null, Disposition.DISPATCH);
-    }
-
     /** Returns {@code true} when this routing refers to the global default queue. */
     public boolean isDefault() {
         return WorkerQueues.isDefault(workerQueueId);
-    }
-
-    /** Returns {@code true} when this routing refers to the reserved SYSTEM queue. */
-    public boolean isSystem() {
-        return WorkerQueues.SYSTEM_ID.equals(workerQueueId);
     }
 }

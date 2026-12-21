@@ -8,7 +8,6 @@ import org.flow.plugin.api.annotations.Plugin;
 import org.flow.core.models.flows.State;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.RunnableTask;
-import org.flow.core.models.tasks.SystemTask;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.runners.DefaultRunContext;
 import org.flow.core.runners.RunContext;
@@ -51,7 +50,7 @@ import lombok.experimental.SuperBuilder;
         )
     }
 )
-public class PurgeExecutions extends Task implements RunnableTask<PurgeExecutions.Output>, SystemTask {
+public class PurgeExecutions extends Task implements RunnableTask<PurgeExecutions.Output> {
     @Schema(
         title = "The flow ID to be purged"
     )

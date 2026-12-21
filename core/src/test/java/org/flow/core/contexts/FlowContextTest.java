@@ -1,11 +1,8 @@
 package org.flow.core.contexts;
 
-import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 
-import org.flow.core.utils.EditionProvider;
-
+import io.micronaut.context.ApplicationContext;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 
@@ -18,21 +15,19 @@ class FlowContextTest {
     FlowContext context;
 
     @Test
-    void shouldGetEdition() {
-        assertThat(context.getEdition()).isEqualTo(EditionProvider.Edition.OSS);
-    }
-
-    @Test
-    void shouldGetWorkerMaxNumThreads() throws InterruptedException {
-        // When
-        context.injectWorkerConfigs(16);
-
-        // Then
-        assertThat(context.getWorkerMaxNumThreads()).isEqualTo(Optional.of(16));
-    }
-
-    @Test
     void shouldGetAllocatedCpuCores() {
         assertThat(context.getAllocatedCpuCores()).isEqualTo(Runtime.getRuntime().availableProcessors());
+    }
+
+    /**
+     * 验证未启动 {@code FlowEngine} 时调用 {@link FlowContext#shutdown()} 绝不关闭宿主 {@link ApplicationContext}。
+     */
+    @Test
+    void shouldKeepHostApplicationContextRunningOnShutdown() {
+        try (ApplicationContext hostContext = ApplicationContext.builder().deduceEnvironment(false).start()) {
+            FlowContext embedded = hostContext.getBean(FlowContext.class);
+            embedded.shutdown();
+            assertThat(hostContext.isRunning()).isTrue();
+        }
     }
 }

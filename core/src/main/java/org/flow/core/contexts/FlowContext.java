@@ -1,7 +1,5 @@
 package org.flow.core.contexts;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -10,18 +8,13 @@ import java.util.function.Supplier;
 
 import com.google.common.base.Suppliers;
 
-import org.flow.core.models.ServerType;
 import org.flow.core.plugins.PluginRegistry;
 import org.flow.core.storages.StorageInterface;
-import org.flow.core.utils.EditionProvider;
-import org.flow.core.utils.EditionProvider.Edition;
 import org.flow.core.utils.VersionProvider;
 
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.Requires;
-import io.micronaut.context.env.Environment;
-import io.micronaut.context.env.PropertySource;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -35,9 +28,6 @@ public abstract class FlowContext {
 
     // Properties
     public static final String FLOW_ALLOCATED_CPU_CORES = "flow.allocated-cpu-cores";
-
-    // Those properties are injected bases on the CLI args.
-    private static final String FLOW_WORKER_MAX_NUM_THREADS = "flow.worker.max-num-threads";
 
     /**
      * Gets the current {@link FlowContext}.
@@ -60,22 +50,11 @@ public abstract class FlowContext {
     }
 
     /**
-     * Returns the current {@link ServerType}.
-     *
-     * @return The {@link ServerType}.
-     */
-    public abstract ServerType getServerType();
-
-    /**
      * Number of CPU cores allocated for the Flow process.
      * It defaults to the number of available CPU cores but can be overridden by setting {@link #FLOW_ALLOCATED_CPU_CORES} configuration property.
      * It is used everywhere we compute a number of threads based on the number of CPU cores instead of directly relying on the number of available CPU cores.
      */
     public abstract int getAllocatedCpuCores();
-
-    public abstract Optional<Integer> getWorkerMaxNumThreads();
-
-    public abstract void injectWorkerConfigs(Integer maxNumThreads);
 
     /**
      * Returns the Flow Version.
@@ -83,13 +62,6 @@ public abstract class FlowContext {
      * @return the string version.
      */
     public abstract String getVersion();
-
-    /**
-     * Returns the edition (OSS or EE) this Flow server runs.
-     *
-     * @return the {@link Edition}.
-     */
-    public abstract Edition getEdition();
 
     /**
      * Returns the Flow Plugin Registry.
@@ -123,32 +95,22 @@ public abstract class FlowContext {
     public static class Initializer extends FlowContext {
 
         private final ApplicationContext applicationContext;
-        private final Environment environment;
         private final Supplier<String> version;
-        private final Supplier<Edition> edition;
 
         private final AtomicBoolean isShutdown = new AtomicBoolean(false);
 
         /**
-         * Creates a new {@link FlowContext} instance.
+         * 创建绑定当前宿主 {@link ApplicationContext} 的内嵌上下文初始化器。
          *
-         * @param applicationContext The {@link ApplicationContext}.
-         * @param environment The {@link Environment}.
+         * @param applicationContext 宿主应用容器；不能为 {@code null}
          */
-        public Initializer(ApplicationContext applicationContext,
-            Environment environment) {
+        public Initializer(ApplicationContext applicationContext) {
             this.applicationContext = applicationContext;
             // Lazy init of the version
             this.version = Suppliers.memoize(() ->
             // VersionProvider is not always available, for example in unit tests, so we use Optional to avoid issues in those cases.
             Optional.ofNullable(applicationContext.getBean(VersionProvider.class)).map(VersionProvider::getVersion).orElse(null)
             );
-            // Lazy init of the edition
-            this.edition = Suppliers.memoize(() ->
-            // EditionProvider is not always available, for example in unit tests, so we use Optional to avoid issues in those cases.
-            Optional.ofNullable(applicationContext.getBean(EditionProvider.class)).map(EditionProvider::get).orElse(Edition.OSS)
-            );
-            this.environment = environment;
             FlowContext.setContext(this);
         }
 
@@ -158,57 +120,28 @@ public abstract class FlowContext {
             INSTANCE.compareAndSet(this, null);
         }
 
-        /**
-         * 返回当前内嵌引擎的服务类型，固定为 {@link ServerType#STANDALONE}。
-         *
-         * @return {@link ServerType#STANDALONE}
-         */
-        @Override
-        public ServerType getServerType() {
-            return ServerType.STANDALONE;
-        }
-
         @Override
         public int getAllocatedCpuCores() {
             return applicationContext.getProperty(FLOW_ALLOCATED_CPU_CORES, Integer.class)
                 .orElse(Runtime.getRuntime().availableProcessors());
         }
 
-        /** {@inheritDoc} **/
-        @Override
-        public Optional<Integer> getWorkerMaxNumThreads() {
-            return Optional.ofNullable(environment)
-                .flatMap(env -> env.getProperty(FLOW_WORKER_MAX_NUM_THREADS, Integer.class));
-        }
-
-        /** {@inheritDoc} **/
-        @Override
-        public void injectWorkerConfigs(Integer maxNumThreads) {
-            final Map<String, Object> configs = new HashMap<>();
-            Optional.ofNullable(maxNumThreads)
-                .ifPresent(val -> configs.put(FLOW_WORKER_MAX_NUM_THREADS, val));
-
-            if (!configs.isEmpty()) {
-                environment.addPropertySource(PropertySource.of("flow-runtime", configs));
-            }
-        }
-
-        /** {@inheritDoc} **/
+        /**
+         * 仅请求停止本容器内的 {@link org.flow.core.runners.FlowEngine}，绝不关闭宿主 {@link ApplicationContext}。
+         */
         @Override
         public void shutdown() {
             if (isShutdown.compareAndSet(false, true)) {
                 if (!applicationContext.isRunning()) {
-                    log.info("Flow server - Shutdown already in progress, skipping");
+                    log.info("Flow engine - Shutdown skipped because application context is not running");
                     return;
                 }
-                log.info("Flow server - Shutdown initiated");
                 Optional<org.flow.core.runners.FlowEngine> engine = applicationContext.findBean(org.flow.core.runners.FlowEngine.class);
                 if (engine.isPresent() && engine.get().hasStarted()) {
                     engine.get().requestStop();
-                    log.info("Flow engine - Shutdown requested; application context remains running");
+                    log.info("Flow engine - Shutdown requested; host application context remains running");
                 } else {
-                    applicationContext.close();
-                    log.info("Flow server - Shutdown completed");
+                    log.warn("Flow engine - Shutdown requested while FlowEngine is absent or not started; keeping host application context running");
                 }
             }
         }
@@ -217,12 +150,6 @@ public abstract class FlowContext {
         @Override
         public String getVersion() {
             return version.get();
-        }
-
-        /** {@inheritDoc} **/
-        @Override
-        public Edition getEdition() {
-            return edition.get();
         }
 
         /** {@inheritDoc} **/

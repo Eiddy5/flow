@@ -22,15 +22,6 @@ public final class WorkerQueues {
      */
     public static final String DEFAULT_ID = "default";
 
-    /**
-     * Reserved Worker Queue id for jobs marked with {@link org.flow.core.models.tasks.SystemTask}.
-     * <p>
-     * This id cannot be created by users; it is always reported as available so that
-     * {@code SystemTask} jobs are dispatched to the SystemWorker hosted in the
-     * webserver / standalone process.
-     */
-    public static final String SYSTEM_ID = "system";
-
     private WorkerQueues() {
     }
 

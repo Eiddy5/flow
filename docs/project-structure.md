@@ -44,7 +44,7 @@ Pulsar 队列、server、buildSrc 及 embedded 均不参与当前构建。当前
 | `core` | Flow/Task/Execution、服务、表达式、原生 Task、插件注册和导出、默认 `NoopStorage`；通用仓储基类、ServiceInstance 等 core 仓储、PostgreSQL Schema SQL 与初始化工具和锁；公开入口位于 `org.flow.core.services`，FlowService、ExecutionService 的用户操作接收宿主 Session，PluginService 直接查询全局插件目录；FlowEngine 与 FlowEngineAutoStarter 管理生命周期 |
 | `queue` | 队列协议、原生 JDBC Dispatch/Broadcast 实现及队列持久化和表配置 |
 | `executor` | 原生执行状态推进与命令消费；ExecutionRepository、ExecutionStateStore、执行器专属持久化和表配置 |
-| `worker` | Task/Trigger 执行、队列领取与结果发布、PG 心跳和恢复，以及 Worker 专属持久化和表配置；普通和 SystemWorker 独立线程池 |
+| `worker` | Task/Trigger 执行、队列领取与结果发布、PG 心跳和恢复，以及 Worker 专属持久化和表配置（所有任务由 `WorkerAgent` 统一执行） |
 | `scheduler` | 原生触发器、时间调度、调度状态及其持久化和表配置 |
 | `script` | 通用脚本基类、CommandsWrapper 和 ScriptOutput；TaskRunner SPI/Process 位于 core，脚本显式选择执行器，无内置 Docker |
 | `tooling` | 离线聚合/配置 Schema 生成器；不启动 Context，不进入根生产依赖 |
@@ -77,7 +77,7 @@ CSES 业务模块。
 [依赖管理](harness/dependency-management.md)，jOOQ/PaaS 增量规则见
 [生成指南](harness/jooq-generation.md)。
 运行实现依赖 core 中的角色契约；
-FlowEngine 在 core 中通过这些契约协调四类运行服务（Executor、Worker、Scheduler、SystemWorker），core 生产依赖不反向引用具体运行模块。
+FlowEngine 在 core 中通过这些契约协调三类运行服务（Executor、Worker、Scheduler），core 生产依赖不反向引用具体运行模块。
 core 依赖 jdbc/gen；queue、executor、worker、scheduler 按职责依赖
 core/jdbc/gen。jdbc 不依赖 core 或运行角色，gen 不依赖 Flow 运行模块。
 core 的数据库技术测试在测试运行 classpath 引入所需能力模块，以加载完整运行角色装配；这些测试依赖不进入 core 的生产制品依赖。

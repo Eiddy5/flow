@@ -2,65 +2,43 @@ package org.flow.core.server;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 import org.flow.core.contexts.FlowContext;
-import org.flow.core.models.ServerType;
 import org.flow.core.utils.Network;
 
-import io.micronaut.context.env.Environment;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 /**
- * Default factory service for constructing {@link ServiceInstance} objects.
+ * 构造当前内嵌节点 {@link ServerInstance} 元数据的工厂。
  */
 @Singleton
 public class ServerInstanceFactory {
 
     private final FlowContext context;
 
-    private final Environment environment;
-
+    /**
+     * 构造节点实例工厂。
+     *
+     * @param context 内嵌运行上下文；不能为 {@code null}
+     */
     @Inject
-    public ServerInstanceFactory(final FlowContext context,
-        final Environment environment) {
+    public ServerInstanceFactory(final FlowContext context) {
         this.context = Objects.requireNonNull(context, "FlowContext cannot be null");
-        this.environment = environment;
     }
 
     /**
-     * Creates a new {@link ServiceInstance} for the given type.
+     * 基于当前版本与本机主机名构造节点实例快照。
      *
-     * @return a new {@link ServiceInstance}.
-     **/
+     * @return 新的 {@link ServerInstance} 实例
+     */
     public ServerInstance newServerInstance() {
         return new ServerInstance(
-            getInstanceType(),
             context.getVersion(),
             Network.localHostname(),
-            Map.of(
-                "server.port", getServerPort(),
-                "server.management.port", getServerManagementPort()
-            ),
+            Map.of(),
             Set.of()
         );
-    }
-
-    private ServerInstance.Type getInstanceType() {
-        return ServerInstance.Type.STANDALONE;
-    }
-
-    private int getServerPort() {
-        return Optional.ofNullable(environment)
-            .flatMap(env -> env.getProperty("micronaut.server.port", Integer.class))
-            .orElse(8080);
-    }
-
-    private int getServerManagementPort() {
-        return Optional.ofNullable(environment)
-            .flatMap(env -> env.getProperty("endpoints.all.port", Integer.class))
-            .orElse(8081);
     }
 }

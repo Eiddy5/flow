@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import org.flow.core.metrics.MetricRegistry;
 import org.flow.core.server.ServerConfig;
-import org.flow.core.services.MaintenanceService;
 import org.flow.worker.fetchers.WorkerJobFetcher;
 
 import io.micronaut.context.event.ApplicationEventPublisher;
@@ -38,7 +37,6 @@ class WorkerAgentTest {
             mock(WorkerJobExecutor.class),
             mock(WorkerJobFetcher.class),
             List.of(),
-            mock(MaintenanceService.class),
             mock(MetricRegistry.class),
             mock(ServerConfig.class),
             new WorkerConfig(null, jobBufferSize)

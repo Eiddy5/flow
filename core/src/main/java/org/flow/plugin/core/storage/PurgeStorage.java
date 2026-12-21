@@ -9,7 +9,6 @@ import org.flow.plugin.api.annotations.PluginProperty;
 import org.flow.core.models.executions.metrics.Counter;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.RunnableTask;
-import org.flow.core.models.tasks.SystemTask;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.runners.DefaultRunContext;
 import org.flow.core.runners.RunContext;
@@ -60,7 +59,7 @@ import lombok.experimental.SuperBuilder;
         @Metric(name = "deleted.files", type = Counter.TYPE, description = "Number of storage objects deleted (always 0 when `dryRun` is true).")
     }
 )
-public class PurgeStorage extends Task implements RunnableTask<PurgeStorage.Output>, SystemTask {
+public class PurgeStorage extends Task implements RunnableTask<PurgeStorage.Output> {
     @Schema(
         title = "The flow ID to be purged."
     )

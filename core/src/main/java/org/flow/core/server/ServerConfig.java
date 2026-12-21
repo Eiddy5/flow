@@ -26,8 +26,6 @@ public record ServerConfig(
 
     @Nullable Preview preview,
 
-    @Nullable Standalone standalone,
-
     @Nullable Service service
 
 ) {
@@ -63,16 +61,6 @@ public record ServerConfig(
     public record Preview(
         @Bindable(defaultValue = "100") Integer initialRows,
         @Bindable(defaultValue = "5000") Integer maxRows) {
-    }
-
-    @ConfigurationProperties("standalone")
-    public record Standalone(
-        @Nullable Running running) {
-
-        @ConfigurationProperties("running")
-        public record Running(
-            @Bindable(defaultValue = "PT1M") Duration timeout) {
-        }
     }
 
     @ConfigurationProperties("service")

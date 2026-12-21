@@ -7,13 +7,12 @@ import org.apache.commons.lang3.StringUtils;
 
 import org.flow.core.exceptions.IllegalVariableEvaluationException;
 import org.flow.core.models.property.Property;
-import org.flow.core.models.tasks.SystemTask;
 import org.flow.core.runners.RunContext;
 
 /**
  * Base contract for purge tasks.
  */
-public interface PurgeTask<T> extends SystemTask {
+public interface PurgeTask<T> {
     Property<String> filterPattern();
 
     String filterTargetExtractor(T item);

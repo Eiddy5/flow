@@ -418,31 +418,28 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
         }
 
         /**
-         * {@inheritDoc}
-         **/
+         * 处理多 Pod 场景下的状态转换失败：检测到本节点已被集群判为失活或错误时，停止本节点引擎且绝不强行覆写复活。
+         *
+         * @param now 当前时间
+         * @param service 本地服务角色
+         * @param instance 远端记录的服务实例状态
+         * @param isLivenessEnabled 是否启用活性探针
+         * @return 始终返回 {@link Optional#empty()}，不强制覆写远端状态
+         */
         @Override
         public Optional<ServiceInstance> execute(final Instant now,
             final Service service,
             final ServiceInstance instance,
             final boolean isLivenessEnabled) {
-            // Never shutdown STANDALONE server.
-            if (ServerInstance.Type.STANDALONE.equals(instance.server().type())) {
-                // Force the RUNNING state.
-                return Optional.of(instance.state(Service.ServiceState.RUNNING, now, null));
-            }
-
             if (isLivenessEnabled || instance.is(Service.ServiceState.ERROR)) {
                 log.error(
-                    "[Service id={}, type={}, hostname='{}'] Terminating server.",
+                    "[Service id={}, type={}, hostname='{}'] Stopping local Flow engine after liveness failure (state={}).",
                     instance.uid(),
                     instance.type(),
-                    instance.server().hostname()
+                    instance.server().hostname(),
+                    instance.state()
                 );
                 Service.ServiceState state = instance.state();
-                // Skip graceful termination if the service was already considered being NOT_RUNNING by the coordinator.
-                // More especially, this handles the case where a WORKER is configured with a short gracefulTerminationPeriod
-                // and the JVM was unresponsive for more than this period.
-                // In this context, the worker's tasks have already been resubmitted by the executor; the worker must therefore stop immediately.
                 if (state.equals(Service.ServiceState.NOT_RUNNING) || state.equals(Service.ServiceState.INACTIVE)) {
                     service.skipGracefulTermination(true);
                 }
@@ -450,7 +447,6 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
                 return Optional.empty();
             }
 
-            // This should not happen, but let's log a WARN to keep a trace.
             log.warn(
                 "[Service id={}, type={}, hostname='{}'] Received unexpected state [{}] transition error [bug].",
                 instance.uid(),

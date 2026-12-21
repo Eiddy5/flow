@@ -58,7 +58,6 @@ import org.flow.core.services.AsyncOperationWaiter;
 import org.flow.core.services.ExecutionOutputService;
 import org.flow.core.services.ExecutionService;
 import org.flow.core.services.FlowParsingService;
-import org.flow.core.services.MaintenanceService;
 import org.flow.core.services.QuotaService;
 import org.flow.core.services.TaskOutputService;
 import org.flow.core.services.WorkerQueueService;
@@ -479,7 +478,6 @@ public final class ExecutorTestHarness {
             multipleConditionEventQueue,
             loopExecutionEventQueue,
             executorCore,
-            new MaintenanceService.NoopMaintenanceService(),
             metricRegistry
         );
         executor.initMetrics();
