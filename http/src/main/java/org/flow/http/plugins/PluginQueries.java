@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.inject.Singleton;
 import org.flow.core.docs.JsonSchemaGenerator;
+import org.flow.core.plugins.PluginClassAndMetadata;
 import org.flow.core.services.PluginService;
 import org.flow.plugin.api.Plugin;
 import org.flow.plugin.api.annotations.PluginSubGroup;
@@ -59,7 +60,7 @@ final class PluginQueries {
 
     private Optional<Class<?>> registeredType(String type) {
         return plugins.plugin(type)
-            .<Class<?>>map(metadata -> metadata.type())
+            .<Class<?>>map(PluginClassAndMetadata::type)
             .filter(registered -> registered.getName().equals(type));
     }
 

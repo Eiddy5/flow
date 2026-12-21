@@ -13,7 +13,7 @@ import jakarta.inject.Singleton;
 /** 读取当前引擎全局插件注册表的公开查询入口。 */
 @Singleton
 public class PluginService {
-    private PluginRegistry registry;
+    private final PluginRegistry registry;
 
     /**
      * 使用引擎已加载的注册表，不创建第二份插件目录。
