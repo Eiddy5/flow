@@ -18,9 +18,9 @@ import org.flow.core.scheduler.model.TriggerState;
 import org.flow.core.scheduler.model.TriggerType;
 import org.flow.core.scheduler.store.TriggerStateStore;
 import org.flow.core.utils.Logs;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import io.micronaut.context.BeanProvider;
-import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.util.CollectionUtils;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Inject;
@@ -28,7 +28,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
 @Singleton
-@Requires(property = "flow.server-type", pattern = "(SCHEDULER|STANDALONE)")
+@FlowDatasourceEnabled
 public class TriggerSchedulerMonitor implements Runnable {
 
     private static final Logger LOG = LoggerFactory.getLogger(TriggerSchedulerMonitor.class);

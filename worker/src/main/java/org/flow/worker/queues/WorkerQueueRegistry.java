@@ -35,7 +35,7 @@ public class WorkerQueueRegistry {
     }
 
     /**
-     * Output queues (task results, trigger results, logs, metrics) are sized this many times the thread count,
+     * Output queues (task results, trigger results) are sized this many times the thread count,
      * giving result producers headroom to absorb a transient queue slowdown before they back-pressure.
      * Decoupled from the job buffer so shrinking it never throttles result reporting.
      */

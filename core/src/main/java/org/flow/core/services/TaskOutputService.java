@@ -71,15 +71,13 @@ public class TaskOutputService extends AbstractOutputService {
     }
 
     /**
-     * Get the outputs of a task run. This method will read the outputs from the database or from the internal storage depending on where they are stored.
+     * 读取单个任务运行记录的输出数据。
+     *
+     * @param taskRun 目标任务运行记录；不能为 {@code null}
+     * @return 任务输出映射；未产生输出时返回空映射
+     * @throws InternalException 读取或反序列化输出失败时抛出
      */
-    @SuppressWarnings("deprecation")
     public Map<String, Object> getOutputs(TaskRun taskRun) throws InternalException {
-        // pre 2.0 compatibility layer
-        if (taskRun.getOutputs() != null) {
-            return taskRun.getOutputs();
-        }
-
         return outputRepository.findById(taskRun.getTenantId(), taskRun.getId())
             .map(throwFunction(output -> readOutput(taskRun, output)))
             .orElse(Collections.emptyMap());
@@ -112,18 +110,14 @@ public class TaskOutputService extends AbstractOutputService {
             {
                 Map<String, Object> taskOutputs = new LinkedHashMap<>();
                 for (TaskRun current : taskRuns) {
-                    // pre 2.0 compatibility layer
-                    @SuppressWarnings("deprecation")
-                    Map<String, Object> outputMap = current.getOutputs();
-                    if (outputMap == null) {
-                        var outputs = allTaskOutputs.stream().filter(it -> it.taskRunId().equals(current.getId()))
-                            .findAny();
-                        if (outputs.isPresent()) {
-                            try {
-                                outputMap = readOutput(current, outputs.get());
-                            } catch (InternalException e) {
-                                throw new FlowRuntimeException(e);
-                            }
+                    Map<String, Object> outputMap = null;
+                    var outputs = allTaskOutputs.stream().filter(it -> it.taskRunId().equals(current.getId()))
+                        .findAny();
+                    if (outputs.isPresent()) {
+                        try {
+                            outputMap = readOutput(current, outputs.get());
+                        } catch (InternalException e) {
+                            throw new FlowRuntimeException(e);
                         }
                     }
 

@@ -70,43 +70,6 @@ public class TaskRun implements TenantInterface {
     @With
     Boolean forceExecution;
 
-    /**
-     * @deprecated should only be used inside the pre-2.0 compatibility layer.
-     */
-    @Hidden
-    @JsonInclude(JsonInclude.Include.ALWAYS)
-    @Nullable
-    @Schema(implementation = Object.class)
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    Map<String, Object> outputs;
-
-    /**
-     * @deprecated should only be used inside the pre-2.0 compatibility layer.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public TaskRun clearOutputs() {
-        this.outputs = null;
-        return this;
-    }
-
-    /**
-     * Folds the pre-existing single `assets` object into {@code assetEmits} when deserializing executions
-     * saved before `assetEmits` existed, so old executions still load. New code uses {@link #getAssetEmits()}.
-     *
-     * @deprecated use {@code assetEmits}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    @JsonSetter("assets")
-    public void setAssets(@Nullable AssetsInOut assets) {
-        if (assets == null) {
-            return;
-        }
-        if (!(this.assetEmits instanceof ArrayList)) {
-            this.assetEmits = this.assetEmits == null ? new ArrayList<>() : new ArrayList<>(this.assetEmits);
-        }
-        this.assetEmits.add(assets);
-    }
-
     public TaskRun withState(State.Type state) {
         return new TaskRun(
             this.tenantId,
@@ -121,8 +84,7 @@ public class TaskRun implements TenantInterface {
             this.state.withState(state),
             this.iteration,
             this.dynamic,
-            this.forceExecution,
-            this.outputs
+            this.forceExecution
         );
     }
 
@@ -149,8 +111,7 @@ public class TaskRun implements TenantInterface {
             this.state.withState(state),
             this.iteration,
             this.dynamic,
-            this.forceExecution,
-            this.outputs
+            this.forceExecution
         );
     }
 
@@ -174,8 +135,7 @@ public class TaskRun implements TenantInterface {
             this.state.withState(State.Type.FAILED),
             this.iteration,
             this.dynamic,
-            this.forceExecution,
-            this.outputs
+            this.forceExecution
         );
     }
 

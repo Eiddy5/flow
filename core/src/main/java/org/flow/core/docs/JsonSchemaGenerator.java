@@ -43,7 +43,6 @@ import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.Output;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.tasks.common.EncryptedString;
-import org.flow.core.models.tasks.logs.LogExporter;
 import org.flow.core.models.tasks.runners.TaskRunner;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.plugins.AdditionalPlugin;
@@ -1109,14 +1108,6 @@ public class JsonSchemaGenerator {
             return getRegisteredPlugins()
                 .stream()
                 .flatMap(registeredPlugin -> registeredPlugin.getTaskRunners().stream())
-                .filter(p -> allowedPluginTypes.isEmpty() || allowedPluginTypes.contains(p.getName()))
-                .filter(Predicate.not(org.flow.plugin.api.Plugin::isInternal))
-                .map(typeContext::resolve)
-                .toList();
-        } else if (declaredType.getErasedType() == LogExporter.class) {
-            return getRegisteredPlugins()
-                .stream()
-                .flatMap(registeredPlugin -> registeredPlugin.getLogExporters().stream())
                 .filter(p -> allowedPluginTypes.isEmpty() || allowedPluginTypes.contains(p.getName()))
                 .filter(Predicate.not(org.flow.plugin.api.Plugin::isInternal))
                 .map(typeContext::resolve)

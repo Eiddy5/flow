@@ -137,7 +137,7 @@ class AbstractJdbcRepositoryTest {
 
     private static class TestJdbcRepository extends AbstractJdbcRepository<Object> {
         private TestJdbcRepository() {
-            super(new JdbcTableConfig("logs", Object.class, Tables.LOGS), null);
+            super(new JdbcTableConfig("executions", Object.class, Tables.EXECUTIONS), null);
         }
 
         @Override

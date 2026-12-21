@@ -14,8 +14,6 @@ import org.flow.core.models.TenantInterface;
 import org.flow.core.models.flows.FlowId;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.models.triggers.TriggerId;
-import org.flow.core.queues.event.DispatchEvent;
-import org.flow.core.utils.IdUtils;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -27,7 +25,7 @@ import lombok.Value;
 
 @Value
 @Builder(toBuilder = true)
-public class LogEntry implements TenantInterface, DispatchEvent {
+public class LogEntry implements TenantInterface {
     @Hidden
     String tenantId;
 
@@ -64,26 +62,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
     // Opaque plugin-defined step token; wrap in a record if percent/total is ever needed
     @Nullable
     String progress;
-
-    public static List<Level> findLevelsByMin(Level minLevel) {
-        if (minLevel == null) {
-            return Arrays.asList(Level.values());
-        }
-
-        return Arrays.stream(Level.values())
-            .filter(level -> level.toInt() >= minLevel.toInt())
-            .toList();
-    }
-
-    public static List<Level> findLevelsByMax(Level maxLevel) {
-        if (maxLevel == null) {
-            return Arrays.asList(Level.values());
-        }
-
-        return Arrays.stream(Level.values())
-            .filter(level -> level.toInt() <= maxLevel.toInt())
-            .toList();
-    }
 
     public static LogEntry of(Execution execution) {
         return LogEntry.builder()
@@ -133,20 +111,6 @@ public class LogEntry implements TenantInterface, DispatchEvent {
             .build();
     }
 
-    public static String toPrettyString(LogEntry logEntry) {
-        return logEntry.getTimestamp().toString() + " " + logEntry.getLevel() + " " + logEntry.getMessage();
-    }
-
-    public static String toPrettyString(LogEntry logEntry, Integer maxMessageSize) {
-        String message;
-        if (maxMessageSize != null && maxMessageSize > 0) {
-            message = StringUtils.truncate(logEntry.getMessage(), maxMessageSize);
-        } else {
-            message = logEntry.getMessage();
-        }
-        return logEntry.getTimestamp().toString() + " " + logEntry.getLevel() + " " + message;
-    }
-
     public Map<String, String> toMap() {
         Map<String, String> map = Stream
             .of(
@@ -177,11 +141,5 @@ public class LogEntry implements TenantInterface, DispatchEvent {
         map.put("thread", this.thread);
         map.put("message", this.message);
         return map;
-    }
-
-    @Override
-    public String key() {
-        // FIXME should we return null instead?
-        return IdUtils.create();
     }
 }

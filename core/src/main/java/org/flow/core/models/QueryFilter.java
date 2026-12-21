@@ -333,13 +333,6 @@ public record QueryFilter(
                 return List.of(Op.EQUALS, Op.NOT_EQUALS, Op.CONTAINS, Op.STARTS_WITH, Op.ENDS_WITH, Op.IN, Op.NOT_IN);
             }
         },
-        @JsonProperty("attemptNumber")
-        ATTEMPT_NUMBER("attemptNumber") {
-            @Override
-            public List<Op> supportedOp() {
-                return List.of(Op.EQUALS, Op.NOT_EQUALS, Op.IN, Op.NOT_IN);
-            }
-        },
         @JsonProperty("childFilter")
         CHILD_FILTER("childFilter") {
             @Override
@@ -380,13 +373,6 @@ public record QueryFilter(
             @Override
             public List<Op> supportedOp() {
                 return List.of(Op.EQUALS);
-            }
-        },
-        @JsonProperty("level")
-        LEVEL("level") {
-            @Override
-            public List<Op> supportedOp() {
-                return List.of(Op.GREATER_THAN_OR_EQUAL_TO, Op.LESS_THAN_OR_EQUAL_TO, Op.IN, Op.NOT_IN);
             }
         },
         @JsonProperty("enabled")
@@ -509,16 +495,6 @@ public record QueryFilter(
                 return List.of(
                     Field.QUERY, Field.SCOPE, Field.FLOW_ID, Field.START_DATE, Field.END_DATE,
                     Field.STATE, Field.LABELS, Field.TRIGGER_EXECUTION_ID, Field.TRIGGER_ID, Field.CHILD_FILTER, Field.KIND, Field.PARENT_ID, Field.TASK_ID
-                );
-            }
-        },
-        LOG {
-            @Override
-            public List<Field> supportedField() {
-                return List.of(
-                    Field.QUERY, Field.SCOPE, Field.START_DATE,
-                    Field.END_DATE, Field.FLOW_ID, Field.TRIGGER_ID, Field.LEVEL, Field.EXECUTION_ID,
-                    Field.TASK_ID, Field.TASK_RUN_ID, Field.ATTEMPT_NUMBER, Field.KIND
                 );
             }
         },

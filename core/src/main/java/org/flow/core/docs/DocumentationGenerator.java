@@ -15,7 +15,6 @@ import org.flow.core.app.AppBlockInterface;
 import org.flow.core.app.AppPluginInterface;
 import org.flow.plugin.api.annotations.PluginSubGroup;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.models.tasks.logs.LogExporter;
 import org.flow.core.models.tasks.runners.TaskRunner;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.plugins.AdditionalPlugin;
@@ -79,7 +78,6 @@ public class DocumentationGenerator {
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getTasks(), Task.class, "tasks"));
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getTriggers(), AbstractTrigger.class, "triggers"));
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getTaskRunners(), (Class) TaskRunner.class, "task-runners"));
-        result.addAll(this.generate(registeredPlugin, registeredPlugin.getLogExporters(), (Class) LogExporter.class, "log-exporters"));
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getAdditionalPlugins(), AdditionalPlugin.class, "additional-plugins"));
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getApps(), AppPluginInterface.class, "apps"));
         result.addAll(this.generate(registeredPlugin, registeredPlugin.getAppBlocks(), AppBlockInterface.class, "app-blocks"));

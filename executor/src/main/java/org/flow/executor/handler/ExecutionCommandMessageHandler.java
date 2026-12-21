@@ -149,7 +149,7 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + message); // should never happen, would be a bug
                 };
-                return newExecution != null ? executorContext.withExecution(migrateOutputs(newExecution), "ExecutionCommandMessageHandler") : null;
+                return newExecution != null ? executorContext.withExecution(newExecution, "ExecutionCommandMessageHandler") : null;
             } catch (Exception e) {
                 log.error("Unable to process event for execution {}: ignoring {} command with eventId {}", message.executionId(), message.getClass().getSimpleName(), message.eventId(), e);
                 outcome = AsyncOperationProcessedEvent.Outcome.FAILED;
@@ -318,28 +318,4 @@ public class ExecutionCommandMessageHandler implements ExecutorMessageHandler<Ex
         return Optional.of(newExecution);
     }
 
-    /**
-     * Pre-2.0 backward compatibility: if the execution or one of its task runs carries inline outputs (deprecated
-     * {@code outputs} fields), persist them into the output repositories so the rest of the executor can work
-     * uniformly with the modern storage.
-     */
-    @SuppressWarnings("deprecation")
-    private Execution migrateOutputs(Execution execution) throws InternalException {
-        if (execution.getOutputs() != null) {
-            executionOutputService.saveOutputs(execution, execution.getOutputs());
-            execution = execution.withOutputs(null);
-        }
-
-        if (ListUtils.isEmpty(execution.getTaskRunList())) {
-            return execution;
-        }
-
-        for (TaskRun taskRun : execution.getTaskRunList()) {
-            if (taskRun.getOutputs() != null) {
-                taskOutputService.saveOutputs(taskRun, taskRun.getOutputs());
-                execution = execution.withTaskRun(taskRun.clearOutputs());
-            }
-        }
-        return execution;
-    }
 }

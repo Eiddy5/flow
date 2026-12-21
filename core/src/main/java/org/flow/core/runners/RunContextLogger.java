@@ -219,9 +219,9 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
     }
 
     /**
-     * Emit a log entry to the log queue and the follow log queue.
-     * This is the preferred way to send logs to the queue, sending them directly is not recommended.
+     * 直接输出一条已组装好的运行日志，不经过 logback 管道，由 {@link LogEntryEmitter} 写入宿主日志。
      *
+     * @param logEntry 待输出的日志；不能为 {@code null}
      * @see #emitLogs(List)
      */
     public void emitLog(LogEntry logEntry) {
@@ -229,9 +229,9 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
     }
 
     /**
-     * Emit a list of log entries to the log queue and the follow log queue.
-     * This is the preferred way to send logs to the queue, sending them directly is not recommended.
+     * 直接按顺序输出多条已组装好的运行日志，不经过 logback 管道。
      *
+     * @param logEntries 待输出的日志列表；不能为 {@code null}
      * @see #emitLog(LogEntry)
      */
     public void emitLogs(List<LogEntry> logEntries) {
@@ -262,10 +262,10 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
     /**
      * Emit the log lines attached to a dynamically-generated taskrun through the regular logging
      * pipeline, so the standard appender behaviour (secret masking, long-message splitting, level
-     * filtering, forwarding to the server log, file vs queue routing) applies natively — the only
+     * filtering, forwarding to the server log, file routing) applies natively — the only
      * thing that changes is the taskrun the lines are attributed to.
      * <p>
-     * When this context logs to a file ({@code logToFile}), its logs are file-only (no inline/queue
+     * When this context logs to a file ({@code logToFile}), its logs are file-only (no inline
      * display): the lines are routed through this context's own logger so they land in the same
      * downloadable file. A flat file has no taskrun, so there is nothing to link there.
      * <p>
@@ -329,15 +329,7 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
             loggerContext.getMDCAdapter().setContextMap(this.mdcContext());
         }
 
-        // unit tests don't always have the log queue as we construct a logger directly without it
-        if (this.logEmitter != null && !this.logToFile) {
-            ContextAppender contextAppender = new ContextAppender(this, newLogger, this.logEmitter, this.logEntry);
-            contextAppender.setContext(loggerContext);
-            contextAppender.start();
-
-            newLogger.addAppender(contextAppender);
-        }
-
+        // 运行日志只输出到宿主 slf4j（见下方 ForwardAppender）或指定的日志文件，不再写入队列或数据库。
         if (this.logToFile) {
             try {
                 this.logFile = File.createTempFile("log", ".txt");
@@ -480,31 +472,6 @@ public class RunContextLogger implements Supplier<org.slf4j.Logger> {
                 log.warn("Unable to replace secret", e);
                 return event;
             }
-        }
-    }
-
-    @Slf4j
-    public static class ContextAppender extends BaseAppender {
-        private final LogEntryEmitter logEmitter;
-        private final LogEntry logEntry;
-
-        public ContextAppender(RunContextLogger runContextLogger, Logger logger, LogEntryEmitter logEmitter, LogEntry logEntry) {
-            super(runContextLogger, logger);
-            this.logEmitter = logEmitter;
-            this.logEntry = logEntry;
-        }
-
-        @Override
-        protected void append(ILoggingEvent e) {
-            e = this.transform(e);
-
-            // transform() only masks the log statement's own message/args; an attached
-            // exception's message and stack trace (built into these entries below) carry the
-            // original exception content untouched, so mask them here too.
-            var entries = logEntries(e, logEntry).stream()
-                .map(entry -> entry.toBuilder().message(replaceSecret(entry.getMessage())).build())
-                .toList();
-            logEmitter.emits(entries);
         }
     }
 

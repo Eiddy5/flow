@@ -24,11 +24,9 @@ import org.flow.core.models.assets.Asset;
 import org.flow.core.models.assets.AssetExporter;
 import org.flow.core.models.policies.RulePluginInterface;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.models.tasks.logs.LogExporter;
 import org.flow.core.models.tasks.runners.TaskRunner;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.preview.FileRenderer;
-import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.secret.SecretPluginInterface;
 import org.flow.core.storages.StorageInterface;
 
@@ -126,13 +124,11 @@ public class PluginScanner {
         List<Class<? extends AbstractTrigger>> triggers = new ArrayList<>();
         List<Class<? extends StorageInterface>> storages = new ArrayList<>();
         List<Class<? extends SecretPluginInterface>> secrets = new ArrayList<>();
-        List<Class<? extends LogDataStoreInterface>> logDataStores = new ArrayList<>();
         List<Class<? extends TaskRunner<?>>> taskRunners = new ArrayList<>();
         List<Class<? extends Asset>> assets = new ArrayList<>();
         List<Class<? extends AssetExporter<?>>> assetExporters = new ArrayList<>();
         List<Class<? extends AppPluginInterface>> apps = new ArrayList<>();
         List<Class<? extends AppBlockInterface>> appBlocks = new ArrayList<>();
-        List<Class<? extends LogExporter<?>>> logExporter = new ArrayList<>();
         List<Class<? extends RulePluginInterface>> rules = new ArrayList<>();
         List<Class<? extends AdditionalPlugin>> additionalPlugins = new ArrayList<>();
         List<Class<? extends FileRenderer>> fileRenderers = new ArrayList<>();
@@ -170,9 +166,6 @@ public class PluginScanner {
                 } else if (SecretPluginInterface.class.isAssignableFrom(rawClass)) {
                     log.debug("Loading Secret plugin: '{}'", rawClass);
                     secrets.add((Class<? extends SecretPluginInterface>) rawClass);
-                } else if (LogDataStoreInterface.class.isAssignableFrom(rawClass)) {
-                    log.debug("Loading LogDataStore plugin: '{}'", rawClass);
-                    logDataStores.add((Class<? extends LogDataStoreInterface>) rawClass);
                 } else if (TaskRunner.class.isAssignableFrom(rawClass)) {
                     log.debug("Loading TaskRunner plugin: '{}'", rawClass);
                     taskRunners.add((Class<? extends TaskRunner<?>>) rawClass);
@@ -188,9 +181,6 @@ public class PluginScanner {
                 } else if (AppBlockInterface.class.isAssignableFrom(rawClass)) {
                     log.debug("Loading AppBlock plugin: '{}'", rawClass);
                     appBlocks.add((Class<? extends AppBlockInterface>) rawClass);
-                } else if (LogExporter.class.isAssignableFrom(rawClass)) {
-                    log.debug("Loading LogExporter plugin: '{}'", rawClass);
-                    logExporter.add((Class<? extends LogExporter<?>>) rawClass);
                 } else if (RulePluginInterface.class.isAssignableFrom(rawClass)) {
                     log.debug("Loading Rule plugin: '{}'", rawClass);
                     rules.add((Class<? extends RulePluginInterface>) rawClass);
@@ -241,14 +231,12 @@ public class PluginScanner {
             .triggers(triggers)
             .storages(storages)
             .secrets(secrets)
-            .logDataStores(logDataStores)
             .assets(assets)
             .assetExporters(assetExporters)
             .apps(apps)
             .appBlocks(appBlocks)
             .taskRunners(taskRunners)
             .guides(guides)
-            .logExporters(logExporter)
             .rules(rules)
             .additionalPlugins(additionalPlugins)
             .fileRenderers(fileRenderers)

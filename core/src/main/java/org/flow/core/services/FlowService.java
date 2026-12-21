@@ -1036,6 +1036,6 @@ public class FlowService {
     }
 
     private IllegalStateException noRepositoryException() {
-        return new IllegalStateException("No repository found. Make sure the `flow.repository.type` property is set.");
+        return new IllegalStateException("No repository found. Make sure the `datasources.flow.url` property is set.");
     }
 }

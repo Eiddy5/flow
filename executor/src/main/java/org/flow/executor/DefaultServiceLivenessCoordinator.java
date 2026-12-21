@@ -29,6 +29,7 @@ import org.flow.core.scheduler.queue.TriggerEventQueue;
 import org.flow.core.scheduler.vnodes.VNodeController;
 import org.flow.core.server.*;
 import org.flow.core.utils.Logs;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import io.micrometer.core.instrument.Counter;
 import io.micronaut.context.annotation.Context;
@@ -47,7 +48,8 @@ import static org.flow.core.server.Service.ServiceState.*;
  */
 @Slf4j
 @Context
-@Requires(property = "flow.server-type", pattern = "(EXECUTOR|STANDALONE)")
+@FlowDatasourceEnabled
+@Requires(beans = { KeyedDispatchQueueInterface.class, WorkerJobRunningStateStore.class, TriggerEventQueue.class })
 public class DefaultServiceLivenessCoordinator extends AbstractServiceLivenessTask {
 
     private static final int DEFAULT_SCHEDULE_JITTER_MAX_MS = 500;

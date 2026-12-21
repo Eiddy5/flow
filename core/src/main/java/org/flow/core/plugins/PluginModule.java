@@ -9,7 +9,6 @@ import org.flow.core.models.assets.Asset;
 import org.flow.core.models.assets.AssetExporter;
 import org.flow.core.models.tasks.ExecutableTask;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.models.tasks.logs.LogExporter;
 import org.flow.core.models.tasks.runners.TaskRunner;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.plugins.serdes.AssetDeserializer;
@@ -40,7 +39,6 @@ public class PluginModule extends SimpleModule {
         addDeserializer(StorageInterface.class, new PluginDeserializer<>());
         addDeserializer(SecretPluginInterface.class, new PluginDeserializer<>());
         addDeserializer(AppPluginInterface.class, new PluginDeserializer<>());
-        addDeserializer(LogExporter.class, new PluginDeserializer<>());
         addDeserializer(Asset.class, new AssetDeserializer());
         addDeserializer(AssetExporter.class, new PluginDeserializer<>());
     }

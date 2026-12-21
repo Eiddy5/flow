@@ -123,118 +123,6 @@ public final class FileSerde {
 
     // endregion
 
-    // region Reader-based read methods (text ION only — deprecated, use InputStream-based methods instead)
-
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static void reader(BufferedReader input, Consumer<Object> consumer) throws IOException {
-        String row;
-        while ((row = input.readLine()) != null) {
-            consumer.accept(convert(row));
-        }
-    }
-
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static boolean reader(BufferedReader input, int maxLines, Consumer<Object> consumer) throws IOException {
-        String row;
-        int nbLines = 0;
-        while ((row = input.readLine()) != null) {
-            if (nbLines >= maxLines) {
-                return true;
-            }
-
-            consumer.accept(convert(row));
-            nbLines++;
-        }
-
-        return false;
-    }
-
-    private static Object convert(String row) throws JsonProcessingException {
-        return DEFAULT_OBJECT_MAPPER.readValue(row, DEFAULT_TYPE_REFERENCE);
-    }
-
-    private static <T> T convert(String row, Class<T> cls) throws JsonProcessingException {
-        return DEFAULT_OBJECT_MAPPER.readValue(row, cls);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static Flux<Object> readAll(Reader reader) throws IOException {
-        return readAll(DEFAULT_OBJECT_MAPPER, reader, DEFAULT_TYPE_REFERENCE);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Flux<T> readAll(Reader reader, TypeReference<T> type) throws IOException {
-        return readAll(DEFAULT_OBJECT_MAPPER, reader, type);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Flux<T> readAll(Reader reader, Class<T> type) throws IOException {
-        return readAll(DEFAULT_OBJECT_MAPPER, reader, type);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static Flux<Object> readAll(ObjectMapper objectMapper, Reader in) throws IOException {
-        return readAll(objectMapper, in, DEFAULT_TYPE_REFERENCE);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Flux<T> readAll(ObjectMapper objectMapper, Reader reader, TypeReference<T> type) throws IOException {
-        MappingIterator<T> mappingIterator = createMappingIterator(objectMapper, reader, type);
-        return readAll(mappingIterator);
-    }
-
-    /**
-     * For performance, it is advised to wrap the reader inside a BufferedReader, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Flux<T> readAll(ObjectMapper objectMapper, Reader reader, Class<T> type) throws IOException {
-        MappingIterator<T> mappingIterator = createMappingIterator(objectMapper, reader, type);
-        return readAll(mappingIterator);
-    }
-
-    // endregion
-
-    // region Writer-based write methods (text ION — deprecated, use OutputStream-based methods instead)
-
-    /**
-     * For performance, it is advised to wrap the writer inside a BufferedWriter, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Mono<Long> writeAll(Writer writer, Flux<T> values) throws IOException {
-        return writeAll(DEFAULT_OBJECT_MAPPER, writer, values);
-    }
-
-    /**
-     * For performance, it is advised to wrap the writer inside a BufferedWriter, see {@link #BUFFER_SIZE}.
-     */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    public static <T> Mono<Long> writeAll(ObjectMapper objectMapper, Writer writer, Flux<T> values) throws IOException {
-        SequenceWriter seqWriter = createSequenceWriter(objectMapper, writer, new TypeReference<T>() {
-        });
-        return values
-            .filter(Objects::nonNull)
-            .doOnNext(throwConsumer(seqWriter::write))
-            .doFinally(throwConsumer(ignored -> seqWriter.flush()))
-            .count();
-    }
-
-    // endregion
-
     public static <T> Flux<T> readAll(MappingIterator<T> mappingIterator) throws IOException {
         return Flux.<T> create(sink ->
         {
@@ -250,16 +138,6 @@ public final class FileSerde {
             .doOnNext(throwConsumer(seqWriter::write))
             .doFinally(throwConsumer(ignored -> seqWriter.close()))
             .count();
-    }
-
-    private static <T> MappingIterator<T> createMappingIterator(ObjectMapper objectMapper, Reader reader, TypeReference<T> type) throws IOException {
-        var parser = objectMapper.createParser(reader);
-        return objectMapper.readerFor(type).readValues(parser);
-    }
-
-    private static <T> MappingIterator<T> createMappingIterator(ObjectMapper objectMapper, Reader reader, Class<T> type) throws IOException {
-        var parser = objectMapper.createParser(reader);
-        return objectMapper.readerFor(type).readValues(parser);
     }
 
     private static <T> MappingIterator<T> createMappingIterator(ObjectMapper objectMapper, InputStream inputStream, TypeReference<T> type) throws IOException {

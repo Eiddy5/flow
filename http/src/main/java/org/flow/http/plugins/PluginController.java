@@ -15,7 +15,7 @@ import org.paas.response.wrapper.annotation.SkipResponseWrap;
 
 /** Publishes the Flow plugin catalog through the host's PaaS HTTP server. */
 @Controller("/flow/plugins")
-@Requires(property = "flow.http.plugins.enabled", value = "true")
+@Requires(property = "flow.http.plugins.enabled", notEquals = "false")
 @SkipResponseWrap
 @ExecuteOn(TaskExecutors.BLOCKING)
 public final class PluginController {

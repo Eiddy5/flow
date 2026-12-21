@@ -8,7 +8,6 @@ import java.util.Optional;
 import org.flow.core.exceptions.InvalidTriggerConfigurationException;
 import org.flow.plugin.api.annotations.PluginProperty;
 import org.flow.core.models.conditions.ConditionContext;
-import org.flow.core.models.executions.Execution;
 import org.flow.core.scheduler.SchedulerClock;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,24 +24,14 @@ public interface PollingTriggerInterface extends WorkerTriggerInterface {
     Duration getInterval();
 
     /**
-     * Evaluate the trigger and produce a lightweight result.
-     * <p>
-     * New plugins should override this method. The default bridges to the
-     * deprecated {@link #evaluate} for backward compatibility.
-     */
-    default Optional<TriggerEvaluationResult> eval(ConditionContext conditionContext, TriggerContext context) throws Exception {
-        return evaluate(conditionContext, context).map(TriggerEvaluationResult::from);
-    }
-
-    /**
-     * Evaluate the trigger and create an execution if needed.
+     * 评估轮询触发器并在满足触发条件时返回轻量触发结果。
      *
-     * @deprecated Override {@link #eval} instead.
+     * @param conditionContext 条件评估上下文；不能为 {@code null}
+     * @param context 触发器状态上下文；不能为 {@code null}
+     * @return 命中触发条件时返回触发结果，否则返回空 Optional
+     * @throws Exception 评估过程发生异常时抛出
      */
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    default Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
-        throw new UnsupportedOperationException("Implement eval() instead of evaluate()");
-    }
+    Optional<TriggerEvaluationResult> eval(ConditionContext conditionContext, TriggerContext context) throws Exception;
 
     /**
      * Compute the next evaluation date of the trigger based on the existing trigger context: by default, it uses the current date and the interval.

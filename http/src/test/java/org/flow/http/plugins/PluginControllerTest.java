@@ -45,7 +45,6 @@ import static org.mockito.Mockito.mock;
 @MicronautTest(transactional = false)
 @Property(name = "micronaut.server.host", value = "127.0.0.1")
 @Property(name = "micronaut.server.port", value = "-1")
-@Property(name = "flow.http.plugins.enabled", value = "true")
 @Property(name = "paas.session.enabled", value = "false")
 class PluginControllerTest {
     private static final String ROUTE = "/flow/plugins";
@@ -195,8 +194,11 @@ class PluginControllerTest {
             assertEquals(401, get(route, null).statusCode());
             assertEquals(403, get(route, "denied").statusCode());
         }
-        try (ApplicationContext engineOnly = ApplicationContext.run(Map.of("paas.session.enabled", false))) {
-            assertFalse(engineOnly.containsBean(PluginController.class));
+        try (ApplicationContext disabled = ApplicationContext.run(Map.of(
+            "paas.session.enabled", false,
+            "flow.http.plugins.enabled", false
+        ))) {
+            assertFalse(disabled.containsBean(PluginController.class));
         }
     }
 

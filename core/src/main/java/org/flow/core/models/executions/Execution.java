@@ -79,16 +79,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
     @Schema(implementation = Object.class)
     Map<String, Object> inputs;
 
-    /**
-     * @deprecated should only be used inside the pre-2.0 compatibility layer.
-     */
-    @With
-    @Hidden
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @Schema(implementation = Object.class)
-    @Deprecated(forRemoval = true, since = "2.0.0")
-    Map<String, Object> outputs;
-
     @JsonSerialize(using = ListOrMapOfLabelSerializer.class)
     @JsonDeserialize(using = ListOrMapOfLabelDeserializer.class)
     List<Label> labels;
@@ -260,7 +250,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             this.taskRunList,
             this.inputs,
-            this.outputs,
             this.labels,
             this.variables,
             this.state.withState(state),
@@ -286,7 +275,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             this.taskRunList,
             this.inputs,
-            this.outputs,
             Label.deduplicate(labels),
             this.variables,
             this.state,
@@ -327,7 +315,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             newTaskRunList,
             this.inputs,
-            this.outputs,
             this.labels,
             this.variables,
             this.state,
@@ -353,7 +340,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             this.taskRunList,
             this.inputs,
-            this.outputs,
             this.labels,
             this.variables,
             this.state,
@@ -394,8 +380,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             taskRunList,
             this.inputs,
-            // outputs are not copied: they are recomputed when the child execution ends.
-            null,
             this.labels,
             this.variables,
             state,
@@ -426,7 +410,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
             this.flowRevision,
             null,
             null, // we don't copy inputs to reduce the size, the RunVariables must get them from the parent execution
-            null, // same for the outputs, the RunVariables get them from the parent execution
             this.labels,
             this.variables,
             this.state,

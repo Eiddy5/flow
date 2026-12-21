@@ -6,11 +6,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.flow.core.models.assets.AssetIdentifier;
 import org.flow.core.models.assets.AssetsInOut;
-import org.flow.core.models.assets.Custom;
 import org.flow.core.models.flows.State;
 import org.flow.core.serializers.JacksonMapper;
 
@@ -18,37 +16,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TaskRunTest {
     private static final ObjectMapper MAPPER = JacksonMapper.ofJson();
-
-    // Backward compatibility: executions serialized before `assetEmits` existed carry a single `assets`
-    // object. It must fold into `assetEmits` so historical executions still deserialize.
-    @Test
-    void shouldFoldLegacySingleAssetsIntoAssetEmitsOnDeserialize() throws Exception {
-        TaskRun base = TaskRun.builder()
-            .tenantId("main").id("tr1").executionId("ex1").flowId("f").taskId("t")
-            .state(new State())
-            .build();
-
-        // craft a pre-change payload: a single `assets` object (not the new `assetEmits` array)
-        ObjectNode node = (ObjectNode) MAPPER.valueToTree(base);
-        ObjectNode legacyAssets = MAPPER.createObjectNode();
-        legacyAssets.set(
-            "inputs", MAPPER.createArrayNode()
-                .add(MAPPER.valueToTree(new AssetIdentifier("main", "asset_a", "org.flow.plugin.ee.assets.Table")))
-        );
-        // real old executions also carry polymorphic Asset outputs (e.g. Custom/Table), exercise that too
-        legacyAssets.set("outputs", MAPPER.createArrayNode()
-            .add(MAPPER.valueToTree(Custom.builder()
-                .tenantId("main").id("asset_b").type("org.flow.plugin.ee.assets.Table").build())));
-        node.set("assets", legacyAssets);
-
-        TaskRun restored = MAPPER.treeToValue(node, TaskRun.class);
-
-        assertThat(restored.getAssetEmits()).hasSize(1);
-        assertThat(restored.getAssetEmits().getFirst().getInputs()).hasSize(1);
-        assertThat(restored.getAssetEmits().getFirst().getInputs().getFirst().id()).isEqualTo("asset_a");
-        assertThat(restored.getAssetEmits().getFirst().getOutputs()).hasSize(1);
-        assertThat(restored.getAssetEmits().getFirst().getOutputs().getFirst().getId()).isEqualTo("asset_b");
-    }
 
     // Modern payloads serialize as `assetEmits` and never write the legacy `assets` key.
     @Test

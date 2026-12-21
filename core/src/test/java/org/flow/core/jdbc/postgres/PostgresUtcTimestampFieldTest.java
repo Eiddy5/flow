@@ -14,7 +14,6 @@ import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.flow.gen.flow.Tables.LOGS;
 
 /**
  * Pins the UTC semantics of {@link PostgresRepositoryUtils#utcTimestampField(Field)}.
@@ -37,6 +36,9 @@ class PostgresUtcTimestampFieldTest {
 
     private static final Instant INSTANT = Instant.parse("2026-07-29T14:30:00Z");
 
+    /** 测试表中的 {@code TIMESTAMPTZ} 列。 */
+    private static final Field<java.time.OffsetDateTime> TIMESTAMP = DSL.field(DSL.name("timestamp"), java.time.OffsetDateTime.class);
+
     @Test
     void shouldExtractUtcDatePartsRegardlessOfSessionTimeZone() throws Exception {
         TimeZone original = TimeZone.getDefault();
@@ -55,8 +57,8 @@ class PostgresUtcTimestampFieldTest {
                     context.execute("INSERT INTO utc_timestamp_field_test VALUES ({0}::timestamptz)", DSL.val(INSTANT.toString()));
 
                     // When extracting date parts the way groupByFields does
-                    var table = LOGS.rename("utc_timestamp_field_test");
-                    Field<java.sql.Timestamp> timestamp = PostgresRepositoryUtils.utcTimestampField(table.TIMESTAMP);
+                    var table = DSL.table(DSL.name("utc_timestamp_field_test"));
+                    Field<java.sql.Timestamp> timestamp = PostgresRepositoryUtils.utcTimestampField(TIMESTAMP);
                     Record2<Integer, Integer> parts = context
                         .select(DSL.day(timestamp), DSL.hour(timestamp))
                         .from(table)
@@ -77,7 +79,7 @@ class PostgresUtcTimestampFieldTest {
     @Test
     void shouldRenderAtTimeZoneUtcRatherThanAPlainCast() {
         // Given the grouping timestamp expression for Postgres
-        Field<java.sql.Timestamp> timestamp = PostgresRepositoryUtils.utcTimestampField(LOGS.TIMESTAMP);
+        Field<java.sql.Timestamp> timestamp = PostgresRepositoryUtils.utcTimestampField(TIMESTAMP);
 
         // When rendering it
         String sql = DSL.using(SQLDialect.POSTGRES).render(DSL.hour(timestamp));

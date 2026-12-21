@@ -8,21 +8,6 @@ import org.flow.core.exceptions.InternalException;
 import org.flow.core.models.QueryFilter;
 
 public class DateUtils {
-    /**
-     * @deprecated use {@link TypeConverter#toZonedDateTime(Object)} instead — same strict
-     *             ISO-8601 parsing, but throws an unchecked {@code TypeConversionException}.
-     */
-    @Deprecated(since = "2.0", forRemoval = true)
-    public static ZonedDateTime parseZonedDateTime(String render) throws InternalException {
-        ZonedDateTime currentDate;
-        try {
-            currentDate = ZonedDateTime.parse(render);
-        } catch (DateTimeException e) {
-            throw new InternalException(e);
-        }
-        return currentDate;
-    }
-
     public static LocalDate parseLocalDate(String render) throws InternalException {
         try {
             return LocalDate.parse(render);

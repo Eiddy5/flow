@@ -17,7 +17,6 @@ import org.flow.core.models.flows.State;
 import org.flow.core.queues.BroadcastQueueInterface;
 import org.flow.core.queues.DispatchQueueInterface;
 import org.flow.core.repositories.ExecutionRepositoryInterface;
-import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.runners.FlowInputOutput;
 import org.flow.core.serializers.JacksonMapper;
 import org.flow.core.services.AsyncOperationWaiter;
@@ -69,7 +68,7 @@ class SessionServicesTest {
     private ExecutionService executionService(
         FlowService flows, ExecutionRepositoryInterface repository, DispatchQueueInterface<ExecutionCommand> queue) {
         return new ExecutionService(
-            flows, mock(StorageInterface.class), repository, mock(LogDataStoreInterface.class),
+            flows, mock(StorageInterface.class), repository,
             mock(FlowInputOutput.class), mock(ApplicationEventPublisher.class),
             mock(FlowParsingService.class), mock(TaskOutputService.class),
             mock(ExecutionOutputService.class), queue, mock(BroadcastQueueInterface.class),
@@ -175,7 +174,7 @@ class SessionServicesTest {
         DispatchQueueInterface<ExecutionCommand> commandQueue = mock(DispatchQueueInterface.class);
         BroadcastQueueInterface<ExecutionKilled> killQueue = mock(BroadcastQueueInterface.class);
         var service = new ExecutionService(
-            flows, mock(StorageInterface.class), repository, mock(LogDataStoreInterface.class),
+            flows, mock(StorageInterface.class), repository,
             mock(FlowInputOutput.class), mock(ApplicationEventPublisher.class),
             mock(FlowParsingService.class), mock(TaskOutputService.class),
             mock(ExecutionOutputService.class), commandQueue, killQueue,

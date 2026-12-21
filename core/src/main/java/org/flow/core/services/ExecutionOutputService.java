@@ -44,17 +44,15 @@ public class ExecutionOutputService extends AbstractOutputService {
     }
 
     /**
-     * Get the outputs of an execution. This method will read the outputs from the database or from the internal storage depending on where they are stored.
+     * 读取执行实例的输出数据；仅在执行进入终态后查询输出仓储或内部存储。
+     *
+     * @param execution 目标执行实例；允许为 {@code null}
+     * @return 执行输出映射；执行为空、未终态或无输出时返回 {@code null}
+     * @throws InternalException 读取或反序列化存储对象失败时抛出
      */
-    @SuppressWarnings("deprecation")
     public Map<String, Object> getOutputs(Execution execution) throws InternalException {
         if (execution == null) {
             return null;
-        }
-
-        // pre 2.0 compatibility layer
-        if (execution.getOutputs() != null) {
-            return execution.getOutputs();
         }
 
         // outputs are only computed when an execution terminates, so we avoid a database round trip on the

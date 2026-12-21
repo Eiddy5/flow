@@ -17,7 +17,7 @@ import org.flow.core.runners.WorkerTrigger;
 import org.flow.core.runners.WorkerTriggerData;
 import org.flow.core.worker.WorkerQueues;
 import org.flow.plugin.core.debug.Return;
-import org.flow.plugin.core.log.PurgeLogs;
+import org.flow.plugin.core.execution.PurgeExecutions;
 import org.flow.plugin.core.trigger.Schedule;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +29,7 @@ class WorkerQueueServiceTest {
     @Test
     void shouldRouteSystemTaskToSystemQueueWhenWorkerJobIsSystemTask() throws NoMatchingWorkerQueueException {
         WorkerTask workerTask = WorkerTask.builder()
-            .task(PurgeLogs.builder().id("purge").type(PurgeLogs.class.getName()).build())
+            .task(PurgeExecutions.builder().id("purge").type(PurgeExecutions.class.getName()).build())
             .taskRun(TaskRun.builder().build())
             .build();
 
@@ -44,9 +44,9 @@ class WorkerQueueServiceTest {
     void shouldRouteSystemTaskToSystemQueueWhenSystemTaskCarriesWorkerSelectorTags() throws NoMatchingWorkerQueueException {
         WorkerTask workerTask = WorkerTask.builder()
             .task(
-                PurgeLogs.builder()
+                PurgeExecutions.builder()
                     .id("purge")
-                    .type(PurgeLogs.class.getName())
+                    .type(PurgeExecutions.class.getName())
                     .workerSelector(new WorkerSelector(List.of("docker"), null))
                     .build()
             )

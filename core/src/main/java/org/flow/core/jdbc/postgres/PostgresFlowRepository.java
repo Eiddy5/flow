@@ -11,13 +11,14 @@ import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.repositories.RepositoryBean;
 import org.flow.core.services.FlowParsingService;
 import org.flow.core.jdbc.repository.AbstractJdbcFlowRepository;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import io.micronaut.context.event.ApplicationEventPublisher;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 @RepositoryBean
-@PostgresRepositoryEnabled
+@FlowDatasourceEnabled
 public class PostgresFlowRepository extends AbstractJdbcFlowRepository {
     @Inject
     public PostgresFlowRepository(@Named("flows") PostgresRepository<FlowInterface> repository,

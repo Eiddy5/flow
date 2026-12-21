@@ -19,7 +19,6 @@ import org.flow.core.exceptions.TimeoutExceededException;
 import org.flow.core.metrics.MetricRegistry;
 import org.flow.core.models.conditions.ConditionContext;
 import org.flow.core.models.executions.Execution;
-import org.flow.core.models.executions.LogEntry;
 import org.flow.core.models.tasks.Output;
 import org.flow.core.models.triggers.PollingTriggerInterface;
 import org.flow.core.models.triggers.RealtimeTriggerInterface;
@@ -28,7 +27,6 @@ import org.flow.core.models.triggers.TriggerEvaluationResult;
 import org.flow.core.models.triggers.TriggerService;
 import org.flow.core.runners.RunContext;
 import org.flow.core.runners.RunContextInitializer;
-import org.flow.core.runners.RunContextLogger;
 import org.flow.core.runners.WorkerTrigger;
 import org.flow.core.trace.Tracer;
 import org.flow.core.utils.Logs;
@@ -48,7 +46,6 @@ import static org.flow.core.models.flows.State.Type.SUCCESS;
 public class WorkerTriggerProcessor extends AbstractWorkerJobProcessor<WorkerTrigger> {
 
     private final Map<String, AtomicInteger> evaluateTriggerRunningCount = new ConcurrentHashMap<>();
-    private final WorkerQueue<LogEntry> workerLogQueue;
     private final WorkerQueue<WorkerTriggerResult> workerTriggerResultQueue;
     private final RunContextInitializer runContextInitializer;
     private final Duration pollingTriggerTimeout;
@@ -62,12 +59,10 @@ public class WorkerTriggerProcessor extends AbstractWorkerJobProcessor<WorkerTri
         WorkerSecurityService workerSecurityService,
         Tracer tracer,
         RunContextInitializer runContextInitializer,
-        WorkerQueue<LogEntry> workerLogQueue,
         WorkerQueue<WorkerTriggerResult> workerTriggerResultQueue,
         ExecutionKilledManager executionKilledManager,
         Duration pollingTriggerTimeout) {
         super(workerGroup, metricRegistry, workerSecurityService, tracer, executionKilledManager);
-        this.workerLogQueue = workerLogQueue;
         this.workerTriggerResultQueue = workerTriggerResultQueue;
         this.runContextInitializer = runContextInitializer;
         this.pollingTriggerTimeout = pollingTriggerTimeout;
@@ -226,8 +221,6 @@ public class WorkerTriggerProcessor extends AbstractWorkerJobProcessor<WorkerTri
             result = TriggerService.generateEvaluationResult(
                 workerTrigger.getTrigger(), conditionContext, (Output) null
             ).withState(FAILED);
-            Execution execution = result.toExecution(workerTrigger.triggerId());
-            RunContextLogger.logEntries(Execution.loggingEventFromException(e), LogEntry.of(execution)).forEach(workerLogQueue::put);
         }
         this.workerTriggerResultQueue.put(WorkerTriggerResult.of(workerTrigger, result));
     }

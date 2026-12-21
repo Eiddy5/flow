@@ -114,15 +114,6 @@ public class MetricRegistry {
     public static final String METRIC_EXECUTOR_QUOTA_EXCEEDED_COUNT = "executor.quota.exceeded.total";
     public static final String METRIC_EXECUTOR_QUOTA_EXCEEDED_COUNT_DESCRIPTION = "The total number of exceeded quotas evaluated by the Executor";
 
-    public static final String METRIC_INDEXER_REQUEST_COUNT = "indexer.request.count";
-    public static final String METRIC_INDEXER_REQUEST_COUNT_DESCRIPTION = "Total number of batches of records received by the Indexer";
-    public static final String METRIC_INDEXER_REQUEST_DURATION = "indexer.request.duration";
-    public static final String METRIC_INDEXER_REQUEST_DURATION_DESCRIPTION = "Batch of records duration inside the Indexer";
-    public static final String METRIC_INDEXER_MESSAGE_IN_COUNT = "indexer.message.in.count";
-    public static final String METRIC_INDEXER_MESSAGE_IN_COUNT_DESCRIPTION = "Total number of records received by the Indexer";
-    public static final String METRIC_INDEXER_MESSAGE_OUT_COUNT = "indexer.message.out.count";
-    public static final String METRIC_INDEXER_MESSAGE_OUT_COUNT_DESCRIPTION = "Total number of records indexed by the Indexer";
-
     public static final String METRIC_SCHEDULER_LOOP_COUNT = "scheduler.loop.count";
     public static final String METRIC_SCHEDULER_LOOP_COUNT_DESCRIPTION = "Total number of evaluation loops executed by the Scheduler";
     public static final String METRIC_SCHEDULER_TRIGGER_EVALUATION_DURATION = "scheduler.trigger.evaluation.duration";

@@ -17,8 +17,8 @@ import org.flow.core.scheduler.events.SchedulerEvent.VNodesAssignmentRequest;
 import org.flow.core.scheduler.queue.SchedulerEventQueue;
 import org.flow.core.scheduler.vnodes.VNodesAssigner;
 import org.flow.core.utils.Disposable;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
-import io.micronaut.context.annotation.Requires;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
@@ -28,7 +28,7 @@ import jakarta.inject.Singleton;
  * Default implementation of {@link VNodesAssigner} that assigns virtual nodes (vNodes) to active scheduler services.
  */
 @Singleton
-@Requires(property = "flow.server-type")
+@FlowDatasourceEnabled
 public class DefaultVNodesAssigner implements VNodesAssigner {
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultVNodesAssigner.class);

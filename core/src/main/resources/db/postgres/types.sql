@@ -27,22 +27,6 @@ DO $$
     END;
 $$;
 
-DO $$
-    BEGIN
-        BEGIN
-            CREATE TYPE log_level AS ENUM (
-                'ERROR',
-                'WARN',
-                'INFO',
-                'DEBUG',
-                'TRACE'
-                );
-        EXCEPTION
-            WHEN duplicate_object THEN null;
-        END;
-    END;
-$$;
-
 CREATE OR REPLACE FUNCTION FULLTEXT_REPLACE(text, text) RETURNS text
     LANGUAGE SQL
     IMMUTABLE
@@ -74,11 +58,6 @@ CREATE OR REPLACE FUNCTION STATE_FROMTEXT(text) RETURNS state_type
     LANGUAGE SQL
     IMMUTABLE
     RETURN CAST($1 AS state_type);
-
-CREATE OR REPLACE FUNCTION LOGLEVEL_FROMTEXT(text) RETURNS log_level
-    LANGUAGE SQL
-    IMMUTABLE
-    RETURN CAST($1 AS log_level);
 
 CREATE OR REPLACE FUNCTION PARSE_ISO8601_DATETIME(text) RETURNS timestamptz
     LANGUAGE SQL

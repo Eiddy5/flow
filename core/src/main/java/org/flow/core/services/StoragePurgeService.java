@@ -24,8 +24,8 @@ import lombok.extern.slf4j.Slf4j;
  * {@code <flow>/executions/} prefixes are in scope, then delegates per-file
  * date filtering and deletion to {@link StorageInterface#purgeByLastModified}.
  * <p>
- * Mirrors {@link ExecutionLogService} for logs: walks storage directly (no flow
- * repository) so it can reclaim files of flows that no longer exist.
+ * Walks storage directly (no flow repository) so it can reclaim files of flows
+ * that no longer exist.
  */
 @Singleton
 @Slf4j

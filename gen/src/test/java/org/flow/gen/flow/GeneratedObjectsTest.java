@@ -2,14 +2,12 @@ package org.flow.gen.flow;
 
 import io.micronaut.json.JsonMapper;
 
-import org.flow.gen.flow.enums.LogLevel;
 import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.pojos.ExecutionOutputsObject;
 import org.flow.gen.flow.pojos.FlowsObject;
 import org.flow.gen.flow.pojos.QueuesObject;
 import org.flow.gen.flow.pojos.TaskOutputsObject;
 import org.flow.gen.flow.records.ExecutionsRecord;
-import org.flow.gen.flow.records.LogsRecord;
 import org.jooq.Field;
 import org.jooq.JSONB;
 import org.jooq.SQLDialect;
@@ -43,7 +41,7 @@ class GeneratedObjectsTest {
     @Test
     void exposesAllRuntimeTablesWithoutRetiredProductTables() {
         Set<String> expected = Set.of(
-            "queues", "flows", "executions", "triggers", "logs", "multipleconditions", "executordelayed",
+            "queues", "flows", "executions", "triggers", "multipleconditions", "executordelayed",
             "settings", "service_instance", "worker_job_running", "locks", "task_outputs",
             "execution_outputs"
         );
@@ -172,20 +170,12 @@ class GeneratedObjectsTest {
     void databaseEnumsRemainTypedAndKeepTheirPostgresqlLiterals() {
         var execution = new ExecutionsRecord();
         execution.setStateCurrent(StateType.SUCCESS);
-        var log = new LogsRecord();
-        log.setLevel(LogLevel.WARN);
 
         assertEquals(StateType.class, Tables.EXECUTIONS.STATE_CURRENT.getType());
-        assertEquals(LogLevel.class, Tables.LOGS.LEVEL.getType());
         assertSame(StateType.SUCCESS, execution.asObject().stateCurrent);
-        assertSame(LogLevel.WARN, log.asObject().level);
         for (StateType value : StateType.values()) {
             assertSame(value, StateType.lookupLiteral(value.getLiteral()));
             assertEquals("state_type", value.getName());
-        }
-        for (LogLevel value : LogLevel.values()) {
-            assertSame(value, LogLevel.lookupLiteral(value.getLiteral()));
-            assertEquals("log_level", value.getName());
         }
     }
 
@@ -194,7 +184,6 @@ class GeneratedObjectsTest {
         assertEquals("", DefaultSchema.DEFAULT_SCHEMA.getName());
         runtimeTables().forEach(table -> assertEquals("", table.getSchema().getName()));
         assertEquals("", StateType.SUCCESS.getSchema().getName());
-        assertEquals("", LogLevel.INFO.getSchema().getName());
 
         String sql = DSL.using(SQLDialect.POSTGRES).select(Tables.FLOWS.KEY).from(Tables.FLOWS).getSQL();
         assertTrue(sql.contains("\"flows\""));

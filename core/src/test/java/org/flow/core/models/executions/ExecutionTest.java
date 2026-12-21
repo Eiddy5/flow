@@ -357,7 +357,6 @@ class ExecutionTest {
             1,
             Collections.emptyList(),
             Map.of(),
-            Map.of(),
             duplicatedLabels,
             Map.of(),
             State.of(State.Type.SUCCESS, Collections.emptyList()),

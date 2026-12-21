@@ -14,14 +14,7 @@ dependencies {
 }
 ```
 
-通过 CSES 的 HTTP 鉴权入口保护 `/flow/plugins` 和 `/flow/plugins/**`，然后在宿主配置中启用插件路由。PaaS 的 `@UserSession` 参数绑定只覆盖声明了该参数的接口，此处由宿主的路由级鉴权处理。
-
-```yaml
-flow:
-  http:
-    plugins:
-      enabled: true
-```
+通过 CSES 的 HTTP 鉴权入口保护 `/flow/plugins` 和 `/flow/plugins/**`。插件路由默认开启，无需额外配置（若个别宿主不希望暴露该路由，可配置 `flow.http.plugins.enabled: false` 关闭）。PaaS 的 `@UserSession` 参数绑定只覆盖声明了该参数的接口，此处由宿主的路由级鉴权处理。
 
 客户端沿用 CSES 的地址、端口和登录凭据，可直接请求 `GET /flow/plugins?category=tasks`。Micronaut 从 Flow 依赖中发现 `org.flow.http.plugins.PluginController` 并处理请求。PaaS 响应过滤器按 `@SkipResponseWrap` 保留契约中的原生 JSON 响应。
 

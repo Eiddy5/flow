@@ -4,12 +4,13 @@ import io.micronaut.context.annotation.Bean;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.env.Environment;
 import jakarta.inject.Named;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.jdbc.JdbcTableConfig;
 import org.flow.gen.flow.Tables;
 
 /** 注册本模块拥有的生成表，并应用宿主配置的物理表名。 */
 @Factory
-@org.flow.queue.jdbc.JdbcQueueEnabled
+@FlowDatasourceEnabled
 public class QueueJdbcTableConfigsFactory {
 
     /**

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.flow.core.runners.pebble.Extension;
 
 import io.micronaut.context.ApplicationContext;
-import io.micronaut.context.annotation.Property;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 
@@ -13,31 +12,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * Verifies the {@code subflow()} function is only wired in on server types that render execute forms.
- * The test environment defaults to {@code STANDALONE} (see {@code application-test.yml}), so the bean
- * is present by default; under {@code WORKER} the {@code @Requires} condition excludes it and
- * {@link Extension#getFunctions()} must skip it without throwing.
+ * 验证 {@code subflow()} 函数按 {@code datasources.flow.url} 条件装配：
+ * 配置数据源时自动注册，未配置数据源时跳过且 {@link Extension#getFunctions()} 不抛异常。
  */
-@MicronautTest(rebuildContext = true)
+@MicronautTest
 class SubflowFunctionServerTypeTest {
     @Inject
     private ApplicationContext applicationContext;
 
+    /**
+     * 验证测试容器配置了 {@code datasources.flow.url} 时自动注册 {@link SubflowFunction}。
+     */
     @Test
-    void shouldRegisterSubflowFunctionOnStandalone() {
-        // Given the default test server-type (STANDALONE)
-        // When / Then the bean is present and registered as a Pebble function
+    void shouldRegisterSubflowFunctionWhenFlowDatasourceConfigured() {
         assertThat(applicationContext.containsBean(SubflowFunction.class)).isTrue();
         assertThat(applicationContext.getBean(Extension.class).getFunctions()).containsKey(SubflowFunction.NAME);
     }
 
+    /**
+     * 验证未配置 {@code datasources.flow.url} 的容器跳过 {@link SubflowFunction} 且不影响 Pebble 扩展加载。
+     */
     @Test
-    @Property(name = "flow.server-type", value = "WORKER")
-    void shouldNotRegisterSubflowFunctionOnWorker() {
-        // Given a WORKER server-type
-        // When / Then the bean is absent and Extension still builds its functions without it
-        assertThat(applicationContext.containsBean(SubflowFunction.class)).isFalse();
-        assertThatCode(() -> assertThat(applicationContext.getBean(Extension.class).getFunctions()).doesNotContainKey(SubflowFunction.NAME))
-            .doesNotThrowAnyException();
+    void shouldSkipSubflowFunctionWhenFlowDatasourceMissing() {
+        try (ApplicationContext withoutDatasource = ApplicationContext.builder().deduceEnvironment(false).start()) {
+            assertThat(withoutDatasource.containsBean(SubflowFunction.class)).isFalse();
+            assertThatCode(() -> assertThat(withoutDatasource.getBean(Extension.class).getFunctions())
+                .doesNotContainKey(SubflowFunction.NAME))
+                .doesNotThrowAnyException();
+        }
     }
 }

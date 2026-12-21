@@ -3,13 +3,13 @@ package org.flow.worker.services;
 import org.flow.core.models.executions.ExecutionKilled;
 import org.flow.core.queues.BroadcastQueueInterface;
 import org.flow.core.queues.QueueSubscriber;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import jakarta.inject.Singleton;
-import io.micronaut.context.annotation.Requires;
 import jakarta.annotation.PreDestroy;
 
 /** One kill subscription per process, shared by ordinary and system workers. */
 @Singleton
-@Requires(property = "flow.server-type", pattern = "(WORKER|EXECUTOR|STANDALONE)")
+@FlowDatasourceEnabled
 public class WorkerControlSubscription {
     private final BroadcastQueueInterface<ExecutionKilled> queue;
     private final ExecutionKilledManager manager;

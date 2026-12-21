@@ -9,7 +9,6 @@ import java.util.List;
  * Implementations of this interface are expected to be in-memory oriented.
  *
  * @param <T> type of the queue.
- * @see org.flow.core.models.executions.LogEntry
  * @see org.flow.core.runners.WorkerJob
  * @see org.flow.core.runners.WorkerTaskResult
  */

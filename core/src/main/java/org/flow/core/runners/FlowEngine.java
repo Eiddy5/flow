@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.flow.core.server.Service;
 import org.flow.core.utils.Await;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Requires;
 import jakarta.annotation.PreDestroy;
@@ -17,12 +18,12 @@ import jakarta.inject.Singleton;
 
 /** 本项目的原生运行入口；使用同一应用容器，不隐式建表或取得连接池所有权。 */
 @Singleton
-@Requires(property = "flow.server-type", value = "STANDALONE")
+@FlowDatasourceEnabled
+@Requires(beans = { Executor.class, Worker.class, Scheduler.class, SystemWorker.class })
 public class FlowEngine implements AutoCloseable {
     private Provider<Executor> executor;
     private Provider<Worker> worker;
     private Provider<Scheduler> scheduler;
-    private Provider<Indexer> indexer;
     private Provider<SystemWorker> systemWorker;
     private Duration startTimeout;
     private int workerThreads;
@@ -39,14 +40,13 @@ public class FlowEngine implements AutoCloseable {
      * @param executor 原生执行器
      * @param worker 原生 Worker
      * @param scheduler 原生调度器
-     * @param indexer 原生索引器
      * @param systemWorker 原生系统任务 Worker
      * @param startTimeout 最大服务就绪等待时间
      * @param workerThreads Worker 并发数，必须为正数
      * @throws IllegalArgumentException 并发数或超时非正数时抛出
      */
     public FlowEngine(Provider<Executor> executor,
-        Provider<Worker> worker, Provider<Scheduler> scheduler, Provider<Indexer> indexer,
+        Provider<Worker> worker, Provider<Scheduler> scheduler,
         Provider<SystemWorker> systemWorker,
         @Property(name = "flow.engine.start-timeout", defaultValue = "PT1M") Duration startTimeout,
         @Property(name = "flow.engine.worker-threads", defaultValue = "4") int workerThreads) {
@@ -56,14 +56,13 @@ public class FlowEngine implements AutoCloseable {
         this.executor = executor;
         this.worker = worker;
         this.scheduler = scheduler;
-        this.indexer = indexer;
         this.systemWorker = systemWorker;
         this.startTimeout = startTimeout;
         this.workerThreads = workerThreads;
     }
 
     /**
-     * 启动五类原生服务并等待就绪；启动失败会停止已经取得的服务。
+     * 启动四类原生服务并等待就绪；启动失败会停止已经取得的服务。
      * @throws IllegalStateException 已关闭、曾启动失败、服务未就绪或上游启动失败时抛出
      */
     public synchronized void start() {
@@ -77,19 +76,17 @@ public class FlowEngine implements AutoCloseable {
             throw new IllegalStateException("引擎已尝试启动", failure.get());
         }
         started = true;
-        starters = Executors.newFixedThreadPool(5, Thread.ofPlatform().name("flow-start-", 0).factory());
+        starters = Executors.newFixedThreadPool(4, Thread.ofPlatform().name("flow-start-", 0).factory());
         try {
             Executor e = register(executor.get());
             Worker w = register(worker.get());
             Scheduler s = register(scheduler.get());
-            Indexer i = register(indexer.get());
             SystemWorker sw = register(systemWorker.get());
-            // 先停止新触发和执行中的 Worker，再停止处理结果的 Executor、Indexer。
-            stopOrder = List.of(s, w, sw, e, i);
+            // 先停止新触发和执行中的 Worker，再停止处理结果的 Executor。
+            stopOrder = List.of(s, w, sw, e);
             launch(e);
             launch(() -> w.start(workerThreads));
             launch(s);
-            launch(i);
             launch(sw::start);
             Await.await().atMost(startTimeout).until(() -> failure.get() != null || services.stream().allMatch(this::ready));
             if (failure.get() != null) {

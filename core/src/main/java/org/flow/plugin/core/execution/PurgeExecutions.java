@@ -25,9 +25,9 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @NoArgsConstructor
 @Schema(
-    title = "Purge executions, logs, and storage files.",
+    title = "Purge executions and storage files.",
     description = """
-        Deletes historical execution data by flow, bounded by `startDate`/`endDate`, and optionally filtered by states. Each category can be toggled (`purgeExecution`, `purgeLog`, `purgeStorage`).
+        Deletes historical execution data by flow, bounded by `startDate`/`endDate`, and optionally filtered by states. Each category can be toggled (`purgeExecution`, `purgeStorage`).
 
         Default batch size is 100. Irreversible — use carefully in production."""
 )
@@ -83,15 +83,6 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
     private Property<Boolean> purgeExecution = Property.ofValue(true);
 
     @Schema(
-        title = "Flag specifying whether to purge execution logs",
-        description = """
-            This will only purge logs from executions, not from triggers, and it will do it execution by execution.
-            The `org.flow.plugin.core.log.PurgeLogs` task is a better fit to purge, as it will purge logs in bulk and will also purge logs not tied to an execution like trigger logs."""
-    )
-    @Builder.Default
-    private Property<Boolean> purgeLog = Property.ofValue(true);
-
-    @Schema(
         title = "Flag specifying whether to purge execution's files from the Flow's internal storage"
     )
     @Builder.Default
@@ -99,7 +90,7 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
 
     @Schema(
         title = "The size of the bulk delete",
-        description = "Deletion is done in batches of this many executions (default 100). If executions have a large number of logs, use `PurgeLogs` instead to control how many log rows are deleted per transaction."
+        description = "Deletion is done in batches of this many executions (default 100)."
     )
     @Builder.Default
     @NotNull
@@ -113,7 +104,6 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
 
         ExecutionService.PurgeResult purgeResult = executionService.purge(
             runContext.render(this.purgeExecution).as(Boolean.class).orElseThrow(),
-            runContext.render(this.purgeLog).as(Boolean.class).orElseThrow(),
             runContext.render(this.purgeStorage).as(Boolean.class).orElseThrow(),
             flowInfo.tenantId(),
             runContext.render(flowId).as(String.class).orElse(null),
@@ -127,7 +117,6 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
             .executionsCount(purgeResult.getExecutionsCount())
             .taskOutputsCount(purgeResult.getTaskOutputsCount())
             .executionOutputsCount(purgeResult.getExecutionOutputsCount())
-            .logsCount(purgeResult.getLogsCount())
             .storagesCount(purgeResult.getStoragesCount())
             .build();
     }
@@ -149,11 +138,6 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
             title = "The count of deleted execution outputs"
         )
         private int executionOutputsCount;
-
-        @Schema(
-            title = "The count of deleted logs"
-        )
-        private int logsCount;
 
         @Schema(
             title = "The count of deleted storage files"

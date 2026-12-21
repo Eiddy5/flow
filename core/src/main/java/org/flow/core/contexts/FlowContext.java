@@ -34,7 +34,6 @@ public abstract class FlowContext {
     private static final AtomicReference<FlowContext> INSTANCE = new AtomicReference<>();
 
     // Properties
-    public static final String FLOW_SERVER_TYPE = "flow.server-type";
     public static final String FLOW_ALLOCATED_CPU_CORES = "flow.allocated-cpu-cores";
 
     // Those properties are injected bases on the CLI args.
@@ -159,12 +158,14 @@ public abstract class FlowContext {
             INSTANCE.compareAndSet(this, null);
         }
 
-        /** {@inheritDoc} **/
+        /**
+         * 返回当前内嵌引擎的服务类型，固定为 {@link ServerType#STANDALONE}。
+         *
+         * @return {@link ServerType#STANDALONE}
+         */
         @Override
         public ServerType getServerType() {
-            return Optional.ofNullable(environment)
-                .flatMap(env -> env.getProperty(FLOW_SERVER_TYPE, ServerType.class))
-                .orElse(ServerType.STANDALONE);
+            return ServerType.STANDALONE;
         }
 
         @Override

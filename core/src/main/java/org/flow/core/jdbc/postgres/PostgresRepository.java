@@ -3,7 +3,6 @@ package org.flow.core.jdbc.postgres;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -17,20 +16,19 @@ import org.jooq.SelectConditionStep;
 import org.jooq.impl.DSL;
 
 import org.flow.core.repositories.ArrayListTotal;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.jdbc.JdbcJsonbUtils;
 import org.flow.jdbc.JdbcTableConfig;
 import org.flow.jdbc.JooqDSLContextWrapper;
 
 import io.micronaut.context.annotation.EachBean;
 import io.micronaut.context.annotation.Parameter;
-import io.micronaut.context.annotation.Requires;
-import io.micronaut.context.condition.ConditionContext;
 import io.micronaut.data.model.Pageable;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import lombok.SneakyThrows;
 
-@Requires(condition = PostgresRepository.PostgresCondition.class)
+@FlowDatasourceEnabled
 @EachBean(JdbcTableConfig.class)
 public class PostgresRepository<T> extends org.flow.core.jdbc.AbstractJdbcRepository<T> {
 
@@ -119,17 +117,6 @@ public class PostgresRepository<T> extends org.flow.core.jdbc.AbstractJdbcReposi
             return deserializer.apply(record);
         } else {
             return this.deserialize(record.get(valueField()).data());
-        }
-    }
-
-    // We need to create PostgreSQL repositories for the queue as it uses a repository named 'queue',
-    // we may find a way to only create this one at some point as here we create unnecessary beans.
-    static class PostgresCondition implements io.micronaut.context.condition.Condition {
-        @Override
-        public boolean matches(ConditionContext context) {
-            boolean isRepository = ((Optional<String>) context.get("flow.repository.type", String.class)).map(it -> "postgres".equals(it)).orElse(false);
-            boolean isQueue = ((Optional<String>) context.get("flow.queue.type", String.class)).map(it -> "postgres".equals(it)).orElse(false);
-            return isRepository || isQueue;
         }
     }
 }

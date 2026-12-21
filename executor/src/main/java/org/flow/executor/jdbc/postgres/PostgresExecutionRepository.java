@@ -1,7 +1,7 @@
 package org.flow.executor.jdbc.postgres;
 
 import org.flow.core.jdbc.postgres.PostgresRepository;
-import org.flow.core.jdbc.postgres.PostgresRepositoryEnabled;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import java.util.*;
 
@@ -19,7 +19,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 @RepositoryBean
-@PostgresRepositoryEnabled
+@FlowDatasourceEnabled
 public class PostgresExecutionRepository extends AbstractJdbcExecutionRepository {
     @Inject
     public PostgresExecutionRepository(@Named("executions") PostgresRepository<Execution> repository,

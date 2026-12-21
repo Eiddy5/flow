@@ -11,13 +11,12 @@ import org.jooq.impl.DSL;
 
 import static org.flow.gen.flow.Tables.QUEUES;
 
-import org.flow.core.annotations.RequiresExecutor;
 import org.flow.core.queues.BroadcastQueueInterface;
 import org.flow.gen.flow.tables.QueuesTable;
 import org.flow.core.jdbc.AbstractJdbcRepository;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.queue.jdbc.JdbcQueueItem;
 import org.flow.jdbc.JooqDSLContextWrapper;
-import org.flow.queue.jdbc.JdbcQueueEnabled;
 
 import io.micronaut.context.annotation.Property;
 import io.micronaut.scheduling.annotation.Scheduled;
@@ -27,8 +26,7 @@ import jakarta.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
 
 @Singleton
-@JdbcQueueEnabled
-@RequiresExecutor
+@FlowDatasourceEnabled
 @Slf4j
 public class JdbcQueueCleaner {
 

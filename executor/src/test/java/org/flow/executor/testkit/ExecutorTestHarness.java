@@ -31,7 +31,6 @@ import org.flow.core.models.triggers.multipleflows.MultipleConditionStateStore;
 import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.queues.event.Event;
 import org.flow.core.repositories.ExecutionRepositoryInterface;
-import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.runners.DisabledReusableInputsExpander;
 import org.flow.core.runners.ExecutionEvent;
 import org.flow.core.runners.ExecutionEventType;
@@ -287,7 +286,6 @@ public final class ExecutorTestHarness {
                 Mockito.mock(org.flow.core.services.FlowService.class),
                 Mockito.mock(StorageInterface.class),
                 executionRepository,
-                Mockito.mock(LogDataStoreInterface.class),
                 Mockito.mock(FlowInputOutput.class),
                 Mockito.mock(ApplicationEventPublisher.class),
                 Mockito.mock(FlowParsingService.class),

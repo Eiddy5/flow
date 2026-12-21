@@ -7,12 +7,13 @@ import org.jooq.Condition;
 import org.flow.core.repositories.RepositoryBean;
 import org.flow.core.server.ServiceInstance;
 import org.flow.core.jdbc.repository.AbstractJdbcServiceInstanceRepository;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 @RepositoryBean
-@PostgresRepositoryEnabled
+@FlowDatasourceEnabled
 public class PostgresServiceInstanceRepository extends AbstractJdbcServiceInstanceRepository {
     @Inject
     public PostgresServiceInstanceRepository(@Named("serviceinstance") PostgresRepository<ServiceInstance> repository) {

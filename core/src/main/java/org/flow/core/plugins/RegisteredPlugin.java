@@ -19,11 +19,9 @@ import org.flow.core.models.assets.Asset;
 import org.flow.core.models.assets.AssetExporter;
 import org.flow.core.models.policies.RulePluginInterface;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.models.tasks.logs.LogExporter;
 import org.flow.core.models.tasks.runners.TaskRunner;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.preview.FileRenderer;
-import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.secret.SecretPluginInterface;
 import org.flow.core.storages.StorageInterface;
 import org.flow.core.utils.SvgSanitizer;
@@ -41,13 +39,11 @@ public class RegisteredPlugin {
     public static final String TRIGGERS_GROUP_NAME = "triggers";
     public static final String STORAGES_GROUP_NAME = "storages";
     public static final String SECRETS_GROUP_NAME = "secrets";
-    public static final String LOG_DATA_STORES_GROUP_NAME = "log-data-stores";
     public static final String TASK_RUNNERS_GROUP_NAME = "task-runners";
     public static final String ASSETS_GROUP_NAME = "assets";
     public static final String ASSETS_EXPORTERS_GROUP_NAME = "asset-exporters";
     public static final String APPS_GROUP_NAME = "apps";
     public static final String APP_BLOCKS_GROUP_NAME = "app-blocks";
-    public static final String LOG_EXPORTERS_GROUP_NAME = "log-exporters";
     public static final String RULES_GROUP_NAME = "rules";
     public static final String ADDITIONAL_PLUGINS_GROUP_NAME = "additional-plugins";
     public static final String FILE_RENDERERS_GROUP_NAME = "file-renderers";
@@ -59,13 +55,11 @@ public class RegisteredPlugin {
     private final List<Class<? extends AbstractTrigger>> triggers;
     private final List<Class<? extends StorageInterface>> storages;
     private final List<Class<? extends SecretPluginInterface>> secrets;
-    private final List<Class<? extends LogDataStoreInterface>> logDataStores;
     private final List<Class<? extends TaskRunner<?>>> taskRunners;
     private final List<Class<? extends Asset>> assets;
     private final List<Class<? extends AssetExporter<?>>> assetExporters;
     private final List<Class<? extends AppPluginInterface>> apps;
     private final List<Class<? extends AppBlockInterface>> appBlocks;
-    private final List<Class<? extends LogExporter<?>>> logExporters;
     private final List<Class<? extends RulePluginInterface>> rules;
     private final List<Class<? extends AdditionalPlugin>> additionalPlugins;
     private final List<Class<? extends FileRenderer>> fileRenderers;
@@ -78,13 +72,11 @@ public class RegisteredPlugin {
             !triggers.isEmpty() ||
             !storages.isEmpty() ||
             !secrets.isEmpty() ||
-            !logDataStores.isEmpty() ||
             !taskRunners.isEmpty() ||
             !assets.isEmpty() ||
             !assetExporters.isEmpty() ||
             !apps.isEmpty() ||
             !appBlocks.isEmpty() ||
-            !logExporters.isEmpty() ||
             !rules.isEmpty() ||
             !additionalPlugins.isEmpty() ||
             !fileRenderers.isEmpty();
@@ -123,10 +115,6 @@ public class RegisteredPlugin {
             return SecretPluginInterface.class;
         }
 
-        if (this.getLogDataStores().stream().anyMatch(r -> r.getName().equals(cls))) {
-            return LogDataStoreInterface.class;
-        }
-
         if (this.getTaskRunners().stream().anyMatch(r -> r.getName().equals(cls))) {
             return TaskRunner.class;
         }
@@ -145,10 +133,6 @@ public class RegisteredPlugin {
 
         if (this.getAssetExporters().stream().anyMatch(r -> r.getName().equals(cls))) {
             return AssetExporter.class;
-        }
-
-        if (this.getLogExporters().stream().anyMatch(r -> r.getName().equals(cls))) {
-            return LogExporter.class;
         }
 
         if (this.getRules().stream().anyMatch(r -> r.getName().equals(cls))) {
@@ -188,13 +172,11 @@ public class RegisteredPlugin {
         result.put(TRIGGERS_GROUP_NAME, Arrays.asList(this.getTriggers().toArray(Class[]::new)));
         result.put(STORAGES_GROUP_NAME, Arrays.asList(this.getStorages().toArray(Class[]::new)));
         result.put(SECRETS_GROUP_NAME, Arrays.asList(this.getSecrets().toArray(Class[]::new)));
-        result.put(LOG_DATA_STORES_GROUP_NAME, Arrays.asList(this.getLogDataStores().toArray(Class[]::new)));
         result.put(TASK_RUNNERS_GROUP_NAME, Arrays.asList(this.getTaskRunners().toArray(Class[]::new)));
         result.put(ASSETS_GROUP_NAME, Arrays.asList(this.getAssets().toArray(Class[]::new)));
         result.put(ASSETS_EXPORTERS_GROUP_NAME, Arrays.asList(this.getAssetExporters().toArray(Class[]::new)));
         result.put(APPS_GROUP_NAME, Arrays.asList(this.getApps().toArray(Class[]::new)));
         result.put(APP_BLOCKS_GROUP_NAME, Arrays.asList(this.getAppBlocks().toArray(Class[]::new)));
-        result.put(LOG_EXPORTERS_GROUP_NAME, Arrays.asList(this.getLogExporters().toArray(Class[]::new)));
         result.put(RULES_GROUP_NAME, Arrays.asList(this.getRules().toArray(Class[]::new)));
         result.put(ADDITIONAL_PLUGINS_GROUP_NAME, Arrays.asList(this.getAdditionalPlugins().toArray(Class[]::new)));
         result.put(FILE_RENDERERS_GROUP_NAME, Arrays.asList(this.getFileRenderers().toArray(Class[]::new)));
@@ -374,12 +356,6 @@ public class RegisteredPlugin {
             b.append("] ");
         }
 
-        if (!this.getLogDataStores().isEmpty()) {
-            b.append("[Log Stores: ");
-            b.append(this.getLogDataStores().stream().map(Class::getName).collect(Collectors.joining(", ")));
-            b.append("] ");
-        }
-
         if (!this.getTaskRunners().isEmpty()) {
             b.append("[Task Runners: ");
             b.append(this.getTaskRunners().stream().map(Class::getName).collect(Collectors.joining(", ")));
@@ -401,12 +377,6 @@ public class RegisteredPlugin {
         if (!this.getAppBlocks().isEmpty()) {
             b.append("[AppBlocks: ");
             b.append(this.getAppBlocks().stream().map(Class::getName).collect(Collectors.joining(", ")));
-            b.append("] ");
-        }
-
-        if (!this.getLogExporters().isEmpty()) {
-            b.append("[Log Exporters: ");
-            b.append(this.getLogExporters().stream().map(Class::getName).collect(Collectors.joining(", ")));
             b.append("] ");
         }
 

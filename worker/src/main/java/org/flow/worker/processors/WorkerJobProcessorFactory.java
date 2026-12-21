@@ -1,7 +1,6 @@
 package org.flow.worker.processors;
 
 import org.flow.core.metrics.MetricRegistry;
-import org.flow.core.models.executions.LogEntry;
 import org.flow.core.runners.RunContextInitializer;
 import org.flow.core.runners.RunContextLoggerFactory;
 import org.flow.core.runners.Worker;
@@ -83,7 +82,6 @@ public class WorkerJobProcessorFactory {
                 workerSecurityService,
                 tracer,
                 runContextInitializer,
-                workerQueueRegistry.getOrCreate(context, LogEntry.class),
                 workerQueueRegistry.getOrCreate(context, WorkerTriggerResult.class),
                 executionKilledManager,
                 workerConfig.pollingTriggerTimeout()

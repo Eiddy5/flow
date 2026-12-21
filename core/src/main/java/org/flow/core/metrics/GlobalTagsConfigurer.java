@@ -7,8 +7,6 @@ import org.flow.core.models.ServerType;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micronaut.configuration.metrics.aggregator.MeterRegistryConfigurer;
 import io.micronaut.context.annotation.Requires;
-import io.micronaut.context.annotation.Value;
-import io.micronaut.core.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -18,10 +16,11 @@ public class GlobalTagsConfigurer implements MeterRegistryConfigurer<SimpleMeter
     @Inject
     MetricConfig metricConfig;
 
-    @Nullable
-    @Value("${flow.server-type}")
-    ServerType serverType;
-
+    /**
+     * 为指标注册表注入全局标签及固定的内嵌服务类型标签。
+     *
+     * @param meterRegistry 待配置的指标注册表；不能为 {@code null}
+     */
     @Override
     public void configure(SimpleMeterRegistry meterRegistry) {
         String[] tags = Stream
@@ -30,7 +29,7 @@ public class GlobalTagsConfigurer implements MeterRegistryConfigurer<SimpleMeter
                     .entrySet()
                     .stream()
                     .flatMap(e -> Stream.of(e.getKey(), e.getValue())) : Stream.empty(),
-                serverType != null ? Stream.of("server_type", serverType.name()) : Stream.empty()
+                Stream.of("server_type", ServerType.STANDALONE.name())
             )
             .toList()
             .toArray(String[]::new);
@@ -42,7 +41,7 @@ public class GlobalTagsConfigurer implements MeterRegistryConfigurer<SimpleMeter
 
     @Override
     public boolean supports(SimpleMeterRegistry meterRegistry) {
-        return true;
+        return MeterRegistryConfigurer.super.supports(meterRegistry);
     }
 
     @Override

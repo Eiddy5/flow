@@ -10,8 +10,8 @@ import java.util.concurrent.locks.ReentrantLock;
 import com.google.common.annotations.VisibleForTesting;
 
 import org.flow.core.contexts.FlowContext;
-import org.flow.core.models.ServerType;
 import org.flow.core.server.ServiceStateTransition.Result;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.Requires;
@@ -28,7 +28,7 @@ import static org.flow.core.server.ServiceLivenessManager.OnStateTransitionFailu
  * Moreover, this class periodically send state updates (a.k.a. heartbeats) to indicate service's liveness.
  */
 @Context
-@Requires(property = "flow.server-type")
+@FlowDatasourceEnabled
 @Requires(beans = ServiceLivenessUpdater.class)
 @Slf4j
 public class ServiceLivenessManager extends AbstractServiceLivenessTask {
@@ -199,11 +199,6 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
                 final long start = System.currentTimeMillis();
                 final Service service = localServiceState.service();
 
-                // Execute the before hook.
-                if (!beforeScheduledStateUpdate(now, service, localServiceState.instance())) {
-                    return;
-                }
-
                 // Execute state update for current service (i.e., heartbeat).
                 ServiceInstance instance = updateServiceInstanceState(now, service, null, onStateTransitionFailureCallback);
                 if (log.isTraceEnabled() && instance != null) {
@@ -217,35 +212,6 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
                     );
                 }
             });
-    }
-
-    /**
-     * This method provides a hook before executing a scheduled service state update.
-     *
-     * @return {@code true} for continuing scheduled update.
-     */
-    private boolean beforeScheduledStateUpdate(final Instant now,
-        final Service service,
-        final ServiceInstance instance) {
-        // Proactively disconnect a WORKER server when it fails to update its current state
-        // for more than the configured liveness timeout (this is to prevent zombie server).
-        if (isLivenessEnabled() && isWorkerServer() && isServerDisconnected(now)) {
-            log.error(
-                "[Service id={}, type='{}', hostname='{}'] Failed to update state before reaching timeout ({}ms). Disconnecting.",
-                instance.uid(),
-                instance.type(),
-                instance.server().hostname(),
-                getElapsedMilliSinceLastStateUpdate(now)
-            );
-            // Force the WORKER to transition to DISCONNECTED.
-            ServiceInstance updated = updateServiceInstanceState(now, service, Service.ServiceState.DISCONNECTED, OnStateTransitionFailureCallback.NOOP);
-            if (updated != null) {
-                // Trigger state transition failure callback.
-                onStateTransitionFailureCallback.execute(now, service, updated, true);
-            }
-            return false;
-        }
-        return true;
     }
 
     /**
@@ -459,12 +425,8 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
             final Service service,
             final ServiceInstance instance,
             final boolean isLivenessEnabled) {
-            // Never shutdown STANDALONE server or WEBSERVER and INDEXER services.
-            if (
-                ServerInstance.Type.STANDALONE.equals(instance.server().type()) ||
-                    instance.is(ServiceType.INDEXER) ||
-                    instance.is(ServiceType.WEBSERVER)
-            ) {
+            // Never shutdown STANDALONE server.
+            if (ServerInstance.Type.STANDALONE.equals(instance.server().type())) {
                 // Force the RUNNING state.
                 return Optional.of(instance.state(Service.ServiceState.RUNNING, now, null));
             }
@@ -508,26 +470,6 @@ public class ServiceLivenessManager extends AbstractServiceLivenessTask {
     @VisibleForTesting
     public void updateServiceInstance(final Service service, final ServiceInstance instance) {
         this.serviceRegistry.register(new LocalServiceState(service, instance));
-    }
-
-    /**
-     * Checks whether the current server is running in WORKER mode.
-     */
-    private boolean isWorkerServer() {
-        return FlowContext.getContext().getServerType().equals(ServerType.WORKER);
-    }
-
-    /**
-     * Checks whether the server is DISCONNECTED.
-     */
-    private boolean isServerDisconnected(final Instant now) {
-        long timeoutMilli = serverConfig.liveness().timeout().toMillis();
-        // Check thread starvation or clock leap (i.e., JVM was frozen)
-        return getElapsedMilliSinceLastSchedule(now) < timeoutMilli && getElapsedMilliSinceLastStateUpdate(now) > timeoutMilli;
-    }
-
-    private long getElapsedMilliSinceLastStateUpdate(final Instant now) {
-        return now.toEpochMilli() - (lastSucceedStateUpdated() != null ? lastSucceedStateUpdated().toEpochMilli() : now.toEpochMilli());
     }
 
     /**

@@ -1,28 +1,25 @@
 package org.flow.core.runners;
 
 import java.util.List;
-import java.util.concurrent.CompletionStage;
 
 import org.flow.core.models.executions.LogEntry;
 
 /**
- * Interface for emitting log entries to the log queue and the follow log queue.
- * <p>
- * This is the preferred way to send logs to the queue, sending them directly is not recommended.
+ * 运行日志的输出端口：接收已组装好执行上下文的 {@link LogEntry}，并写入宿主日志系统。
  */
 public interface LogEntryEmitter {
 
     /**
-     * Emit a log entry to the log queue and the follow log queue.
-     * <p>
-     * This method is async, the log entry is not guaranteed to be emitted immediately, but it will be emitted eventually.
+     * 同步输出单条运行日志。
+     *
+     * @param entry 待输出的日志；不能为 {@code null}
      */
-    CompletionStage<Void> emits(LogEntry entry);
+    void emits(LogEntry entry);
 
     /**
-     * Emit a list of log entries to the log queue and the follow log queue.
-     * <p>
-     * This method is async, the log entry is not guaranteed to be emitted immediately, but it will be emitted eventually.
+     * 按顺序同步输出多条运行日志。
+     *
+     * @param entries 待输出的日志列表；不能为 {@code null}，方法不修改该列表
      */
-    CompletionStage<Void> emits(List<LogEntry> entries);
+    void emits(List<LogEntry> entries);
 }

@@ -4,6 +4,7 @@ import io.micronaut.context.annotation.Bean;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.env.Environment;
 import jakarta.inject.Named;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.jdbc.JdbcTableConfig;
 import org.flow.gen.flow.Tables;
 import org.flow.core.models.executions.Execution;
@@ -11,7 +12,7 @@ import org.flow.core.runners.ExecutionDelay;
 
 /** 注册本模块拥有的生成表，并应用宿主配置的物理表名。 */
 @Factory
-@org.flow.core.jdbc.runner.JdbcRepositoryEnabled
+@FlowDatasourceEnabled
 public class ExecutorJdbcTableConfigsFactory {
 
     /**

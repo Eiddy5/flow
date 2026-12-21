@@ -41,7 +41,6 @@ import org.flow.core.queues.DispatchQueueInterface;
 import org.flow.core.queues.QueueException;
 import org.flow.core.repositories.ArrayListTotal;
 import org.flow.core.repositories.ExecutionRepositoryInterface;
-import org.flow.core.repositories.LogDataStoreInterface;
 import org.flow.core.runners.FlowInputOutput;
 import org.flow.core.runners.ProcessedFlow;
 import org.flow.core.storages.StorageContext;
@@ -82,7 +81,6 @@ public class ExecutionService {
     private FlowService flowService;
     private StorageInterface storageInterface;
     private ExecutionRepositoryInterface executionRepository;
-    private LogDataStoreInterface logRepository;
     private FlowInputOutput flowInputOutput;
     private ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher;
     private FlowParsingService flowParsingService;
@@ -101,7 +99,6 @@ public class ExecutionService {
      * @param flowService 按会话租户读取并校验流程的服务，不能为 null
      * @param storageInterface 读取和清理执行文件的宿主存储，不能为 null
      * @param executionRepository 查询、写入及清理执行的仓储，不能为 null
-     * @param logRepository 清理执行日志的仓储，不能为 null
      * @param flowInputOutput 解析和校验执行输入输出的组件，不能为 null
      * @param eventPublisher 发布执行变更事件的发布器，不能为 null
      * @param flowParsingService 解析运行时流程的服务，不能为 null
@@ -120,7 +117,6 @@ public class ExecutionService {
         FlowService flowService,
         StorageInterface storageInterface,
         ExecutionRepositoryInterface executionRepository,
-        LogDataStoreInterface logRepository,
         FlowInputOutput flowInputOutput,
         ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher,
         FlowParsingService flowParsingService,
@@ -135,7 +131,6 @@ public class ExecutionService {
         this.flowService = Objects.requireNonNull(flowService);
         this.storageInterface = Objects.requireNonNull(storageInterface);
         this.executionRepository = Objects.requireNonNull(executionRepository);
-        this.logRepository = Objects.requireNonNull(logRepository);
         this.flowInputOutput = Objects.requireNonNull(flowInputOutput);
         this.eventPublisher = Objects.requireNonNull(eventPublisher);
         this.flowParsingService = Objects.requireNonNull(flowParsingService);
@@ -1086,7 +1081,6 @@ public class ExecutionService {
 
     public PurgeResult purge(
         Boolean purgeExecution,
-        Boolean purgeLog,
         Boolean purgeStorage,
         @Nullable String tenantId,
         @Nullable String flowId,
@@ -1118,10 +1112,6 @@ public class ExecutionService {
                     builder.executionOutputsCount(this.executionOutputService.purge(executions));
                 }
 
-                if (purgeLog) {
-                    builder.logsCount(this.logRepository.purge(executions));
-                }
-
                 if (purgeStorage) {
                     executions.forEach(throwConsumer(execution ->
                     {
@@ -1136,7 +1126,6 @@ public class ExecutionService {
                 (a, b) -> a
                     .toBuilder()
                     .executionsCount(a.getExecutionsCount() + b.getExecutionsCount())
-                    .logsCount(a.getLogsCount() + b.getLogsCount())
                     .storagesCount(a.getStoragesCount() + b.getStoragesCount())
                     .executionOutputsCount(a.getExecutionOutputsCount() + b.getExecutionOutputsCount())
                     .taskOutputsCount(a.getTaskOutputsCount() + b.getTaskOutputsCount())
@@ -1153,17 +1142,8 @@ public class ExecutionService {
 
     public void delete(
         Execution execution,
-        boolean deleteLogs,
-        boolean deleteMetrics,
         boolean deleteStorage) throws IOException {
         this.executionRepository.purge(execution);
-
-        if (deleteLogs) {
-            this.logRepository.purge(execution);
-        }
-
-        if (deleteMetrics) {
-        }
 
         if (deleteStorage) {
             URI uri = StorageContext.forExecution(execution).getExecutionStorageURI(StorageContext.FLOW_SCHEME);
@@ -1684,9 +1664,6 @@ public class ExecutionService {
 
         @Builder.Default
         private int executionOutputsCount = 0;
-
-        @Builder.Default
-        private int logsCount = 0;
 
         @Builder.Default
         private int storagesCount = 0;

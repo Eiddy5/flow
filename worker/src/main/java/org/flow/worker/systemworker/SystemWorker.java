@@ -9,12 +9,12 @@ import org.flow.core.server.ServiceStateChangeEvent;
 import org.flow.core.server.ServiceType;
 import org.flow.core.services.MaintenanceService;
 import org.flow.core.worker.WorkerQueues;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.worker.AbstractWorker;
 import org.flow.worker.WorkerJobExecutor;
 import org.flow.worker.fetchers.WorkerJobFetcher;
 import org.flow.worker.senders.QueueWorkerIOSender;
 
-import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
  * the {@link org.flow.worker.WorkerAgent} would make one evict the other in STANDALONE mode.
  */
 @Singleton
-@Requires(property = "flow.server-type", pattern = "(EXECUTOR|STANDALONE)")
+@FlowDatasourceEnabled
 @Slf4j
 public class SystemWorker extends AbstractWorker implements org.flow.core.runners.SystemWorker {
 

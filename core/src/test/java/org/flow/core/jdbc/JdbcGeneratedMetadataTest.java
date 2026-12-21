@@ -19,14 +19,11 @@ import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.models.executions.Execution;
-import org.flow.core.models.executions.LogEntry;
 import org.flow.core.models.executions.TaskOutput;
 import org.flow.core.repositories.ArrayListTotal;
 import org.flow.gen.flow.Tables;
-import org.flow.gen.flow.enums.LogLevel;
 import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.tables.ExecutionsTable;
-import org.flow.gen.flow.tables.LogsTable;
 
 import io.micronaut.data.model.Pageable;
 
@@ -65,22 +62,6 @@ class JdbcGeneratedMetadataTest {
         assertThat(DSL.using(SQLDialect.POSTGRES).render(table)).isEqualTo("\"tenant schema\".\"execution rows\"");
     }
 
-    /** 验证独立日志表改名后保留生成的枚举和 JSONB 字段。 */
-    @Test
-    void independentLogStoreUsesItsGeneratedTableWithTheConfiguredName() {
-        var config = new JdbcTableConfig("logs", LogEntry.class, "audit.flow_logs", Tables.LOGS);
-        var repository = new TestJdbcRepository<LogEntry>(config);
-        var table = repository.getTable(Tables.LOGS);
-
-        assertThat(config.table()).isEqualTo("audit.flow_logs");
-        assertThat(table).isInstanceOf(LogsTable.class);
-        assertThat(table.getQualifiedName().getName()).containsExactly("audit", "flow_logs");
-        assertThat(table.getSchema().getName()).isEqualTo("audit");
-        assertThat(table.LEVEL.getTable()).isSameAs(table);
-        assertThat(table.LEVEL.getType()).isEqualTo(LogLevel.class);
-        assertThat(repository.valueField()).isSameAs(table.VALUE);
-    }
-
     /** 验证缺少生成表或访问不匹配的生成表类型时明确拒绝。 */
     @Test
     void unregisteredTablesAndMismatchedGeneratedTypesAreRejected() {
@@ -89,7 +70,7 @@ class JdbcGeneratedMetadataTest {
             .hasMessageContaining("external");
 
         var repository = new TestJdbcRepository<Execution>(new JdbcTableConfig("executions", Execution.class, Tables.EXECUTIONS));
-        assertThatThrownBy(() -> repository.getTable(Tables.LOGS))
+        assertThatThrownBy(() -> repository.getTable(Tables.QUEUES))
             .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -97,15 +78,12 @@ class JdbcGeneratedMetadataTest {
     @Test
     void generatedFieldsRetainTheirDatabaseTypes() {
         var executions = new TestJdbcRepository<>(new JdbcTableConfig("executions", Execution.class, Tables.EXECUTIONS)).getTable(Tables.EXECUTIONS);
-        var logs = new TestJdbcRepository<>(new JdbcTableConfig("logs", LogEntry.class, Tables.LOGS)).getTable(Tables.LOGS);
         var queues = new TestJdbcRepository<>(new JdbcTableConfig("queues", Object.class, Tables.QUEUES)).getTable(Tables.QUEUES);
         var outputs = new TestJdbcRepository<>(new JdbcTableConfig("taskoutputs", TaskOutput.class, Tables.TASK_OUTPUTS)).getTable(Tables.TASK_OUTPUTS);
 
         assertThat(executions.STATE_CURRENT.getType()).isEqualTo(StateType.class);
         assertThat(executions.VALUE.getType()).isEqualTo(JSONB.class);
         assertThat(executions.START_DATE.getType()).isEqualTo(LocalDateTime.class);
-        assertThat(logs.LEVEL.getType()).isEqualTo(LogLevel.class);
-        assertThat(logs.TIMESTAMP.getType()).isEqualTo(OffsetDateTime.class);
         assertThat(queues.CREATED.getType()).isEqualTo(OffsetDateTime.class);
         assertThat(queues.OFFSET.getType()).isEqualTo(Integer.class);
         assertThat(outputs.VALUE.getType()).isEqualTo(byte[].class);

@@ -3,7 +3,7 @@
   "info": {
     "title": "Flow 插件查询 API",
     "version": "0.1.0",
-    "description": "Flow 的原生 Micronaut Controller 与宿主共用 HTTP 服务，由 Flow 定义路由、JSON 响应和查询错误状态。宿主配置流量鉴权后，通过 flow.http.plugins.enabled 启用路由。调用方通过插件目录发现类型，再按返回的 type 查询详情。编辑器根据 schema 生成配置项，根据 examples 展示配置示例，根据 outputs 提示下游可引用的字段。Flow 定义的完整校验由 FlowService.validate 执行。"
+    "description": "Flow 的原生 Micronaut Controller 与宿主共用 HTTP 服务，由 Flow 定义路由、JSON 响应和查询错误状态。插件路由默认开启（可通过 flow.http.plugins.enabled=false 关闭），由宿主配置流量鉴权。调用方通过插件目录发现类型，再按返回的 type 查询详情。编辑器根据 schema 生成配置项，根据 examples 展示配置示例，根据 outputs 提示下游可引用的字段。Flow 定义的完整校验由 FlowService.validate 执行。"
   },
   "servers": [
     {

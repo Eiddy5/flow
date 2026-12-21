@@ -44,8 +44,6 @@ public interface QueueFactoryInterface<D> {
 
     BroadcastQueueInterface<AsyncOperationProcessedEvent> asyncOperationProcessedEventQueue(D dependencies);
 
-    DispatchQueueInterface<LogEntry> logEntryQueue(D dependencies);
-
     KeyedDispatchQueueInterface<WorkerJobEvent> workerJobEventQueue(D dependencies);
 
     DispatchQueueInterface<WorkerTaskResult> workerTaskResultQueue(D dependencies);

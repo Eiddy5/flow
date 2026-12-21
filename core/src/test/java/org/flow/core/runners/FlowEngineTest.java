@@ -11,27 +11,24 @@ import static org.mockito.Mockito.*;
 
 /** 原生运行入口的启动失败回收与停止顺序，不依赖具体执行模块。 */
 class FlowEngineTest {
-    /** 五类原生角色均启动；重复调用不重新启动，停止按消费依赖顺序且仅执行一次。 */
+    /** 四类原生角色均启动；重复调用不重新启动，停止按消费依赖顺序且仅执行一次。 */
     @Test
     void startsNativeRolesAndStopsThemInDependencyOrder() throws Exception {
         Executor executor = mock(Executor.class);
         Worker worker = mock(Worker.class);
         Scheduler scheduler = mock(Scheduler.class);
-        Indexer indexer = mock(Indexer.class);
         SystemWorker systemWorker = mock(SystemWorker.class);
         AtomicReference<Service.ServiceState> executorState = track(executor);
         AtomicReference<Service.ServiceState> workerState = track(worker);
         AtomicReference<Service.ServiceState> schedulerState = track(scheduler);
-        AtomicReference<Service.ServiceState> indexerState = track(indexer);
         AtomicReference<Service.ServiceState> systemWorkerState = track(systemWorker);
         doAnswer(call -> { executorState.set(Service.ServiceState.RUNNING); return null; }).when(executor).run();
         doAnswer(call -> { workerState.set(Service.ServiceState.RUNNING); return null; }).when(worker).start(2);
         doAnswer(call -> { schedulerState.set(Service.ServiceState.RUNNING); return null; }).when(scheduler).run();
-        doAnswer(call -> { indexerState.set(Service.ServiceState.RUNNING); return null; }).when(indexer).run();
         doAnswer(call -> { systemWorkerState.set(Service.ServiceState.RUNNING); return null; }).when(systemWorker).start();
 
         try (FlowEngine engine = new FlowEngine(() -> executor, () -> worker, () -> scheduler,
-                () -> indexer, () -> systemWorker, Duration.ofSeconds(5), 2)) {
+                () -> systemWorker, Duration.ofSeconds(5), 2)) {
             assertFalse(engine.isRunning());
             engine.start();
             engine.start();
@@ -39,21 +36,19 @@ class FlowEngineTest {
             verify(executor).run();
             verify(worker).start(2);
             verify(scheduler).run();
-            verify(indexer).run();
             verify(systemWorker).start();
 
             engine.close();
             engine.close();
             assertFalse(engine.isRunning());
             assertThrows(IllegalStateException.class, engine::start);
-            var order = inOrder(scheduler, worker, systemWorker, executor, indexer);
+            var order = inOrder(scheduler, worker, systemWorker, executor);
             order.verify(scheduler).close();
             order.verify(worker).close();
             order.verify(systemWorker).close();
             order.verify(executor).close();
-            order.verify(indexer).close();
         }
-        for (Service role : java.util.List.of(executor, worker, scheduler, indexer, systemWorker)) {
+        for (Service role : java.util.List.of(executor, worker, scheduler, systemWorker)) {
             verify(role, times(1)).close();
         }
     }
@@ -64,7 +59,7 @@ class FlowEngineTest {
         Executor executor = mock(Executor.class);
         IllegalStateException original = new IllegalStateException("worker initialization failed");
         FlowEngine engine = new FlowEngine(() -> executor, () -> { throw original; },
-            () -> mock(Scheduler.class), () -> mock(Indexer.class), () -> mock(SystemWorker.class),
+            () -> mock(Scheduler.class), () -> mock(SystemWorker.class),
             Duration.ofSeconds(5), 2);
 
         assertSame(original, assertThrows(IllegalStateException.class, engine::start));

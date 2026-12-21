@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(named = "FLOW_UPSTREAM_TEST_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/flow_unit")
 class PostgresSchemaTest {
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        "queues", "flows", "executions", "triggers", "logs", "multipleconditions", "executordelayed",
+        "queues", "flows", "executions", "triggers", "multipleconditions", "executordelayed",
         "settings", "service_instance", "worker_job_running", "locks", "task_outputs", "execution_outputs"
     );
 

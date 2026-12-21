@@ -18,8 +18,8 @@ import org.flow.core.runners.FlowInputOutput;
 import org.flow.core.runners.FlowMetaStoreInterface;
 import org.flow.core.services.ExecutionOutputService;
 import org.flow.core.services.ExecutionService;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
-import io.micronaut.context.annotation.Requires;
 import io.pebbletemplates.pebble.error.PebbleException;
 import io.pebbletemplates.pebble.template.EvaluationContext;
 import io.pebbletemplates.pebble.template.PebbleTemplate;
@@ -49,13 +49,11 @@ import lombok.extern.slf4j.Slf4j;
  * which bounds the Subflow task and Flow trigger chains instead — a subflow executed here does not
  * carry or check that depth.
  * <p>
- * <b>Bean wiring.</b> The function is only registered on server types that render execute forms
- * ({@code WEBSERVER}, {@code STANDALONE}); on other server types the bean is absent and the function
- * is not exposed. {@link Extension} injects it {@code @Nullable} and skips registration when absent.
+ * <b>Bean wiring.</b> Registered whenever the Flow datasource is configured ({@link FlowDatasourceEnabled}).
  */
 @Slf4j
 @Singleton
-@Requires(property = "flow.server-type", pattern = "(WEBSERVER|STANDALONE)")
+@FlowDatasourceEnabled
 public class SubflowFunction implements FlowFunction {
     public static final String NAME = "subflow";
 

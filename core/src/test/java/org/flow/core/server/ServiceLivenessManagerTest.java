@@ -69,7 +69,7 @@ public class ServiceLivenessManagerTest {
 
         FlowContext context = Mockito.mock(FlowContext.class);
         FlowContext.setContext(context);
-        when(context.getServerType()).thenReturn(ServerType.INDEXER);
+        when(context.getServerType()).thenReturn(ServerType.WORKER);
         this.livenessListener = Mockito.mock(ServiceLivenessListener.class);
         this.serviceLivenessManager = new ServiceLivenessManager(
             config,

@@ -44,24 +44,6 @@ public record TriggerEvaluationResult(
     @Schema(implementation = Object.class) Map<String, Object> inputs) {
 
     /**
-     * Extracts a lightweight result from a full {@link Execution} (worker-side).
-     *
-     * @param execution the full execution created by the trigger evaluation.
-     * @return a new {@link TriggerEvaluationResult}.
-     */
-    public static TriggerEvaluationResult from(Execution execution) {
-        return new TriggerEvaluationResult(
-            execution.getId(),
-            execution.getState().getCurrent(),
-            execution.getTrigger(),
-            execution.getLabels(),
-            execution.getFlowRevision(),
-            execution.getScheduleDate(),
-            execution.getInputs()
-        );
-    }
-
-    /**
      * Returns a copy with a different state type.
      */
     public TriggerEvaluationResult withState(State.Type state) {

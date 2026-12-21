@@ -90,28 +90,6 @@ import lombok.experimental.SuperBuilder;
                     type: org.flow.plugin.core.log.Log
                     message: I'm after the fail on condition
                 """
-        ),
-        @Example(
-            full = true,
-            title = "Using errorLogs function to send error message to Slack",
-            code = """
-                id: error_logs
-                namespace: company.team
-
-                tasks:
-                - id: fail
-                    type: org.flow.plugin.core.execution.Fail
-                    errorMessage: Something went wrong, make sure to fix it asap!
-
-                errors:
-                - id: slack
-                    type: org.flow.plugin.slack.notifications.SlackIncomingWebhook
-                    url: "{{ secret('SLACK_WEBHOOK') }}"
-                    payload: |
-                    {
-                      "text": "Failure alert for flow `{{ flow.namespace }}.{{ flow.id }}` with ID `{{ execution.id }}`. Here is a bit more context about why the execution failed: `{{ errorLogs()[0]['message'] }}`"
-                    }
-                """
         )
     }
 )

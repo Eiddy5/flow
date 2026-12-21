@@ -30,7 +30,6 @@ dependencies {
     testRuntimeOnly project(':executor')
     testRuntimeOnly project(':scheduler')
     testRuntimeOnly project(':worker')
-    testRuntimeOnly project(':indexer')
 
     // Only the host Session contract; no HTTP server or Redis infrastructure.
     api(libs.paas.session) { transitive = false }

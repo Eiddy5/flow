@@ -12,7 +12,6 @@ import org.flow.gen.flow.tables.ExecutionsTable;
 import org.flow.gen.flow.tables.ExecutordelayedTable;
 import org.flow.gen.flow.tables.FlowsTable;
 import org.flow.gen.flow.tables.LocksTable;
-import org.flow.gen.flow.tables.LogsTable;
 import org.flow.gen.flow.tables.MultipleconditionsTable;
 import org.flow.gen.flow.tables.QueuesTable;
 import org.flow.gen.flow.tables.ServiceInstanceTable;
@@ -63,11 +62,6 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>locks</code>.
      */
     public final LocksTable LOCKS = LocksTable.LOCKS;
-
-    /**
-     * The table <code>logs</code>.
-     */
-    public final LogsTable LOGS = LogsTable.LOGS;
 
     /**
      * The table <code>multipleconditions</code>.
@@ -125,7 +119,6 @@ public class DefaultSchema extends SchemaImpl {
             ExecutordelayedTable.EXECUTORDELAYED,
             FlowsTable.FLOWS,
             LocksTable.LOCKS,
-            LogsTable.LOGS,
             MultipleconditionsTable.MULTIPLECONDITIONS,
             QueuesTable.QUEUES,
             ServiceInstanceTable.SERVICE_INSTANCE,

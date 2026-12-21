@@ -51,10 +51,6 @@ public class Extension extends AbstractExtension {
     private FileExistsFunction fileExistsFunction;
 
     @Inject
-    @Nullable
-    private ErrorLogsFunction errorLogsFunction;
-
-    @Inject
     private HttpFunction httpFunction;
 
     @Inject
@@ -165,9 +161,6 @@ public class Extension extends AbstractExtension {
         functions.put(KSUIDFunction.NAME, new KSUIDFunction());
         functions.put(FromIonFunction.NAME, new FromIonFunction());
         functions.put(FileSizeFunction.NAME, fileSizeFunction);
-        if (this.errorLogsFunction != null) {
-            functions.put(ErrorLogsFunction.NAME, errorLogsFunction);
-        }
         functions.put(RandomIntFunction.NAME, new RandomIntFunction());
         functions.put(RandomPortFunction.NAME, new RandomPortFunction());
         functions.put(FileExistsFunction.NAME, fileExistsFunction);

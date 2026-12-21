@@ -170,42 +170,6 @@ public class QueryFilterTest {
             ),
 
             buildQueryFiltersForOperations(
-                Field.TRIGGER_ID, Resource.LOG,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.EXECUTION_ID, Resource.LOG,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.KIND, Resource.LOG,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.IN,
-                    Op.NOT_IN
-                )
-            ),
-
-            buildQueryFiltersForOperations(
                 Field.CHILD_FILTER, Resource.EXECUTION,
                 Set.of(
                     Op.EQUALS,
@@ -223,16 +187,6 @@ public class QueryFilterTest {
                     Op.STARTS_WITH,
                     Op.ENDS_WITH,
                     Op.CONTAINS
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.LEVEL, Resource.LOG,
-                Set.of(
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO,
-                    Op.IN,
-                    Op.NOT_IN
                 )
             ),
 
@@ -965,45 +919,6 @@ public class QueryFilterTest {
             ),
 
             buildQueryFiltersForOperations(
-                Field.TRIGGER_ID, Resource.LOG,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO,
-                    Op.REGEX,
-                    Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.EXECUTION_ID, Resource.LOG,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO,
-                    Op.REGEX,
-                    Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.KIND, Resource.LOG,
-                Set.of(
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.GREATER_THAN_OR_EQUAL_TO,
-                    Op.LESS_THAN_OR_EQUAL_TO,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS,
-                    Op.REGEX,
-                    Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
                 Field.CHILD_FILTER, Resource.EXECUTION,
                 Set.of(
                     Op.GREATER_THAN,
@@ -1027,21 +942,6 @@ public class QueryFilterTest {
                     Op.LESS_THAN,
                     Op.GREATER_THAN_OR_EQUAL_TO,
                     Op.LESS_THAN_OR_EQUAL_TO,
-                    Op.REGEX,
-                    Op.PREFIX
-                )
-            ),
-
-            buildQueryFiltersForOperations(
-                Field.LEVEL, Resource.LOG,
-                Set.of(
-                    Op.EQUALS,
-                    Op.NOT_EQUALS,
-                    Op.GREATER_THAN,
-                    Op.LESS_THAN,
-                    Op.STARTS_WITH,
-                    Op.ENDS_WITH,
-                    Op.CONTAINS,
                     Op.REGEX,
                     Op.PREFIX
                 )

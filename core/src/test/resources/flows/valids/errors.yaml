@@ -7,10 +7,7 @@ tasks:
 errors:
   - id: t2
     type: org.flow.plugin.core.log.Log
-    message: |
-      {%- for log in errorLogs() -%}
-      - task: {{ log.taskId }}, message: {{ log.message }}
-      {%- endfor -%}
+    message: "error handler for {{ execution.id }}"
 
   - id: t3
     type: org.flow.plugin.core.flow.Parallel

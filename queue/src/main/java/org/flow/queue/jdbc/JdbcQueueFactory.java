@@ -10,7 +10,6 @@ import org.flow.core.executor.command.ExecutionCommand;
 import org.flow.core.models.executions.*;
 import org.flow.core.models.executions.Execution;
 import org.flow.core.models.executions.ExecutionKilled;
-import org.flow.core.models.executions.LogEntry;
 import org.flow.core.models.flows.FlowInterface;
 import org.flow.core.queues.BroadcastQueueInterface;
 import org.flow.core.queues.DispatchQueueInterface;
@@ -24,6 +23,7 @@ import org.flow.core.runners.WorkerJobEvent;
 import org.flow.core.scheduler.events.SchedulerEvent;
 import org.flow.core.scheduler.events.TriggerEvent;
 import org.flow.core.server.ClusterEvent;
+import org.flow.jdbc.FlowDatasourceEnabled;
 import org.flow.queue.QueueBean;
 import org.flow.queue.QueueFactoryInterface;
 
@@ -31,7 +31,7 @@ import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Secondary;
 
 @Factory
-@JdbcQueueEnabled
+@FlowDatasourceEnabled
 public class JdbcQueueFactory implements QueueFactoryInterface<JdbcDependencies> {
     @QueueBean
     @Override
@@ -136,14 +136,6 @@ public class JdbcQueueFactory implements QueueFactoryInterface<JdbcDependencies>
         return new JdbcBroadcastQueue<>(
             AsyncOperationProcessedEvent.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(),
             dependencies.ignoreExecutionService()
-        );
-    }
-
-    @QueueBean
-    @Override
-    public DispatchQueueInterface<LogEntry> logEntryQueue(JdbcDependencies dependencies) {
-        return new JdbcDispatchQueue<>(
-            LogEntry.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(), dependencies.ignoreExecutionService()
         );
     }
 

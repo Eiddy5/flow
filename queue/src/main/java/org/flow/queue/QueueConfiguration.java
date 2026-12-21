@@ -2,15 +2,11 @@ package org.flow.queue;
 
 import io.micronaut.context.annotation.ConfigurationProperties;
 import jakarta.annotation.Nullable;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 
 @Getter
 @ConfigurationProperties(value = "flow.queue")
 public class QueueConfiguration {
-
-    @NotNull
-    String type;
 
     @Nullable
     MessageProtection messageProtection;

@@ -35,7 +35,6 @@ public class Plugin {
     private List<PluginElementMetadata> taskRunners;
     private List<PluginElementMetadata> apps;
     private List<PluginElementMetadata> appBlocks;
-    private List<PluginElementMetadata> logExporters;
     private List<PluginElementMetadata> additionalPlugins;
     private List<PluginSubGroup.PluginCategory> categories;
     private String subGroup;
@@ -102,7 +101,6 @@ public class Plugin {
         plugin.taskRunners = filterAndGetTypeWithMetadata(registeredPlugin.getTaskRunners(), packagePredicate, aliasesByClass);
         plugin.apps = filterAndGetTypeWithMetadata(registeredPlugin.getApps(), packagePredicate, aliasesByClass);
         plugin.appBlocks = filterAndGetTypeWithMetadata(registeredPlugin.getAppBlocks(), packagePredicate, aliasesByClass);
-        plugin.logExporters = filterAndGetTypeWithMetadata(registeredPlugin.getLogExporters(), packagePredicate, aliasesByClass);
         plugin.additionalPlugins = filterAndGetTypeWithMetadata(registeredPlugin.getAdditionalPlugins(), packagePredicate, aliasesByClass);
 
         return plugin;

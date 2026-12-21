@@ -5,14 +5,12 @@ import java.util.*;
 
 import org.jooq.*;
 import org.jooq.impl.DSL;
-import org.slf4j.event.Level;
 
 import org.flow.gen.flow.Tables;
 import org.flow.core.exceptions.InvalidQueryFiltersException;
 import org.flow.core.models.QueryFilter;
 import org.flow.core.models.QueryFilter.Op;
 import org.flow.core.models.QueryFilter.Resource;
-import org.flow.core.models.executions.LogEntry;
 import org.flow.core.models.flows.FlowScope;
 import org.flow.core.models.flows.State;
 import org.flow.core.repositories.ExecutionRepositoryInterface.ChildFilter;
@@ -148,15 +146,6 @@ public abstract class AbstractJdbcRepository {
         // Handle Field.CHILD_FILTER
         if (field.equals(QueryFilter.Field.CHILD_FILTER)) {
             return handleChildFilter(value, operation);
-        }
-        // Handling for Field.LEVEL
-        if (field.equals(QueryFilter.Field.LEVEL)) {
-            return handleLevelField(value, operation);
-        }
-        // Handling for Field.ATTEMPT_NUMBER — integer column, URL value arrives as String
-        // and Postgres won't auto-coerce '1' to integer. Parse before binding.
-        if (field.equals(QueryFilter.Field.ATTEMPT_NUMBER)) {
-            return handleAttemptNumberField(value, operation);
         }
 
         // Special handling for START_DATE and END_DATE
@@ -501,57 +490,6 @@ public abstract class AbstractJdbcRepository {
             case NOT_EQUALS -> childFilter.equals(ChildFilter.CHILD) ? table().field(Tables.EXECUTIONS.TRIGGER_EXECUTION_ID).isNull() : table().field(Tables.EXECUTIONS.TRIGGER_EXECUTION_ID).isNotNull();
             default -> throw new InvalidQueryFiltersException("Unsupported operation for child filter field: " + operation);
         };
-    }
-
-    private Condition handleLevelField(Object value, QueryFilter.Op operation) {
-        return switch (operation) {
-            case GREATER_THAN_OR_EQUAL_TO -> levelsCondition(LogEntry.findLevelsByMin(toLevel(value)));
-            case LESS_THAN_OR_EQUAL_TO -> levelsCondition(LogEntry.findLevelsByMax(toLevel(value)));
-            case IN -> levelsCondition(toLevelList(value));
-            case NOT_IN -> notLevelsCondition(toLevelList(value));
-            default -> throw new InvalidQueryFiltersException(
-                "Unsupported operation for LEVEL: " + operation
-            );
-        };
-    }
-
-    private static Level toLevel(Object value) {
-        return value instanceof Level level ? level : Level.valueOf((String) value);
-    }
-
-    private static List<Level> toLevelList(Object value) {
-        if (value instanceof List<?> list) {
-            return list.stream().map(AbstractJdbcRepository::toLevel).toList();
-        }
-        return List.of(toLevel(value));
-    }
-
-    protected Condition levelsCondition(List<Level> levels) {
-        return table().field(Tables.LOGS.LEVEL).in(levels.stream().map(level -> org.flow.gen.flow.enums.LogLevel.valueOf(level.name())).toList());
-    }
-
-    protected Condition notLevelsCondition(List<Level> levels) {
-        return table().field(Tables.LOGS.LEVEL).notIn(levels.stream().map(level -> org.flow.gen.flow.enums.LogLevel.valueOf(level.name())).toList());
-    }
-
-    protected Condition handleAttemptNumberField(Object value, QueryFilter.Op operation) {
-        Field<Integer> column = Objects.requireNonNull(table().field(Tables.LOGS.ATTEMPT_NUMBER));
-        return switch (operation) {
-            case EQUALS -> column.eq(TypeConverter.toInteger(value));
-            case NOT_EQUALS -> column.ne(TypeConverter.toInteger(value));
-            case IN -> column.in(toIntegerList(value));
-            case NOT_IN -> column.notIn(toIntegerList(value));
-            default -> throw new InvalidQueryFiltersException(
-                "Unsupported operation for ATTEMPT_NUMBER: " + operation
-            );
-        };
-    }
-
-    private static List<Integer> toIntegerList(Object value) {
-        if (value instanceof List<?> list) {
-            return list.stream().map(TypeConverter::toInteger).toList();
-        }
-        return List.of(TypeConverter.toInteger(value));
     }
 
     /**

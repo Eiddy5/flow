@@ -10,10 +10,11 @@ import io.micronaut.context.annotation.Value;
 import io.micronaut.data.connection.jdbc.advice.DelegatingDataSource;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import org.flow.jdbc.FlowDatasourceEnabled;
 
 /** Initializes the PostgreSQL tables used by the Flow engine. */
 @Singleton
-@PostgresRepositoryEnabled
+@FlowDatasourceEnabled
 public class PostgresSchema {
     private static final String SQL_DIRECTORY = "/db/postgres/";
 
@@ -32,29 +33,12 @@ public class PostgresSchema {
      * @throws SQLException if PostgreSQL cannot initialize the schema
      */
     public void initialize() throws IOException, SQLException {
-        createTables(dataSource, schema, true, "logs");
-    }
-
-    /**
-     * Creates the log table for a separately configured PostgreSQL log store.
-     *
-     * @param dataSource datasource used by the log store
-     * @param table name of the log table in that datasource's current schema
-     * @throws IOException if a schema resource cannot be loaded
-     * @throws SQLException if PostgreSQL cannot initialize the log table
-     */
-    public static void initializeLogs(DataSource dataSource, String table) throws IOException, SQLException {
-        createTables(dataSource, "", false, table);
-    }
-
-    private static void createTables(DataSource dataSource, String configuredSchema, boolean includeEngineTables, String logTable)
-        throws IOException, SQLException {
         try (var connection = DelegatingDataSource.unwrapDataSource(dataSource).getConnection();
             var statement = connection.createStatement()) {
             connection.setAutoCommit(false);
             try {
                 String currentSchema = connection.getSchema();
-                String targetSchema = configuredSchema.isEmpty() ? currentSchema : configuredSchema;
+                String targetSchema = schema.isEmpty() ? currentSchema : schema;
                 if (targetSchema == null) {
                     throw new SQLException("The Flow datasource has no current PostgreSQL schema");
                 }
@@ -69,10 +53,7 @@ public class PostgresSchema {
                 }
                 statement.execute("SET LOCAL search_path TO " + schemaIdentifier);
                 statement.execute(readSql("types.sql"));
-                if (includeEngineTables) {
-                    statement.execute(readSql("tables.sql"));
-                }
-                statement.execute(readSql("logs.sql").replace("${table}", logTable.replace("\"", "\"\"")));
+                statement.execute(readSql("tables.sql"));
                 connection.commit();
             } catch (IOException | SQLException | RuntimeException e) {
                 try {

@@ -49,11 +49,7 @@ public class ServerInstanceFactory {
     }
 
     private ServerInstance.Type getInstanceType() {
-        return getServerType() == ServerType.STANDALONE ? ServerInstance.Type.STANDALONE : ServerInstance.Type.SERVER;
-    }
-
-    private ServerType getServerType() {
-        return context.getServerType();
+        return ServerInstance.Type.STANDALONE;
     }
 
     private int getServerPort() {

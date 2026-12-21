@@ -58,14 +58,13 @@ class PluginScannerTest {
         assertThat(scan.getManifest().getMainAttributes().getValue("X-Flow-Group")).isEqualTo("org.flow.plugin.core");
 
         List<String> discoveredNames = scan.allClass().stream().map(Class::getName).toList();
-        // 内置核心插件与索引日志插件无需 META-INF/services 均应被发现
+        // 内置核心插件与自定义插件无需 META-INF/services 均应被发现
         assertThat(discoveredNames).contains(
             "org.flow.plugin.core.flow.Pause",
             "org.flow.plugin.core.flow.Subflow",
             "org.flow.plugin.core.flow.Sequential",
             "org.flow.plugin.core.log.Log",
             "org.flow.plugin.core.trigger.Schedule",
-            "org.flow.indexer.jdbc.postgres.PostgresLogDataStore",
             ValidCustomTask.class.getName()
         );
 

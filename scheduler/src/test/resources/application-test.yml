@@ -1,13 +1,12 @@
 flow:
+  engine:
+    auto-start: false
   test:
     initialize-schema: true
   queue:
-    type: postgres
     message-protection:
       enabled: true
       limit: 1048576
-  repository:
-    type: postgres
   jdbc:
     queues:
       min-poll-interval: 10ms

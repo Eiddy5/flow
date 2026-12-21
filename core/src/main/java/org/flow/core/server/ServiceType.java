@@ -9,9 +9,7 @@ import org.flow.core.utils.Enums;
  */
 public enum ServiceType {
     EXECUTOR,
-    INDEXER,
     SCHEDULER,
-    WEBSERVER,
     WORKER,
     SYSTEM_WORKER,
     INVALID;
