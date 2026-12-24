@@ -80,7 +80,7 @@ datasources:
     url: ${FLOW_DATASOURCE_URL}
     username: ${FLOW_DATASOURCE_USERNAME}
     password: ${FLOW_DATASOURCE_PASSWORD}
-    schema: ${FLOW_DATASOURCE_SCHEMA:flow_engine}
+    schema: ${FLOW_DATASOURCE_SCHEMA:flow}
     # 以下均为可选：驱动由 PostgreSQL JDBC SPI 自动识别；连接池默认最大 20、最小空闲 10
     # driver-class-name: org.postgresql.Driver
     # maximum-pool-size: 24
