@@ -138,6 +138,10 @@ public class MetricRegistry {
     public static final String METRIC_SCHEDULER_EVENTLOOP_EVENT_RECEIVED_TOTAL_DESCRIPTION = "The total number of events received by the event-loop.";
     public static final String METRIC_SCHEDULER_EVENTLOOP_EVENT_PROCESS_DURATION = "scheduler.eventloop.event.process.duration";
     public static final String METRIC_SCHEDULER_EVENTLOOP_EVENT_PROCESS_DURATION_DESCRIPTION = "The duration spent processing individual events within the event-loop.";
+    public static final String METRIC_SCHEDULER_EVENTLOOP_ERROR_TOTAL = "scheduler.eventloop.error.total";
+    public static final String METRIC_SCHEDULER_EVENTLOOP_ERROR_TOTAL_DESCRIPTION = "The total number of unexpected errors caught by the scheduler event-loop.";
+    public static final String METRIC_SCHEDULER_EVENTLOOP_CIRCUIT_OPEN = "scheduler.eventloop.circuit.open";
+    public static final String METRIC_SCHEDULER_EVENTLOOP_CIRCUIT_OPEN_DESCRIPTION = "Whether the scheduler event-loop circuit breaker is currently open (1 for open, 0 for closed or backing off).";
     public static final String METRIC_SCHEDULER_ASSIGNED_VNODES_COUNT = "scheduler.assigned.vnodes.count";
     public static final String METRIC_SCHEDULER_ASSIGNED_VNODES_COUNT_DESCRIPTION = "The number of virtual nodes assigned to the scheduler";
 
