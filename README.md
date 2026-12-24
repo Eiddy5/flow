@@ -1,64 +1,76 @@
 # Flow
 
-本项目提供可直接通过 Java 使用的流程引擎，统一采用 `org.flow.*` 包和 `flow.*` 配置。
-通过同一应用中的 Java 调用直接使用原生模型、服务、执行器、Worker、PostgreSQL
-队列、调度、存储和插件能力。根 Java Library 聚合这些运行模块；职责和公共入口
-位于原生模块内，决策见 [ADR 0121](docs/decisions/0121-use-native-modules-directly.md) 和
-[ADR 0122](docs/decisions/0122-use-flow-namespace-and-configuration.md)。
+`org.flow:flow` 是对标 `pass-authx` 的嵌入式底层流程编排与执行框架：由 `flow` 持有纯粹编排语义、PG `xmin` 无锁 CAS 状态机、零污染校验与插件 SPI；由 `paas-pulsar` 与 Temporal 承担即时流转、强一致同步 ACK、定时与长延迟基础设施；全框架收敛至 **4 张核心表**，无流量时对 PostgreSQL **0 轮询**。
 
-## 使用
+## 文档入口（一跳直达）
 
-调用应用只需引入单一依赖 `org.flow:flow:<version>`，在自己的 Micronaut ApplicationContext 中配置
-`datasources.flow`。显式准备数据库后，注入 `org.flow.core.runners.FlowEngine` 并调用
-`start()`。三个公开服务位于 `org.flow.core.services`。`FlowService` 和
-`ExecutionService` 直接接收宿主 Session，从中提取租户和操作者。
-`PluginService` 直接查询全局插件目录，调用无需 Session。
+| 目标 | 文档 |
+| --- | --- |
+| Agent 入口、同步规范与验收门禁 | [AGENTS.md](AGENTS.md) |
+| 开发规范（5 条第一性原理工程公理与架构红线） | [DEVELOPMENT.md](DEVELOPMENT.md) |
+| 业务行为与验收规格真源（155 条已冻结原子条款） | [docs/01-scenarios.md](docs/01-scenarios.md) |
+| v3 框架级技术与架构设计（双视角类图/状态机/时序/ER/故障树） | [docs/02-design.md](docs/02-design.md) |
+| G0~G3 编排回归门禁与高并发压测红线 | [docs/orchestration-gate.md](docs/orchestration-gate.md) |
+| 架构决策基线（ADR 0114–0145） | [docs/adr/README.md](docs/adr/README.md) |
+| 插件查询 HTTP 契约与离线 Schema 导出工具 | [http/api/README.md](http/api/README.md) · [tooling/README.md](tooling/README.md) |
 
-根 `flow` 制品已同时聚合：
-- 全部原生运行模块与插件 API（外部直接编写 `@Plugin` 自定义插件由引擎启动期自动发现，无需额外引入 `annotationProcessor`）；
-- `http` 插件查询路由模块（默认关闭，PaaS 宿主配置 `flow.http.plugins.enabled: true` 即可在同一个 HTTP 服务上启用，契约见 [Flow HTTP API](http/api/README.md)）。
+## 核心调用链
 
-完整配置与 Java 示例见 [直接使用指南](docs/harness/java-engine.md)。根制品负责依赖
-聚合，需连同依赖使用；单独复制根 JAR 不会包含所有模块。发布任务覆盖根 `flow` 与 11 个运行/扩展子模块（含 `http`，排除离线工具 `tooling`，共 12 个模块）。
-
-Micronaut 按 main 的内部仓库与 BOM 方式接入，依赖统一由 TOML 管理，各模块继续
-按实际需要声明框架组件。数据库对象由 gen 使用 CSES 同款内部 jOOQ 生成器和
-`JooqPojo` 生成，数据库存储直接使用生成表及字段；保留生成对象和内部 Bean 装配必要的 PaaS/Pulsar 依赖；Flow 队列仍
-使用 JDBC，内部 DB 事件与消费者默认关闭，宿主显式配置可覆盖。生产依赖排除
-HTTP Server Netty 和生成工具。调用工程需自行
-配置内部仓库，框架规则见 [依赖管理](docs/harness/dependency-management.md#内部-micronaut-与消费方仓库)，
-jOOQ/PaaS 依赖边界和生成命令见 [生成指南](docs/harness/jooq-generation.md)。
-
-## 构建与验证
-
-使用固定 Gradle Wrapper 9.7.1。项目不固定 Java 版本：编译、测试及工具执行遵循
-所属项目的标准 Gradle Java 配置，未配置 toolchain 时使用 Gradle 运行的 JDK。
-当前使用 Java 25 与内部仓库发布的固定版本 PaaS（`2.5.0.44-neworg`，不再联合构建本地 `../paas` 源码）；见 [ADR 0133](docs/decisions/0133-session-aware-public-services.md)。同一多模块
-构建可由宿主统一配置 toolchain。独立构建和已发布 JAR 的边界见
-[Java 版本选择](docs/harness/java-engine.md#java-版本选择)。
-
-```bash
-./gradlew classes jar verifyRuntimeIsolation
-./gradlew publishToMavenLocal
-MAVEN_REPO_USER=... MAVEN_REPO_PASSWORD=... ./gradlew publish
-./gradlew :tooling:exportPluginSchemas -PschemaPlugins=/absolute/path/plugins
-python3 verify-upstream.py
-bash docs/harness/verify-flow.sh
-bash docs/harness/verify-flow.sh --full-regression
+```text
+宿主应用（AuthxSession / 业务节点 @Plugin / SPI）
+  ├─ 定义管理：FlowService（入口校验 + FlowValidationService + revision 乐观锁）
+  │    → 写 flows & triggers → 同步发 CRON_SYNC → Temporal Schedule / Delay
+  ├─ 同步控制：ExecutionService / FlowWebhookService
+  │    → ExecutionStartCoordinator（16 类输入解析 + Check 前检 + 并发限流占槽）
+  │    → 无锁读 + 业务状态前置校验 + 同步 xmin CAS 落库过渡态（pending_actions）
+  │    → 同步发推进事件至 flow_advance → CAS 销账 → 立即返回或同步抛业务异常
+  └─ 异步推进：paas-runtime（3 个 Pulsar 消费者同步 ACK + Temporal 计时桥接）
+       ├─ flow_advance（Key_Shared, tenantId:executionId）→ FlowAdvanceEngine 纯内存折叠 + xmin CAS 4 步推进
+       ├─ flow_task（Shared, tenantId:taskRunId:attempt）→ FlowTaskRunner 幂等回执检查 + DI 执行 + 限时中断
+       └─ flow_control（每 Pod 独立广播）→ KILL 缓存/线程中断 + 同步回调终态唤醒
 ```
 
-普通编译使用已提交的数据库生成对象，不连接数据库；结构变更后显式运行
-`bash docs/harness/generate-jooq.sh`，在临时 PostgreSQL 中重新生成并审查差异。
+## 公开服务与 HTTP 入口
 
-验证脚本通过 Docker 创建并清理一次性 PostgreSQL，隔离 flow、对照库、上游测试库
-和独立日志测试库。根 `src/test` 验证直接 Java 使用及跨模块技术链路；模块自身测试
-仍在各自 `src/test`。Schema 工具、共享测试库和验证插件不进入生产运行依赖。
+| 入口 | 所属模块 | 核心职责 |
+| --- | --- | --- |
+| `FlowService` | `core` | 流程定义版本化新建/更新（显式 `targetFlowId` + `revision` 乐观锁）/草稿/禁用/删除/查询（默认跳草稿） |
+| `ExecutionService` | `core` | 启动（含企业内自定义编号）、主动暂停、定向恢复（含 `onResume` 校验）、强行终止、兼容换版原位重启、指定步骤重放、流程输出与节点轨迹查询 |
+| `FlowWebhookService` | `core` | 宿主侧外部回调统一受理（常量时间凭证鉴权、失效拦截、异步/跨 Pod 同步等待终态返回） |
+| `FlowCatalogService` / `FlowValidationService` | `core` | `@Plugin` 目录/Schema 聚合、零污染双层静态校验与宿主 `FlowNodeValidator` SPI 调度 |
+| `/flow/plugins/**` | `http` | 复用宿主 PaaS Web 暴露插件目录、Schema 与轨迹查询（`flow.http.plugins.enabled` 控制） |
 
-- [项目目录和依赖方向](docs/project-structure.md)
-- [TOML 依赖管理与版本比较](docs/harness/dependency-management.md)
-- [原生 Java 使用与配置](docs/harness/java-engine.md)
-- [完整核心迁移台账及历史证据](docs/harness/kestra-core-migration.md)
-- [源码来源与适配记录](UPSTREAM.md)
-- [旧项目完整备份与恢复](docs/harness/kestra-source-backup.md)
+## 4 张核心数据表（`core/src/main/resources/db/postgres/tables.sql`）
 
-当前仍未加入 Route 与 CSES 业务适配，真实 CSES 工程和业务数据库尚未切换。
+全部使用 `bigint` UTC 毫秒时间戳与 `tenant_id NOT NULL` 强隔离，无数据库自定义类型与函数：
+
+| 表名 | 职责 | 关键设计 |
+| --- | --- | --- |
+| `flows` | 流程定义与历史版本快照 | `UNIQUE(tenant_id, id, revision)`；人工编辑用 `revision` 乐观锁；正式版部分索引跳过草稿 |
+| `executions` | 运行实例、状态树与 1:1 流程输出 | 主键 `tenantId_executionId`、`fillfactor=75`、`xmin::text` CAS、`pending_actions`/`recent_event_ids`、活跃态与 `QUEUED` 部分索引 |
+| `task_outputs` | 节点输出与幂等执行回执 | 主键 `tenantId_taskRunId_attempt` + `outcome_state`，防重试/轮询误短路并支撑按引用精准读 |
+| `triggers` | 定时配置与多上游汇聚窗口状态 | `record_type`（`CONFIG`/`WINDOW`）多态合表，强制 `tenant_id` 隔离 |
+
+## 宿主接入与 SPI
+
+宿主引入单一根依赖 `org.flow:flow:<version>`，配置 `datasources.flow`、Pulsar 与 Temporal（已装 `paas-temporal` 时自动复用宿主 `WorkflowClient`/`ScheduleClient`/`WorkerFactory` Bean，零 Redis/Redisson 侵入）；按需提供最多 3 个极薄 SPI：
+
+1. `FlowSessionResolver<S, U>`：异步节点执行时按 `(tenantId, actorId, labels)` 还原宿主 Session；
+2. `FlowNodeValidator`（可选）：业务域保存/发布前存在性预校验；
+3. `StorageInterface`（可选，默认 `NoopStorage`）：大对象或文件溢写存储。
+
+## 常用构建与验证命令
+
+使用固定 Gradle Wrapper 9.7.1 与环境 JDK（当前 Java 25）：
+
+```bash
+# 编译、打包与依赖隔离守卫（禁止 hibernate-validator / org.redisson 等违规依赖）
+./gradlew classes jar verifyRuntimeIsolation
+# 重新生成 4 表 jOOQ 对象（自动拉起并清理临时 PG 17 容器）
+bash scripts/generate-jooq.sh
+# 运行隔离门禁验证（自动拉起并清理临时 PG 17 容器）
+bash scripts/verify-flow.sh
+bash scripts/verify-flow.sh --full-regression
+# 离线导出插件 Schema（显式指定外部插件目录，空目录仅导内置插件）
+./gradlew :tooling:exportPluginSchemas -PschemaPlugins=/absolute/path/plugins
+```

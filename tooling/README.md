@@ -25,4 +25,4 @@ Schema 失败时进程失败，不写出部分聚合资源。插件发现/容错
 
 Task 文档/单类型 Schema/图标导出使用 core 的
 [`PluginExportService`](../core/src/main/java/org/flow/core/docs/PluginExportService.java)。
-Flow 完整定义校验使用原生 `FlowService.validate(...)`；迁移管理直接使用 [原生 Java 入口](../docs/harness/java-engine.md)，无需此工具模块。
+Flow 完整定义校验使用原生 `FlowValidationService` / `FlowService.validate(...)`；宿主接入与运行说明见 [README.md](../README.md)，无需此工具模块。
