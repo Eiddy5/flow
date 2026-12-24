@@ -96,8 +96,8 @@ core 及各能力模块的数据库实现直接消费 gen 的 Table、Field、Re
 `<Owner>JdbcTableConfigsFactory` 显式绑定生成表，逐表读取
 `flow.jdbc.tables.<name>.table`，未配置时使用生成表名称；jdbc 不维护中央表名映射。
 生成器在独立 codegen source set 中，普通编译使用已提交代码。12 张表的最终 DDL 位于
-core 的 `src/main/resources/db/postgres/`（`types.sql` 与 `tables.sql`），由业务侧统一建表（或显式调用 `PostgresSchema.initialize()`），jOOQ 生成和测试复用同一套
-脚本。数据库初始化、事务及队列使用具名 flow 数据源。见 [ADR 0137](architecture/decisions/0137-provision-postgres-schema-explicitly.md) 与 [ADR 0142](architecture/decisions/0142-remove-indexer-and-database-log-store.md)。
+core 的 `src/main/resources/db/postgres/tables.sql`（零数据库自定义类型与函数，已按 ADR 0144 移除 `types.sql`），由业务侧统一建表（或显式调用 `PostgresSchema.initialize()`），jOOQ 生成和测试复用同一套
+脚本。数据库初始化、事务及队列使用具名 flow 数据源。见 [ADR 0137](architecture/decisions/0137-provision-postgres-schema-explicitly.md)、[ADR 0142](architecture/decisions/0142-remove-indexer-and-database-log-store.md) 与 [ADR 0144](architecture/decisions/0144-remove-postgres-custom-types-and-functions.md)。
 数据库技术测试使用独立测试库和 schema，不连接业务数据库。
 
 Worker 直接领取 JDBC 队列，在同源 PG 事务中登记归属、确认消息和发布结果，无

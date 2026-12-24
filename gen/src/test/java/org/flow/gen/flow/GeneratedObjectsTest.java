@@ -2,7 +2,6 @@ package org.flow.gen.flow;
 
 import io.micronaut.json.JsonMapper;
 
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.pojos.ExecutionOutputsObject;
 import org.flow.gen.flow.pojos.FlowsObject;
 import org.flow.gen.flow.pojos.QueuesObject;
@@ -166,24 +165,27 @@ class GeneratedObjectsTest {
         assertArrayEquals(payload, (byte[]) task.toMap().get(Tables.TASK_OUTPUTS.VALUE.getName()));
     }
 
+    /**
+     * 校验执行表状态列使用普通字符串类型、时间列统一使用带时区时间戳类型，不依赖数据库自定义枚举。
+     */
     @Test
-    void databaseEnumsRemainTypedAndKeepTheirPostgresqlLiterals() {
+    void executionStateAndTimestampsUsePlainDatabaseTypes() {
         var execution = new ExecutionsRecord();
-        execution.setStateCurrent(StateType.SUCCESS);
+        execution.setStateCurrent("SUCCESS");
+        OffsetDateTime started = OffsetDateTime.parse("2026-10-15T12:34:56.123456Z");
+        execution.setStartDate(started);
 
-        assertEquals(StateType.class, Tables.EXECUTIONS.STATE_CURRENT.getType());
-        assertSame(StateType.SUCCESS, execution.asObject().stateCurrent);
-        for (StateType value : StateType.values()) {
-            assertSame(value, StateType.lookupLiteral(value.getLiteral()));
-            assertEquals("state_type", value.getName());
-        }
+        assertEquals(String.class, Tables.EXECUTIONS.STATE_CURRENT.getType());
+        assertEquals(OffsetDateTime.class, Tables.EXECUTIONS.START_DATE.getType());
+        assertEquals(OffsetDateTime.class, Tables.EXECUTIONS.END_DATE.getType());
+        assertEquals("SUCCESS", execution.asObject().stateCurrent);
+        assertEquals(started, execution.asObject().startDate);
     }
 
     @Test
     void generatedQueriesLeaveSchemaResolutionToTheConnection() {
         assertEquals("", DefaultSchema.DEFAULT_SCHEMA.getName());
         runtimeTables().forEach(table -> assertEquals("", table.getSchema().getName()));
-        assertEquals("", StateType.SUCCESS.getSchema().getName());
 
         String sql = DSL.using(SQLDialect.POSTGRES).select(Tables.FLOWS.KEY).from(Tables.FLOWS).getSQL();
         assertTrue(sql.contains("\"flows\""));

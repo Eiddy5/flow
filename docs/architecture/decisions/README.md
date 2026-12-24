@@ -2,6 +2,7 @@
 
 ## 当前有效决策链概览
 
+- **移除 PostgreSQL 自定义类型与函数**：按 [ADR 0144](0144-remove-postgres-custom-types-and-functions.md)，删除 `types.sql`、`state_type` 枚举及全部自定义数据库函数，保留唯一自包含建表脚本 `core/src/main/resources/db/postgres/tables.sql`；`executions.state_current` 改为 `VARCHAR(32)`（枚举校验收口在 `State.Type`），时间、时长与全文索引列统一为普通列由 `PostgresRepository.persistFields` 写入，全文检索改用 PostgreSQL 内置函数，并清理 `locks` 表无引用死列。
 - **收敛内嵌运行角色与多 Pod/宿主隔离**：按 [ADR 0143](0143-converge-embedded-runtime-and-multi-pod-isolation.md)，修复多 Pod 心跳失活时的 `STANDALONE` 强行复活脑裂隐患、彻底禁止 `FlowContext.shutdown()` 关闭宿主 `ApplicationContext`、移除对宿主全局 Micrometer 的标签与 Binder 侵入；合并 `SystemWorker` 至 `WorkerAgent`（`FlowEngine` 角色收敛为 `Executor`、`Worker`、`Scheduler` 3 类），移除 `ServerType`/`ServerInstance.Type`/`MaintenanceService`/`EditionProvider`、重复配置与零调用方的 `SDK` / 在线 Maven 插件下载器（保留文件预览渲染器与 `flow.url`/`UriProvider`）。
 - **移除 Indexer 与数据库执行日志链路**：按 [ADR 0142](0142-remove-indexer-and-database-log-store.md)，删除 `indexer` 模块、`Indexer` 角色、日志队列、`logs` 表与 `log_level` 枚举、`LogDataStoreInterface`、`ExecutionLogService`、`errorLogs()` 与 `PurgeLogs`，运行日志统一由 `RunContextLogger.ForwardAppender` 与 `Slf4jLogEntryEmitter` 输出至宿主 slf4j；注册子模块收敛为 11 个、核心数据库收敛为 12 张表（角色数已由 ADR 0143 进一步收敛为 3 类）。
 - **零冗余配置内化与默认开箱即用**：按 [ADR 0141](0141-simplify-embedded-configuration-to-flow-datasource.md)，结构性移除 `flow.server-type`、`flow.repository.type`、`flow.queue.type`、`flow.storage.type` 外部配置要求与 `ServerCommandValidator`，统一以 `jdbc` 模块的 `@FlowDatasourceEnabled`（要求 `datasources.flow.url` 存在）激活仓储、队列、运行角色与引擎；内置 `NoopStorage` 兜底（宿主自定义 `StorageInterface` Bean 自动覆盖），新增 `FlowEngineAutoStarter` 随容器启动自动拉起引擎（不自动建表，可配 `flow.engine.auto-start: false` 关闭），`/flow/plugins/**` 路由默认开启（可配 `flow.http.plugins.enabled: false` 关闭）。宿主只需引入 `org.flow:flow` 单包、配好 `datasources.flow` 并由业务侧预建表即可直接使用。
@@ -17,11 +18,13 @@
 
 ## 文档定位
 
-本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0143`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../../archive/kestra-migration/kestra-source-backup.md)中查阅。
+本目录记录当前原生 Flow 引擎已经作出的具体架构、模块、持久化和运行协议决策（`ADR 0114`–`ADR 0144`）。替换前的旧自研 Flow 引擎决策记录（`ADR 0001`–`ADR 0113` 及早期设计稿）已随旧工程清理，如需追溯可在[旧工程完整备份](../../archive/kestra-migration/kestra-source-backup.md)中查阅。
 
 阅读同一主题时按 ADR 编号和正文中的修订关系确定当前生效决策；较新的 Accepted ADR 可以修订较早决策的局部条款。目录位置和当前文件落位以 [`../../project-structure.md`](../../project-structure.md) 为准。
 
-## 原生引擎架构决策列表（ADR 0114–0143）
+## 原生引擎架构决策列表（ADR 0114–0144）
+
+- [ADR 0144](0144-remove-postgres-custom-types-and-functions.md)：**Accepted**，移除 `types.sql`、`state_type` 数据库枚举及全部自定义 PostgreSQL 函数，`tables.sql` 收敛为唯一自包含建表基线；状态列改为 `VARCHAR(32)`、时间/时长/全文索引列改为普通列由 Java 仓储写入，全文检索改用 PostgreSQL 内置函数，并删除 `locks` 无引用死列（修订 ADR 0127、0137、0142 部分条款）。
 
 - [ADR 0143](0143-converge-embedded-runtime-and-multi-pod-isolation.md)：**Accepted**，移除 `STANDALONE` 心跳强行复活脑裂分支、禁止 `FlowContext.shutdown()` 关闭宿主容器、移除全局监控侵入，合并 `SystemWorker` 至 `WorkerAgent`（角色收敛为 3 类），并清理 `ServerType`/`ServerInstance.Type`/`MaintenanceService`/`EditionProvider`、重复配置、`SDK` 与在线 Maven 插件下载器（修订 ADR 0141、0142 部分条款）。
 

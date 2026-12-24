@@ -4,8 +4,6 @@
 package org.flow.gen.flow.records;
 
 
-import java.time.OffsetDateTime;
-
 import org.flow.gen.flow.pojos.LocksObject;
 import org.flow.gen.flow.tables.LocksTable;
 import org.jooq.JSONB;
@@ -91,34 +89,6 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
         return (String) get(4);
     }
 
-    /**
-     * Setter for <code>locks.tenant_id</code>.
-     */
-    public void setTenantId(String value) {
-        set(5, value);
-    }
-
-    /**
-     * Getter for <code>locks.tenant_id</code>.
-     */
-    public String getTenantId() {
-        return (String) get(5);
-    }
-
-    /**
-     * Setter for <code>locks.locked_until</code>.
-     */
-    public void setLockedUntil(OffsetDateTime value) {
-        set(6, value);
-    }
-
-    /**
-     * Getter for <code>locks.locked_until</code>.
-     */
-    public OffsetDateTime getLockedUntil() {
-        return (OffsetDateTime) get(6);
-    }
-
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -142,7 +112,7 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
     /**
      * Create a detached, initialised LocksRecord
      */
-    public LocksRecord(String key, JSONB value, String category, String id, String owner, String tenantId, OffsetDateTime lockedUntil) {
+    public LocksRecord(String key, JSONB value, String category, String id, String owner) {
         super(LocksTable.LOCKS);
 
         setKey(key);
@@ -150,8 +120,6 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
         setCategory(category);
         setId(id);
         setOwner(owner);
-        setTenantId(tenantId);
-        setLockedUntil(lockedUntil);
     }
 
 
@@ -168,8 +136,6 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
             setCategory(value.category);
             setId(value.id);
             setOwner(value.owner);
-            setTenantId(value.tenantId);
-            setLockedUntil(value.lockedUntil);
         }
     }
 
@@ -180,8 +146,6 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
         object.category = getCategory();
         object.id = getId();
         object.owner = getOwner();
-        object.tenantId = getTenantId();
-        object.lockedUntil = getLockedUntil();
         return object;
     }
 
@@ -197,8 +161,6 @@ public class LocksRecord extends UpdatableRecordImpl<LocksRecord> {
         pojo.category = getCategory();
         pojo.id = getId();
         pojo.owner = getOwner();
-        pojo.tenantId = getTenantId();
-        pojo.lockedUntil = getLockedUntil();
         return pojo;
     }
 }

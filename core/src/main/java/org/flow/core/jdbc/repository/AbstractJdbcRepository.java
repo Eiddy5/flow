@@ -466,9 +466,15 @@ public abstract class AbstractJdbcRepository {
         return defaultHandlers(QueryFilter.Field.DETAILS, value, operation);
     }
 
+    /**
+     * 构造执行状态集合过滤条件，将领域枚举名称绑定到生成的 {@code state_current} 字符串列。
+     *
+     * @param state 允许匹配的执行状态列表；不能为 {@code null}
+     * @return 对应的 jOOQ {@code IN} 查询条件
+     */
     protected Condition statesFilter(List<State.Type> state) {
         return table().field(Tables.EXECUTIONS.STATE_CURRENT)
-            .in(state.stream().map(item -> org.flow.gen.flow.enums.StateType.valueOf(item.name())).toList());
+            .in(state.stream().map(Enum::name).toList());
     }
 
     private Condition handleQuery(Object value, QueryFilter.Op operation) {

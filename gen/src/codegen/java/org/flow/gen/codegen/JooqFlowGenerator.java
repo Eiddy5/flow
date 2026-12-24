@@ -30,7 +30,6 @@ public class JooqFlowGenerator {
     private static final String SCHEMA_OPTION = "schema";
     private static final String INCLUDED_TABLES = "queues|flows|executions|triggers|multipleconditions|"
         + "executordelayed|settings|service_instance|worker_job_running|locks|task_outputs|execution_outputs";
-    private static final String INCLUDED_OBJECTS = INCLUDED_TABLES + "|state_type";
 
     /**
      * Generate only the Flow package using FLOW_GEN_* values, overridden by named arguments.
@@ -106,7 +105,7 @@ public class JooqFlowGenerator {
                     .withName("org.jooq.meta.postgres.PostgresDatabase")
                     .withInputSchema(schema)
                     .withOutputSchemaToDefault(true)
-                    .withIncludes(INCLUDED_OBJECTS)
+                    .withIncludes(INCLUDED_TABLES)
                     .withIncludeRoutines(false)
                     .withIncludePackages(false)
                     .withIncludeSystemTables(false)

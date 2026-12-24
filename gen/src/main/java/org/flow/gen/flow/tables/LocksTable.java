@@ -4,7 +4,6 @@
 package org.flow.gen.flow.tables;
 
 
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -79,16 +78,6 @@ public class LocksTable extends TableImpl<LocksRecord> {
      * The column <code>locks.owner</code>.
      */
     public final TableField<LocksRecord, String> OWNER = createField(DSL.name("owner"), SQLDataType.VARCHAR(150).nullable(false), this, "");
-
-    /**
-     * The column <code>locks.tenant_id</code>.
-     */
-    public final TableField<LocksRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(150), this, "");
-
-    /**
-     * The column <code>locks.locked_until</code>.
-     */
-    public final TableField<LocksRecord, OffsetDateTime> LOCKED_UNTIL = createField(DSL.name("locked_until"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
 
     private LocksTable(Name alias, Table<LocksRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

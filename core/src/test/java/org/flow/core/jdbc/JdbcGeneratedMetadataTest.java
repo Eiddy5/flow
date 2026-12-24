@@ -2,7 +2,6 @@ package org.flow.core.jdbc;
 
 import org.flow.jdbc.JdbcTableConfig;
 
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,6 @@ import org.flow.core.models.executions.Execution;
 import org.flow.core.models.executions.TaskOutput;
 import org.flow.core.repositories.ArrayListTotal;
 import org.flow.gen.flow.Tables;
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.tables.ExecutionsTable;
 
 import io.micronaut.data.model.Pageable;
@@ -81,25 +79,25 @@ class JdbcGeneratedMetadataTest {
         var queues = new TestJdbcRepository<>(new JdbcTableConfig("queues", Object.class, Tables.QUEUES)).getTable(Tables.QUEUES);
         var outputs = new TestJdbcRepository<>(new JdbcTableConfig("taskoutputs", TaskOutput.class, Tables.TASK_OUTPUTS)).getTable(Tables.TASK_OUTPUTS);
 
-        assertThat(executions.STATE_CURRENT.getType()).isEqualTo(StateType.class);
+        assertThat(executions.STATE_CURRENT.getType()).isEqualTo(String.class);
         assertThat(executions.VALUE.getType()).isEqualTo(JSONB.class);
-        assertThat(executions.START_DATE.getType()).isEqualTo(LocalDateTime.class);
+        assertThat(executions.START_DATE.getType()).isEqualTo(OffsetDateTime.class);
         assertThat(queues.CREATED.getType()).isEqualTo(OffsetDateTime.class);
         assertThat(queues.OFFSET.getType()).isEqualTo(Integer.class);
         assertThat(outputs.VALUE.getType()).isEqualTo(byte[].class);
     }
 
-    /** 验证生成记录正确承载 JSONB、枚举、二进制和时间值。 */
+    /** 验证生成记录正确承载 JSONB、状态字符串、二进制和时间值。 */
     @Test
-    void generatedRecordsReadJsonEnumsBinaryValuesAndTimestampValues() {
+    void generatedRecordsReadJsonStatesBinaryValuesAndTimestampValues() {
         var context = DSL.using(SQLDialect.POSTGRES);
         var executionTable = new TestJdbcRepository<>(new JdbcTableConfig("executions", Execution.class, Tables.EXECUTIONS)).getTable(Tables.EXECUTIONS);
         var execution = context.newRecord(executionTable);
         execution.set(executionTable.VALUE, JSONB.valueOf("{\"id\":\"execution-id\"}"));
-        execution.set(executionTable.STATE_CURRENT, StateType.SUCCESS);
+        execution.set(executionTable.STATE_CURRENT, "SUCCESS");
 
         assertThat(execution.get(executionTable.VALUE).data()).isEqualTo("{\"id\":\"execution-id\"}");
-        assertThat(execution.get(executionTable.STATE_CURRENT)).isSameAs(StateType.SUCCESS);
+        assertThat(execution.get(executionTable.STATE_CURRENT)).isEqualTo("SUCCESS");
 
         var outputTable = new TestJdbcRepository<>(new JdbcTableConfig("taskoutputs", TaskOutput.class, Tables.TASK_OUTPUTS)).getTable(Tables.TASK_OUTPUTS);
         var output = context.newRecord(outputTable);

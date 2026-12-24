@@ -52,7 +52,6 @@ public class PostgresSchema {
                     statement.execute("CREATE SCHEMA IF NOT EXISTS " + schemaIdentifier);
                 }
                 statement.execute("SET LOCAL search_path TO " + schemaIdentifier);
-                statement.execute(readSql("types.sql"));
                 statement.execute(readSql("tables.sql"));
                 connection.commit();
             } catch (IOException | SQLException | RuntimeException e) {

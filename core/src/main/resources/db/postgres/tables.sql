@@ -1,4 +1,4 @@
--- Flow runtime tables. Apply types.sql before this file.
+-- Flow PostgreSQL runtime tables. Self-contained DDL without custom types or functions.
 
 /* ----------------------- flows ----------------------- */
 CREATE TABLE IF NOT EXISTS flows (
@@ -7,9 +7,7 @@ CREATE TABLE IF NOT EXISTS flows (
     deleted BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'deleted' AS BOOL)) STORED,
     id VARCHAR(100) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
     revision INT NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'revision' AS INT)) STORED,
-    fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value->>'id' AS VARCHAR))
-    ) STORED,
+    fulltext TSVECTOR,
     source_code TEXT NOT NULL,
     tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     updated VARCHAR(250) GENERATED ALWAYS AS (value ->> 'updated') STORED,
@@ -19,7 +17,9 @@ CREATE TABLE IF NOT EXISTS flows (
 
 CREATE INDEX IF NOT EXISTS flows_tenant__id__revision ON flows (deleted, tenant_id, id, revision);
 CREATE INDEX IF NOT EXISTS flows_fulltext ON flows USING GIN (fulltext);
-CREATE INDEX IF NOT EXISTS flows_source_code ON flows USING GIN (FULLTEXT_INDEX(source_code));
+CREATE INDEX IF NOT EXISTS flows_source_code ON flows USING GIN (
+    to_tsvector('simple', regexp_replace(source_code, '[^a-zA-Z0-9]+', ' ', 'g'))
+);
 CREATE INDEX IF NOT EXISTS flows_labels ON flows USING GIN ((value -> 'labels'));
 CREATE INDEX IF NOT EXISTS flows_draft ON flows (deleted, draft, tenant_id, id, revision);
 
@@ -31,13 +31,10 @@ CREATE TABLE IF NOT EXISTS executions (
     deleted BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'deleted' AS bool)) STORED,
     id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
-    state_current state_type NOT NULL GENERATED ALWAYS AS (STATE_FROMTEXT(value #>> '{state, current}')) STORED,
-    start_date TIMESTAMP NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value #>> '{state, startDate}')) STORED,
-    end_date TIMESTAMP GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value #>> '{state, endDate}')) STORED,
-    fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value ->> 'flowId' AS varchar)) ||
-        FULLTEXT_INDEX(CAST(value ->> 'id' AS varchar))
-    ) STORED,
+    state_current VARCHAR(32) NOT NULL GENERATED ALWAYS AS (value #>> '{state, current}') STORED,
+    start_date TIMESTAMPTZ NOT NULL,
+    end_date TIMESTAMPTZ,
+    fulltext TSVECTOR,
     tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     trigger_execution_id VARCHAR(150) GENERATED ALWAYS AS (value #>> '{trigger, variables, executionId}') STORED,
     kind VARCHAR(32) GENERATED ALWAYS AS (value ->> 'kind') STORED,
@@ -45,7 +42,7 @@ CREATE TABLE IF NOT EXISTS executions (
     parent_id VARCHAR(100) GENERATED ALWAYS AS (value #>> '{parentId}') STORED,
     loop_run_index INT GENERATED ALWAYS AS ((value #>> '{loopRun,index}')::INT) STORED,
     loop_run_task_id VARCHAR(256) GENERATED ALWAYS AS (value #>> '{loopRun,taskId}') STORED,
-    state_duration BIGINT GENERATED ALWAYS AS ((ROUND(EXTRACT(EPOCH FROM PARSE_ISO8601_DURATION(value #>> '{state, duration}')) * 1000))::bigint) STORED
+    state_duration BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS executions_state_current ON executions (deleted, tenant_id, state_current);
@@ -67,19 +64,15 @@ CREATE TABLE IF NOT EXISTS triggers (
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
     trigger_id VARCHAR(256) NOT NULL GENERATED ALWAYS AS (value ->> 'triggerId') STORED,
     execution_id VARCHAR(150) GENERATED ALWAYS AS (value ->> 'executionId') STORED,
-    fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value ->> 'flowId' AS varchar)) ||
-        FULLTEXT_INDEX(CAST(value ->> 'triggerId' AS varchar)) ||
-        FULLTEXT_INDEX(COALESCE(CAST(value ->> 'executionId' AS varchar), ''))
-    ) STORED,
+    fulltext TSVECTOR,
     tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     worker_id VARCHAR(250) GENERATED ALWAYS AS (value ->> 'workerId') STORED,
     disabled BOOL NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'disabled' AS BOOL)) STORED,
     vnode INTEGER GENERATED ALWAYS AS (CAST(value ->> 'vnode' AS INTEGER)) STORED,
     locked BOOLEAN GENERATED ALWAYS AS (CAST(value ->> 'locked' AS BOOLEAN)) STORED,
     next_evaluation_epoch BIGINT GENERATED ALWAYS AS (CAST(value ->> 'nextEvaluationEpoch' AS BIGINT)) STORED,
-    next_evaluation_date TIMESTAMPTZ GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'nextEvaluationDate')) STORED,
-    last_triggered_date TIMESTAMPTZ GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'lastTriggeredDate')) STORED,
+    next_evaluation_date TIMESTAMPTZ,
+    last_triggered_date TIMESTAMPTZ,
     type VARCHAR(250) GENERATED ALWAYS AS (value ->> 'type') STORED,
     source_disabled BOOLEAN NOT NULL GENERATED ALWAYS AS (COALESCE(CAST(value ->> 'sourceDisabled' AS BOOLEAN), FALSE)) STORED
 );
@@ -97,8 +90,8 @@ CREATE TABLE IF NOT EXISTS multipleconditions (
     value JSONB NOT NULL,
     flow_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'flowId') STORED,
     condition_id VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'conditionId') STORED,
-    start_date TIMESTAMPTZ NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'start')) STORED,
-    end_date TIMESTAMPTZ NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'end')) STORED,
+    start_date TIMESTAMPTZ NOT NULL,
+    end_date TIMESTAMPTZ NOT NULL,
     tenant_id VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'tenantId') STORED
 );
 
@@ -110,7 +103,7 @@ CREATE INDEX IF NOT EXISTS multipleconditions_start_date__end_date ON multipleco
 CREATE TABLE IF NOT EXISTS executordelayed (
     key VARCHAR(250) NOT NULL PRIMARY KEY,
     value JSONB NOT NULL,
-    date TIMESTAMPTZ NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'date')) STORED
+    date TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS executordelayed_date ON executordelayed (date);
@@ -130,14 +123,9 @@ CREATE TABLE IF NOT EXISTS service_instance (
     service_id      VARCHAR(36)  NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
     service_type    VARCHAR(36)  NOT NULL GENERATED ALWAYS AS (value ->> 'type') STORED,
     state           VARCHAR(36)  NOT NULL GENERATED ALWAYS AS (value ->> 'state') STORED,
-    created_at      TIMESTAMPTZ  NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'createdAt')) STORED,
-    updated_at      TIMESTAMPTZ  NOT NULL GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'updatedAt')) STORED,
-    fulltext TSVECTOR GENERATED ALWAYS AS (
-        FULLTEXT_INDEX(CAST(value ->> 'id' AS varchar)) ||
-        FULLTEXT_INDEX(CAST(value ->> 'type' AS varchar)) ||
-        FULLTEXT_INDEX(COALESCE(CAST(value -> 'server' ->> 'hostname' AS varchar), '')) ||
-        FULLTEXT_INDEX(COALESCE(CAST(value -> 'server' ->> 'version' AS varchar), ''))
-    ) STORED
+    created_at      TIMESTAMPTZ  NOT NULL,
+    updated_at      TIMESTAMPTZ  NOT NULL,
+    fulltext        TSVECTOR
 );
 
 CREATE INDEX IF NOT EXISTS ix_service_instance_state ON service_instance (state);
@@ -160,9 +148,7 @@ CREATE TABLE IF NOT EXISTS locks (
     value        JSONB        NOT NULL,
     category     VARCHAR(250) NOT NULL GENERATED ALWAYS AS (value ->> 'category') STORED,
     id           VARCHAR(500) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
-    owner        VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'owner') STORED,
-    tenant_id    VARCHAR(150) GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
-    locked_until TIMESTAMPTZ GENERATED ALWAYS AS (PARSE_ISO8601_DATETIME(value ->> 'lockedUntil')) STORED
+    owner        VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'owner') STORED
 );
 
 CREATE INDEX IF NOT EXISTS locks__catefory_id ON locks (category, id);

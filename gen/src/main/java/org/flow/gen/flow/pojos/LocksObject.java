@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.data.annotation.Transient;
 
 import java.io.Serializable;
-import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 
 import org.flow.gen.flow.Tables;
@@ -32,8 +31,6 @@ public class LocksObject extends JooqPojo implements Serializable {
     public String category;
     public String id;
     public String owner;
-    public String tenantId;
-    public OffsetDateTime lockedUntil;
 
     public LocksObject() {}
 
@@ -43,8 +40,6 @@ public class LocksObject extends JooqPojo implements Serializable {
         this.category = value.category;
         this.id = value.id;
         this.owner = value.owner;
-        this.tenantId = value.tenantId;
-        this.lockedUntil = value.lockedUntil;
     }
 
     public LocksObject(
@@ -52,17 +47,13 @@ public class LocksObject extends JooqPojo implements Serializable {
         JSONB value,
         String category,
         String id,
-        String owner,
-        String tenantId,
-        OffsetDateTime lockedUntil
+        String owner
     ) {
         this.key = key;
         this.value = value;
         this.category = category;
         this.id = id;
         this.owner = owner;
-        this.tenantId = tenantId;
-        this.lockedUntil = lockedUntil;
     }
 
     /**
@@ -135,34 +126,6 @@ public class LocksObject extends JooqPojo implements Serializable {
         this.owner = owner;
     }
 
-    /**
-     * Getter for <code>locks.tenant_id</code>.
-     */
-    public String getTenantId() {
-        return this.tenantId;
-    }
-
-    /**
-     * Setter for <code>locks.tenant_id</code>.
-     */
-    public void setTenantId(String tenantId) {
-        this.tenantId = tenantId;
-    }
-
-    /**
-     * Getter for <code>locks.locked_until</code>.
-     */
-    public OffsetDateTime getLockedUntil() {
-        return this.lockedUntil;
-    }
-
-    /**
-     * Setter for <code>locks.locked_until</code>.
-     */
-    public void setLockedUntil(OffsetDateTime lockedUntil) {
-        this.lockedUntil = lockedUntil;
-    }
-
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
@@ -202,18 +165,6 @@ public class LocksObject extends JooqPojo implements Serializable {
         }
         else if (!this.owner.equals(other.owner))
             return false;
-        if (this.tenantId == null) {
-            if (other.tenantId != null)
-                return false;
-        }
-        else if (!this.tenantId.equals(other.tenantId))
-            return false;
-        if (this.lockedUntil == null) {
-            if (other.lockedUntil != null)
-                return false;
-        }
-        else if (!this.lockedUntil.equals(other.lockedUntil))
-            return false;
         return true;
     }
 
@@ -226,8 +177,6 @@ public class LocksObject extends JooqPojo implements Serializable {
         result = prime * result + ((this.category == null) ? 0 : this.category.hashCode());
         result = prime * result + ((this.id == null) ? 0 : this.id.hashCode());
         result = prime * result + ((this.owner == null) ? 0 : this.owner.hashCode());
-        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
-        result = prime * result + ((this.lockedUntil == null) ? 0 : this.lockedUntil.hashCode());
         return result;
     }
 
@@ -258,8 +207,6 @@ public class LocksObject extends JooqPojo implements Serializable {
         map.put("category", category);
         map.put("id", id);
         map.put("owner", owner);
-        map.put("tenant_id", tenantId);
-        map.put("locked_until", lockedUntil);
         return map;
     }
 

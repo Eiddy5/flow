@@ -108,10 +108,10 @@ flow:
         retention: ${FLOW_SERVER_PURGE_RETENTION:P30D}
 ```
 
-数据库表结构由业务侧在应用启动前统一执行 [PostgreSQL 基线](../../core/src/main/resources/db/postgres)
-下的 SQL 创建（Flow 运行时不自动建表；如确需代码侧建表，仍可显式调用 `PostgresSchema.initialize()`）。
-空 schema 建出 12 张表（`types.sql` 与 `tables.sql`，已移除 `logs` 表），同一基线重复执行会保留已有运行数据。需要从旧结构切换时，由业务侧选择一个空 schema。
-设计见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)、[ADR 0141](../architecture/decisions/0141-simplify-embedded-configuration-to-flow-datasource.md) 与 [ADR 0142](../architecture/decisions/0142-remove-indexer-and-database-log-store.md)。
+数据库表结构由业务侧在应用启动前统一执行 [PostgreSQL 建表基线](../../core/src/main/resources/db/postgres/tables.sql)
+创建（Flow 运行时不自动建表；如确需代码侧建表，仍可显式调用 `PostgresSchema.initialize()`）。
+空 schema 建出 12 张表（单一自包含 `tables.sql`，无自定义数据库类型或函数，已移除 `types.sql` 与 `logs` 表），同一基线重复执行会保留已有运行数据。需要从旧结构切换时，由业务侧选择一个空 schema。
+设计见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)、[ADR 0141](../architecture/decisions/0141-simplify-embedded-configuration-to-flow-datasource.md)、[ADR 0142](../architecture/decisions/0142-remove-indexer-and-database-log-store.md) 与 [ADR 0144](../architecture/decisions/0144-remove-postgres-custom-types-and-functions.md)。
 
 当配置了 `datasources.flow.url` 时，仓储、队列、`FlowEngine` 与 `FlowEngineAutoStarter` 会自动装配，
 并在容器 `StartupEvent` 后自动拉起运行角色；未配置 `datasources.flow.url` 的轻量容器不会触发数据库和引擎装配。

@@ -4,7 +4,7 @@
 package org.flow.gen.flow.tables;
 
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -12,7 +12,6 @@ import java.util.List;
 import org.flow.gen.flow.DefaultSchema;
 import org.flow.gen.flow.Indexes;
 import org.flow.gen.flow.Keys;
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.records.ExecutionsRecord;
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -85,17 +84,17 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
     /**
      * The column <code>executions.state_current</code>.
      */
-    public final TableField<ExecutionsRecord, StateType> STATE_CURRENT = createField(DSL.name("state_current"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(StateType.class), this, "");
+    public final TableField<ExecutionsRecord, String> STATE_CURRENT = createField(DSL.name("state_current"), SQLDataType.VARCHAR(32).nullable(false), this, "");
 
     /**
      * The column <code>executions.start_date</code>.
      */
-    public final TableField<ExecutionsRecord, LocalDateTime> START_DATE = createField(DSL.name("start_date"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "");
+    public final TableField<ExecutionsRecord, OffsetDateTime> START_DATE = createField(DSL.name("start_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
     /**
      * The column <code>executions.end_date</code>.
      */
-    public final TableField<ExecutionsRecord, LocalDateTime> END_DATE = createField(DSL.name("end_date"), SQLDataType.LOCALDATETIME(6), this, "");
+    public final TableField<ExecutionsRecord, OffsetDateTime> END_DATE = createField(DSL.name("end_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
 
     /**
      * @deprecated Unknown data type. If this is a qualified, user-defined type,

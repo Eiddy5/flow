@@ -12,7 +12,6 @@ import org.jooq.Record;
 import org.jooq.impl.DSL;
 
 import org.flow.gen.flow.Tables;
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.tables.ExecutionsTable;
 import org.flow.core.events.CrudEvent;
 import org.flow.core.models.QueryFilter;
@@ -134,9 +133,15 @@ public abstract class AbstractJdbcExecutionRepository extends AbstractJdbcCrudRe
 
     abstract public Condition findLabelCondition(Either<Map<?, ?>, String> value, QueryFilter.Op operation);
 
+    /**
+     * 构造执行状态集合过滤条件，将领域枚举名称绑定到执行表的 {@code state_current} 字符串列。
+     *
+     * @param state 允许匹配的执行状态列表；不能为 {@code null}
+     * @return 对应的 jOOQ {@code IN} 查询条件
+     */
     protected Condition statesFilter(List<State.Type> state) {
         return table().STATE_CURRENT
-            .in(state.stream().map(value -> StateType.valueOf(value.name())).toList());
+            .in(state.stream().map(Enum::name).toList());
     }
 
     @Override

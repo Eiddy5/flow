@@ -48,7 +48,7 @@ public abstract class PostgresFlowRepositoryService {
     }
 
     /**
-     * 使用当前流程表的源码生成字段构造全文查询。
+     * 使用当前流程表的源码字段与 PostgreSQL 内置全文表达式构造筛选，命中 {@code flows_source_code} GIN 索引。
      *
      * @param jdbcRepository 当前流程仓储，提供实际配置的表
      * @param query 全文查询文字
@@ -56,7 +56,9 @@ public abstract class PostgresFlowRepositoryService {
      */
     public static Condition findSourceCodeCondition(AbstractJdbcRepository<? extends FlowInterface> jdbcRepository, String query) {
         return jdbcRepository.fullTextCondition(
-            List.of(DSL.field("FULLTEXT_INDEX({0})", Object.class, jdbcRepository.getTable(FLOWS).SOURCE_CODE)), query
+            List.of(DSL.field("to_tsvector('simple', regexp_replace({0}, '[^a-zA-Z0-9]+', ' ', 'g'))",
+                Object.class, jdbcRepository.getTable(FLOWS).SOURCE_CODE)),
+            query
         );
     }
 

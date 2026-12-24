@@ -9,11 +9,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.data.annotation.Transient;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 
 import org.flow.gen.flow.Tables;
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.records.ExecutionsRecord;
 import org.flow.gen.flow.tables.ExecutionsTable;
 import org.jooq.JSONB;
@@ -33,9 +32,9 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     public Boolean deleted;
     public String id;
     public String flowId;
-    public StateType stateCurrent;
-    public LocalDateTime startDate;
-    public LocalDateTime endDate;
+    public String stateCurrent;
+    public OffsetDateTime startDate;
+    public OffsetDateTime endDate;
     public Object fulltext;
     public String tenantId;
     public String triggerExecutionId;
@@ -74,9 +73,9 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         Boolean deleted,
         String id,
         String flowId,
-        StateType stateCurrent,
-        LocalDateTime startDate,
-        LocalDateTime endDate,
+        String stateCurrent,
+        OffsetDateTime startDate,
+        OffsetDateTime endDate,
         Object fulltext,
         String tenantId,
         String triggerExecutionId,
@@ -179,42 +178,42 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     /**
      * Getter for <code>executions.state_current</code>.
      */
-    public StateType getStateCurrent() {
+    public String getStateCurrent() {
         return this.stateCurrent;
     }
 
     /**
      * Setter for <code>executions.state_current</code>.
      */
-    public void setStateCurrent(StateType stateCurrent) {
+    public void setStateCurrent(String stateCurrent) {
         this.stateCurrent = stateCurrent;
     }
 
     /**
      * Getter for <code>executions.start_date</code>.
      */
-    public LocalDateTime getStartDate() {
+    public OffsetDateTime getStartDate() {
         return this.startDate;
     }
 
     /**
      * Setter for <code>executions.start_date</code>.
      */
-    public void setStartDate(LocalDateTime startDate) {
+    public void setStartDate(OffsetDateTime startDate) {
         this.startDate = startDate;
     }
 
     /**
      * Getter for <code>executions.end_date</code>.
      */
-    public LocalDateTime getEndDate() {
+    public OffsetDateTime getEndDate() {
         return this.endDate;
     }
 
     /**
      * Setter for <code>executions.end_date</code>.
      */
-    public void setEndDate(LocalDateTime endDate) {
+    public void setEndDate(OffsetDateTime endDate) {
         this.endDate = endDate;
     }
 

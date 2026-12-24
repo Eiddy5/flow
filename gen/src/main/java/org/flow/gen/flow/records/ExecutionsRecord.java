@@ -4,9 +4,8 @@
 package org.flow.gen.flow.records;
 
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.pojos.ExecutionsObject;
 import org.flow.gen.flow.tables.ExecutionsTable;
 import org.jooq.JSONB;
@@ -95,43 +94,43 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     /**
      * Setter for <code>executions.state_current</code>.
      */
-    public void setStateCurrent(StateType value) {
+    public void setStateCurrent(String value) {
         set(5, value);
     }
 
     /**
      * Getter for <code>executions.state_current</code>.
      */
-    public StateType getStateCurrent() {
-        return (StateType) get(5);
+    public String getStateCurrent() {
+        return (String) get(5);
     }
 
     /**
      * Setter for <code>executions.start_date</code>.
      */
-    public void setStartDate(LocalDateTime value) {
+    public void setStartDate(OffsetDateTime value) {
         set(6, value);
     }
 
     /**
      * Getter for <code>executions.start_date</code>.
      */
-    public LocalDateTime getStartDate() {
-        return (LocalDateTime) get(6);
+    public OffsetDateTime getStartDate() {
+        return (OffsetDateTime) get(6);
     }
 
     /**
      * Setter for <code>executions.end_date</code>.
      */
-    public void setEndDate(LocalDateTime value) {
+    public void setEndDate(OffsetDateTime value) {
         set(7, value);
     }
 
     /**
      * Getter for <code>executions.end_date</code>.
      */
-    public LocalDateTime getEndDate() {
-        return (LocalDateTime) get(7);
+    public OffsetDateTime getEndDate() {
+        return (OffsetDateTime) get(7);
     }
 
     /**
@@ -295,7 +294,7 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     /**
      * Create a detached, initialised ExecutionsRecord
      */
-    public ExecutionsRecord(String key, JSONB value, Boolean deleted, String id, String flowId, StateType stateCurrent, LocalDateTime startDate, LocalDateTime endDate, Object fulltext, String tenantId, String triggerExecutionId, String kind, String triggerId, String parentId, Integer loopRunIndex, String loopRunTaskId, Long stateDuration) {
+    public ExecutionsRecord(String key, JSONB value, Boolean deleted, String id, String flowId, String stateCurrent, OffsetDateTime startDate, OffsetDateTime endDate, Object fulltext, String tenantId, String triggerExecutionId, String kind, String triggerId, String parentId, Integer loopRunIndex, String loopRunTaskId, Long stateDuration) {
         super(ExecutionsTable.EXECUTIONS);
 
         setKey(key);

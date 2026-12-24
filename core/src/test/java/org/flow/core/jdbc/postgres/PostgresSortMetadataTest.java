@@ -60,8 +60,14 @@ class PostgresSortMetadataTest {
                     PostgresFlowRepositoryService.findCondition(repository, null, Map.of("group", "a-first"))))
                     .isEqualTo(1);
                 assertThat(context.fetchCount(table,
+                    PostgresFlowRepositoryService.findCondition(repository, "first", null)))
+                    .isEqualTo(1);
+                assertThat(context.fetchCount(table,
                     PostgresFlowRepositoryService.findSourceCodeCondition(repository, "sourceword")))
                     .isEqualTo(2);
+                assertThat(context.fetchCount(table,
+                    PostgresFlowRepositoryService.findSourceCodeCondition(repository, "a_first")))
+                    .isEqualTo(1);
                 var alias = table.as("current_flow");
                 assertThat(context.fetchCount(alias,
                     PostgresFlowRepositoryService.findCondition(alias.VALUE, Map.of("group", "a-first"), QueryFilter.Op.EQUALS)))

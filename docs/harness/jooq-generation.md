@@ -2,8 +2,8 @@
 
 依据 [ADR 0127](../architecture/decisions/0127-use-generated-database-objects.md)，gen 使用 CSES
 同款内部 `ExtJavaGenerator`、`ExtJavaGeneratorStrategy` 和 `JooqPojo`。生成代码
-统一位于 `gen/src/main/java/org/flow/gen/flow/`，包括 13 张运行表的 Table、Field、
-Record、POJO，以及枚举、主键和索引。数据库底层归 jdbc，各能力在自身模块直接使用
+统一位于 `gen/src/main/java/org/flow/gen/flow/`，包括 12 张运行表的 Table、Field、
+Record、POJO，以及主键和索引（无数据库自定义枚举，见 [ADR 0144](../architecture/decisions/0144-remove-postgres-custom-types-and-functions.md)）。数据库底层归 jdbc，各能力在自身模块直接使用
 生成表和字段。建表基线见 [ADR 0137](../architecture/decisions/0137-provision-postgres-schema-explicitly.md)。
 
 ## CSES 参照方式
@@ -36,8 +36,8 @@ schema，并使用随机本地端口。它不读取业务连接，退出时清�
 在 `build/gen-validation/run.*/`，包括 Schema、生成器和 PostgreSQL 日志；清理错误
 直接输出到终端，即使构建日志目录被删除也会尝试清理容器。
 
-脚本在同一事务内执行 core 的 `src/main/resources/db/postgres/` 中的两份文件。
-`types.sql` 创建原生类型与查询表达式，`tables.sql` 创建十二张运行表（`logs` 表已按 ADR 0142 移除）。宿主初始化和生成器共用这些文件。修改基线后重新生成并检查差异。
+脚本在同一事务内执行 core 的 `src/main/resources/db/postgres/tables.sql`。
+`tables.sql` 为单一自包含建表基线，创建十二张运行表（无自定义数据库类型或函数，已按 ADR 0142 移除 `logs` 表，按 ADR 0144 移除 `types.sql` 与 `state_type`）。宿主初始化和生成器共用该文件。修改基线后重新生成并检查差异。
 
 Gradle 参数可透传给生成命令，例如已缓存依赖时：
 

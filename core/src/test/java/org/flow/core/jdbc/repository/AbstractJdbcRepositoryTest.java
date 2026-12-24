@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.flow.core.exceptions.InvalidQueryFiltersException;
 import org.flow.core.models.QueryFilter;
 import org.flow.gen.flow.Tables;
-import org.flow.gen.flow.enums.StateType;
 import org.flow.gen.flow.tables.ExecutionsTable;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,10 +76,15 @@ class AbstractJdbcRepositoryTest extends AbstractJdbcRepository {
             .isEqualTo(configuredTable.FLOW_ID.eq("team"));
     }
 
+    /**
+     * 校验状态过滤条件在代码侧按领域枚举校验后以字符串名称绑定到 {@code state_current} 列。
+     */
     @Test
-    void shouldBindStateUsingGeneratedEnum() {
+    void shouldBindStateUsingValidatedEnumName() {
         assertThat(getConditionOnField(QueryFilter.Field.STATE, "SUCCESS", QueryFilter.Op.EQUALS, null))
-            .isEqualTo(Tables.EXECUTIONS.STATE_CURRENT.in(StateType.SUCCESS));
+            .isEqualTo(Tables.EXECUTIONS.STATE_CURRENT.in("SUCCESS"));
+        assertThatThrownBy(() -> getConditionOnField(QueryFilter.Field.STATE, "NOT_A_STATE", QueryFilter.Op.EQUALS, null))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
