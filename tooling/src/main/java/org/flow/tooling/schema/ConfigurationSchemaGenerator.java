@@ -34,26 +34,28 @@ import org.flow.core.plugins.RegisteredPlugin;
 
 import io.micronaut.context.annotation.ConfigurationProperties;
 import io.micronaut.context.annotation.EachProperty;
+import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.core.io.service.ServiceDefinition;
 import io.micronaut.core.io.service.SoftServiceLoader;
 import io.micronaut.inject.BeanDefinitionReference;
 
-final class ConfigurationSchemaGenerator {
+class ConfigurationSchemaGenerator {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ConfigurationSchemaGenerator.class);
+    private static Logger LOG = LoggerFactory.getLogger(ConfigurationSchemaGenerator.class);
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
+    private static ObjectMapper MAPPER = new ObjectMapper()
         .enable(SerializationFeature.INDENT_OUTPUT);
 
     private static final String PLUGIN_PROPERTY_ANNOTATION = "org.flow.plugin.api.annotations.PluginProperty";
     private static final String SCHEMA_ANNOTATION = "io.swagger.v3.oas.annotations.media.Schema";
     private static final String BINDABLE_ANNOTATION = "io.micronaut.core.bind.annotation.Bindable";
 
-    private final Map<Class<?>, String> rawPrefixes = new LinkedHashMap<>();
-    private final Map<Class<?>, String> resolvedPrefixes = new HashMap<>();
-    private final Map<Class<?>, Boolean> eachPropertyList = new HashMap<>();
-    private final Set<Class<?>> eachPropertyClasses = new HashSet<>();
-    private final Set<Class<?>> visiting = new HashSet<>();
+    private Map<Class<?>, String> rawPrefixes = new LinkedHashMap<>();
+    private Map<Class<?>, String> resolvedPrefixes = new HashMap<>();
+    private Map<Class<?>, Boolean> eachPropertyList = new HashMap<>();
+    private Set<Class<?>> eachPropertyClasses = new HashSet<>();
+    private Set<Class<?>> visiting = new HashSet<>();
 
     ObjectNode generate(@Nullable PluginRegistry pluginRegistry) {
         discoverConfigClasses();
@@ -63,7 +65,7 @@ final class ConfigurationSchemaGenerator {
         root.put("title", "Flow Configuration Schema");
         root.put("type", "object");
 
-        for (var entry : rawPrefixes.entrySet()) {
+        for (Map.Entry<Class<?>, String> entry : rawPrefixes.entrySet()) {
             Class<?> clazz = entry.getKey();
             String prefix = resolvePrefix(clazz);
             if (prefix.isEmpty())
@@ -178,13 +180,13 @@ final class ConfigurationSchemaGenerator {
         List<String> required = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        for (var prop : getPluginPropertyFields(clazz)) {
+        for (PropertyInfo prop : getPluginPropertyFields(clazz)) {
             if (!seen.add(prop.name()))
                 continue;
             processProperty(properties, required, prop, false);
         }
 
-        for (var prop : getPluginPropertyMethods(clazz)) {
+        for (PropertyInfo prop : getPluginPropertyMethods(clazz)) {
             if (!seen.add(prop.name()))
                 continue;
             processProperty(properties, required, prop, false);
@@ -305,14 +307,14 @@ final class ConfigurationSchemaGenerator {
     private void discoverConfigClasses() {
         SoftServiceLoader<BeanDefinitionReference> loader = SoftServiceLoader.load(BeanDefinitionReference.class);
 
-        var iterator = loader.iterator();
+        Iterator<ServiceDefinition<BeanDefinitionReference>> iterator = loader.iterator();
         while (iterator.hasNext()) {
             try {
-                var sd = iterator.next();
+                ServiceDefinition<BeanDefinitionReference> sd = iterator.next();
                 if (!sd.isPresent())
                     continue;
                 BeanDefinitionReference<?> ref = sd.load();
-                var meta = ref.getAnnotationMetadata();
+                AnnotationMetadata meta = ref.getAnnotationMetadata();
 
                 if (meta.hasStereotype(ConfigurationProperties.class)) {
                     String prefix = meta.stringValue(ConfigurationProperties.class).orElse("");
@@ -390,7 +392,7 @@ final class ConfigurationSchemaGenerator {
         ObjectNode properties = (ObjectNode) target.get("properties");
         List<String> required = new ArrayList<>();
 
-        for (var prop : getClassProperties(clazz)) {
+        for (PropertyInfo prop : getClassProperties(clazz)) {
             if (rawPrefixes.containsKey(prop.type()))
                 continue;
             processProperty(properties, required, prop, true);
@@ -475,7 +477,7 @@ final class ConfigurationSchemaGenerator {
         for (Annotation a : annotations) {
             if (a.annotationType().getName().equals(BINDABLE_ANNOTATION)) {
                 try {
-                    var method = a.annotationType().getMethod("defaultValue");
+                    Method method = a.annotationType().getMethod("defaultValue");
                     String val = (String) method.invoke(a);
                     return val.isEmpty() ? null : val;
                 } catch (Exception e) {
@@ -643,7 +645,7 @@ final class ConfigurationSchemaGenerator {
                 if (!nestedProps.isEmpty() && !type.getPackageName().startsWith("java.")) {
                     node.put("type", "object");
                     ObjectNode nested = node.putObject("properties");
-                    for (var prop : nestedProps) {
+                    for (PropertyInfo prop : nestedProps) {
                         nested.set(toKebabCase(prop.name()), typeToSchema(prop.genericType()));
                     }
                 } else {

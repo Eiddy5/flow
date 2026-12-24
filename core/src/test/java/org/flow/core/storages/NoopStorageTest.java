@@ -59,13 +59,19 @@ class NoopStorageTest {
      */
     @Test
     void defaultsToNoopAndYieldsToHostBean() {
-        try (ApplicationContext defaultContext = ApplicationContext.builder().deduceEnvironment(false).start()) {
+        try (ApplicationContext defaultContext = ApplicationContext.builder()
+            .deduceEnvironment(false)
+            .properties(java.util.Map.of("pulsar.consumer.enabled", false))
+            .start()) {
             assertThat(defaultContext.getBean(StorageInterface.class)).isInstanceOf(NoopStorage.class);
         }
 
         try (ApplicationContext hostContext = ApplicationContext.builder()
             .deduceEnvironment(false)
-            .properties(java.util.Map.of("test.host-storage.enabled", true))
+            .properties(java.util.Map.of(
+                "pulsar.consumer.enabled", false,
+                "test.host-storage.enabled", true
+            ))
             .start()) {
             assertThat(hostContext.getBean(StorageInterface.class)).isInstanceOf(HostCustomStorage.class);
         }

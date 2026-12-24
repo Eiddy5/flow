@@ -38,10 +38,9 @@ public class PostgresSchema {
             connection.setAutoCommit(false);
             try {
                 String currentSchema = connection.getSchema();
-                String targetSchema = schema.isEmpty() ? currentSchema : schema;
-                if (targetSchema == null) {
-                    throw new SQLException("The Flow datasource has no current PostgreSQL schema");
-                }
+                String targetSchema = !schema.isEmpty()
+                    ? schema
+                    : (currentSchema == null || "public".equals(currentSchema) ? "flow" : currentSchema);
 
                 try (var lock = connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
                     lock.setString(1, "org.flow.schema:" + targetSchema);

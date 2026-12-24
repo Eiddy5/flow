@@ -12,7 +12,6 @@ import org.flow.core.models.executions.Execution;
 import org.flow.core.models.executions.ExecutionKind;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.flows.FlowWithSource;
-import org.flow.core.queues.QueueException;
 
 import io.micronaut.context.annotation.Secondary;
 import jakarta.annotation.Nullable;
@@ -20,13 +19,13 @@ import jakarta.inject.Singleton;
 
 public interface AssetService {
 
-    void asyncUpsert(AssetUser assetUser, Asset asset) throws QueueException, InternalException;
+    void asyncUpsert(AssetUser assetUser, Asset asset) throws InternalException;
 
-    Asset syncUpsert(@Nullable Asset inRepository, AssetUser assetUser, Asset assetToUpsert) throws QueueException;
+    Asset syncUpsert(@Nullable Asset inRepository, AssetUser assetUser, Asset assetToUpsert);
 
-    void assetLineage(AssetUser assetUser, List<AssetIdentifier> inputs, List<AssetIdentifier> outputs) throws QueueException;
+    void assetLineage(AssetUser assetUser, List<AssetIdentifier> inputs, List<AssetIdentifier> outputs);
 
-    void deleteAsset(Asset toDelete, AssetUser assetUser) throws QueueException;
+    void deleteAsset(Asset toDelete, AssetUser assetUser);
 
     /**
      * Emits lineage for, then upserts (mark-and-continue: one asset's conflict must not stop the rest),
@@ -42,12 +41,12 @@ public interface AssetService {
     @Secondary
     class NoopAssetService implements AssetService {
         @Override
-        public void asyncUpsert(AssetUser assetUser, Asset asset) throws QueueException, InternalException {
+        public void asyncUpsert(AssetUser assetUser, Asset asset) throws InternalException {
             // no-op
         }
 
         @Override
-        public Asset syncUpsert(@Nullable Asset inRepository, AssetUser assetUser, Asset assetToUpsert) throws QueueException {
+        public Asset syncUpsert(@Nullable Asset inRepository, AssetUser assetUser, Asset assetToUpsert) {
             // no-op
             return null;
         }
@@ -58,7 +57,7 @@ public interface AssetService {
         }
 
         @Override
-        public void deleteAsset(Asset toDelete, AssetUser assetUser) throws QueueException {
+        public void deleteAsset(Asset toDelete, AssetUser assetUser) {
             // no-op
         }
 

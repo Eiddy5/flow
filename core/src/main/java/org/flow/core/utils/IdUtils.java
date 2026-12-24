@@ -8,13 +8,20 @@ import com.devskiller.friendly_id.FriendlyId;
 import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hashing;
 
+import org.paas.common.util.StringUtil;
+
 @SuppressWarnings({ "deprecation" })
 abstract public class IdUtils {
     private static final HashFunction HASH_FUNCTION = Hashing.md5();
     private static final char ID_SEPARATOR = '_';
 
+    /**
+     * 生成新的全局唯一技术 ID，统一委托给公共库 {@link StringUtil#newId()}。
+     *
+     * @return 新生成的非空字符串技术 ID
+     */
     public static String create() {
-        return FriendlyId.createFriendlyId();
+        return StringUtil.newId();
     }
 
     public static String from(String from) {

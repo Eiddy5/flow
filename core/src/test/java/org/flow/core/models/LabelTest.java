@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import org.flow.core.models.validations.ModelValidator;
+import org.flow.core.validations.FlowValidationService;
 
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @MicronautTest
 class LabelTest {
     @Inject
-    private ModelValidator modelValidator;
+    private FlowValidationService flowValidationService;
 
     @Test
     void shouldGetNestedMapGivenDistinctLabels() {
@@ -142,56 +142,56 @@ class LabelTest {
 
     @Test
     void shouldValidateEmpty() {
-        Optional<ConstraintViolationException> validLabelResult = modelValidator.isValid(new Label("foo", "bar"));
+        Optional<ConstraintViolationException> validLabelResult = flowValidationService.isValid(new Label("foo", "bar"));
         assertThat(validLabelResult.isPresent()).isFalse();
 
-        Optional<ConstraintViolationException> emptyValueLabelResult = modelValidator.isValid(new Label("foo", ""));
+        Optional<ConstraintViolationException> emptyValueLabelResult = flowValidationService.isValid(new Label("foo", ""));
         assertThat(emptyValueLabelResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> emptyKeyLabelResult = modelValidator.isValid(new Label("", "bar"));
+        Optional<ConstraintViolationException> emptyKeyLabelResult = flowValidationService.isValid(new Label("", "bar"));
         assertThat(emptyKeyLabelResult.isPresent()).isTrue();
     }
 
     @Test
     void shouldValidateValidLabelKeys() {
         // Valid keys: start with lowercase; may contain letters, numbers, hyphens, underscores, periods
-        assertThat(modelValidator.isValid(new Label("foo", "bar")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("foo-bar", "value")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("foo_bar", "value")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("foo123", "value")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("foo-bar_baz123", "value")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("a", "value")).isPresent()).isFalse();
-        assertThat(modelValidator.isValid(new Label("foo.bar", "value")).isPresent()).isFalse(); // dot is allowed
+        assertThat(flowValidationService.isValid(new Label("foo", "bar")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("foo-bar", "value")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("foo_bar", "value")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("foo123", "value")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("foo-bar_baz123", "value")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("a", "value")).isPresent()).isFalse();
+        assertThat(flowValidationService.isValid(new Label("foo.bar", "value")).isPresent()).isFalse(); // dot is allowed
     }
 
     @Test
     void shouldRejectInvalidLabelKeys() {
 
-        Optional<ConstraintViolationException> spaceResult = modelValidator.isValid(new Label("foo bar", "value"));
+        Optional<ConstraintViolationException> spaceResult = flowValidationService.isValid(new Label("foo bar", "value"));
         assertThat(spaceResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> uppercaseResult = modelValidator.isValid(new Label("Foo", "value"));
+        Optional<ConstraintViolationException> uppercaseResult = flowValidationService.isValid(new Label("Foo", "value"));
         assertThat(uppercaseResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> emojiResult = modelValidator.isValid(new Label("💩", "value"));
+        Optional<ConstraintViolationException> emojiResult = flowValidationService.isValid(new Label("💩", "value"));
         assertThat(emojiResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> atSignResult = modelValidator.isValid(new Label("foo@bar", "value"));
+        Optional<ConstraintViolationException> atSignResult = flowValidationService.isValid(new Label("foo@bar", "value"));
         assertThat(atSignResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> colonResult = modelValidator.isValid(new Label("foo:bar", "value"));
+        Optional<ConstraintViolationException> colonResult = flowValidationService.isValid(new Label("foo:bar", "value"));
         assertThat(colonResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> hyphenStartResult = modelValidator.isValid(new Label("-foo", "value"));
+        Optional<ConstraintViolationException> hyphenStartResult = flowValidationService.isValid(new Label("-foo", "value"));
         assertThat(hyphenStartResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> underscoreStartResult = modelValidator.isValid(new Label("_foo", "value"));
+        Optional<ConstraintViolationException> underscoreStartResult = flowValidationService.isValid(new Label("_foo", "value"));
         assertThat(underscoreStartResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> zeroResult = modelValidator.isValid(new Label("0", "value"));
+        Optional<ConstraintViolationException> zeroResult = flowValidationService.isValid(new Label("0", "value"));
         assertThat(zeroResult.isPresent()).isTrue();
 
-        Optional<ConstraintViolationException> digitStartResult = modelValidator.isValid(new Label("9test", "value"));
+        Optional<ConstraintViolationException> digitStartResult = flowValidationService.isValid(new Label("9test", "value"));
         assertThat(digitStartResult.isPresent()).isTrue();
     }
 }

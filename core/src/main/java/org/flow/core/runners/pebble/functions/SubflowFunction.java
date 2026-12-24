@@ -3,22 +3,30 @@ package org.flow.core.runners.pebble.functions;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-import org.flow.core.exceptions.InternalException;
 import org.flow.core.models.Label;
 import org.flow.core.models.executions.Execution;
-import org.flow.core.models.flows.FlowWithException;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.flows.State;
-import org.flow.core.runners.FlowInputOutput;
-import org.flow.core.runners.FlowMetaStoreInterface;
-import org.flow.core.services.ExecutionOutputService;
-import org.flow.core.services.ExecutionService;
+import org.flow.core.runtime.engine.ExecutionStartCoordinator;
+import org.flow.core.runtime.engine.StartOutcome;
+import org.flow.core.runtime.engine.StartRequest;
+import org.flow.core.runtime.events.FlowControlEvent;
+import org.flow.core.runtime.model.ExecutionEnvelope;
+import org.flow.core.runtime.model.ExecutionKind;
+import org.flow.core.runtime.persistence.ExecutionCasRepository;
+import org.flow.core.runtime.persistence.FlowDefinitionRepository;
+import org.flow.core.runtime.ports.ExecutionTerminalWaiter;
 import org.flow.jdbc.FlowDatasourceEnabled;
+import org.paas.common.util.StringUtil;
 
 import io.pebbletemplates.pebble.error.PebbleException;
 import io.pebbletemplates.pebble.template.EvaluationContext;
@@ -26,35 +34,15 @@ import io.pebbletemplates.pebble.template.PebbleTemplate;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
-import lombok.extern.slf4j.Slf4j;
 
 /**
- * Pebble function that synchronously runs a subflow and returns a small {@link Result} carrying its
- * terminal outputs/state/labels, so callers can read the subflow's flow-level outputs (e.g.
- * {@code subflow(...).outputs.my_output}).
- * <p>
- * Primary (and only supported) use case: populating a SELECT/MULTISELECT input's {@code values:} at
- * execute-form render time, which runs on the webserver IO pool.
- * <p>
- * <b>Where it may run.</b> The call blocks until the subflow terminates, so it is rejected outside a
- * flow-input render context: when a top-level {@code taskrun} or {@code trigger} variable is present
- * (task and trigger property rendering) the function throws, because those contexts may run on a
- * worker and a worker thread blocking on a child execution can deadlock when worker slots are
- * exhausted.
- * <p>
- * <b>Recursion.</b> A subflow whose own inputs call {@code subflow()} is bounded by a per-thread depth
- * cap. Input resolution is synchronous and runs on the same thread, so the cap catches both direct
- * self-recursion and mutual recursion across flows without a dedicated self-call check. This cap is
- * independent of {@code flow.execution.depth.max-depth} ({@link org.flow.core.runners.configuration.ExecutionDepthConfiguration}),
- * which bounds the Subflow task and Flow trigger chains instead — a subflow executed here does not
- * carry or check that depth.
- * <p>
- * <b>Bean wiring.</b> Registered whenever the Flow datasource is configured ({@link FlowDatasourceEnabled}).
+ * Pebble 内置函数 {@code subflow(...)}：在表单输入渲染期同步触发子流程并经 {@link ExecutionTerminalWaiter}
+ * 等待终态结果返回其流程级输出，受最大嵌套深度与超时时长护栏保护。
  */
-@Slf4j
 @Singleton
 @FlowDatasourceEnabled
 public class SubflowFunction implements FlowFunction {
+    /** 函数注册名。 */
     public static final String NAME = "subflow";
 
     private static final String ID_ARG = "id";
@@ -63,34 +51,38 @@ public class SubflowFunction implements FlowFunction {
     private static final String LABELS_ARG = "labels";
     private static final String TIMEOUT_ARG = "timeout";
 
-    /**
-     * Guards against runaway recursion: a subflow's own inputs may call {@code subflow()}, which is
-     * rendered synchronously on this same thread before any blocking wait. Incremented on entry and
-     * decremented in a finally block.
-     */
     private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
 
     @Inject
     private SubflowFunctionConfiguration configuration;
 
-    // Late injection to avoid a circular dependency between Extension and these beans (cf. HttpFunction).
     @Inject
-    private Provider<FlowMetaStoreInterface> flowMetaStore;
+    private Provider<FlowDefinitionRepository> flowDefinitionRepository;
 
     @Inject
-    private Provider<FlowInputOutput> flowInputOutput;
+    private Provider<ExecutionStartCoordinator> executionStartCoordinator;
 
     @Inject
-    private Provider<ExecutionService> executionService;
+    private Provider<ExecutionCasRepository> executionCasRepository;
 
     @Inject
-    private Provider<ExecutionOutputService> executionOutputService;
+    private Provider<ExecutionTerminalWaiter> executionTerminalWaiter;
 
+    /**
+     * 返回 Pebble 函数声明的参数列表。
+     *
+     * @return 参数名列表
+     */
     @Override
     public List<String> getArgumentNames() {
         return List.of(ID_ARG, INPUTS_ARG, REVISION_ARG, LABELS_ARG, TIMEOUT_ARG);
     }
 
+    /**
+     * 返回 Pebble 函数的默认参数示例。
+     *
+     * @return 参数默认值映射
+     */
     @Override
     public Map<String, String> getArgumentDefaults() {
         HashMap<String, String> defaults = new HashMap<>();
@@ -102,106 +94,148 @@ public class SubflowFunction implements FlowFunction {
         return defaults;
     }
 
+    /**
+     * 执行 {@code subflow(...)} 函数：校验调用上下文与递归深度，通过 {@link ExecutionStartCoordinator}
+     * 同步启动子流程并经 {@link ExecutionTerminalWaiter} 等待终态返回。
+     *
+     * @param args 参数映射
+     * @param self 当前 Pebble 模板
+     * @param context 模板求值上下文
+     * @param lineNumber 模板行号
+     * @return 包含子流程终态与输出的 {@link Result}
+     */
     @SuppressWarnings("unchecked")
     @Override
     public Object execute(Map<String, Object> args, PebbleTemplate self, EvaluationContext context, int lineNumber) {
-        // The call blocks until the subflow terminates: only allow it where rendering happens on a
-        // blocking-friendly thread (flow-input rendering on the webserver). A top-level 'taskrun' or
-        // 'trigger' variable means we are rendering a task or trigger property, which may run on a worker.
         if (context.getVariable("taskrun") != null || context.getVariable("trigger") != null) {
             throw new PebbleException(
-                null, "The 'subflow' function can only be used at flow-input render time (e.g. an input's 'values'); it is not supported inside task or trigger properties.", lineNumber,
+                null,
+                "The 'subflow' function can only be used at flow-input render time; it is not supported inside task or trigger properties.",
+                lineNumber,
                 self.getName()
             );
         }
 
         String id = (String) args.get(ID_ARG);
-        if (id == null) {
+        if (id == null || id.isBlank()) {
             throw new PebbleException(null, "The 'subflow' function expects the argument 'id'.", lineNumber, self.getName());
         }
 
         Map<String, String> flow = (Map<String, String>) context.getVariable("flow");
         if (flow == null) {
             throw new PebbleException(
-                null, "The 'subflow' function can only be used in a flow context (e.g. an input's 'values'); the caller flow could not be resolved.", lineNumber, self.getName()
+                null,
+                "The 'subflow' function can only be used in a flow context; the caller flow could not be resolved.",
+                lineNumber,
+                self.getName()
             );
         }
         String tenantId = flow.get("tenantId");
-        String callerId = flow.get("id");
-
-        Optional<Integer> revision = Optional.ofNullable(args.get(REVISION_ARG)).map(r -> ((Number) r).intValue());
+        Integer revision = args.get(REVISION_ARG) == null ? null : ((Number) args.get(REVISION_ARG)).intValue();
         Map<String, Object> rawInputs = (Map<String, Object>) args.get(INPUTS_ARG);
         Map<String, Object> inputs = rawInputs != null ? rawInputs : Map.of();
-
         List<Label> labels = buildLabels(args.get(LABELS_ARG), self, lineNumber);
         Duration timeout = resolveTimeout(args.get(TIMEOUT_ARG), self, lineNumber);
 
         int depth = DEPTH.get();
         if (depth >= configuration.maxDepth()) {
             throw new PebbleException(
-                null, "The 'subflow' function exceeded the maximum nesting depth of " + configuration.maxDepth()
-                    + " (a subflow's inputs likely call subflow() recursively).",
-                lineNumber, self.getName()
+                null,
+                "The 'subflow' function exceeded the maximum nesting depth of " + configuration.maxDepth() + ".",
+                lineNumber,
+                self.getName()
             );
         }
 
         DEPTH.set(depth + 1);
         try {
-            FlowWithSource targetFlow = flowMetaStore.get()
-                .findByIdFromTaskForRuntime(tenantId, id, revision, tenantId, callerId)
-                .orElseThrow(
-                    () -> new PebbleException(
-                        null, "Unable to find flow '" + id + "'"
-                            + revision.map(r -> " with revision " + r).orElse("") + ".",
-                        lineNumber, self.getName()
-                    )
-                );
+            FlowWithSource targetFlow = (revision == null
+                ? flowDefinitionRepository.get().findLatestPublished(tenantId, id)
+                : flowDefinitionRepository.get().findByRevision(tenantId, id, revision))
+                .orElseThrow(() -> new PebbleException(
+                    null,
+                    "Unable to find flow '" + id + "'" + (revision != null ? " with revision " + revision : "") + ".",
+                    lineNumber,
+                    self.getName()
+                ));
 
-            if (targetFlow instanceof FlowWithException fwe) {
-                throw new PebbleException(
-                    null, "Cannot execute flow '%s': %s".formatted(id, fwe.getException()),
-                    lineNumber, self.getName()
-                );
-            }
             if (targetFlow.isDisabled()) {
                 throw new PebbleException(
-                    null, "Cannot execute flow '%s': it is disabled.".formatted(id),
-                    lineNumber, self.getName()
+                    null,
+                    "Cannot execute flow '" + id + "': it is disabled.",
+                    lineNumber,
+                    self.getName()
                 );
             }
 
-            Execution execution;
+            String executionId = StringUtil.newId();
+            ExecutionTerminalWaiter waiter = executionTerminalWaiter.get();
+            CompletableFuture<FlowControlEvent> future = waiter.register(tenantId, executionId);
             try {
-                execution = Execution.newExecution(
-                    targetFlow,
-                    (f, e) -> flowInputOutput.get().readExecutionInputs(f, e, inputs),
+                StartRequest request = StartRequest.from(
+                    tenantId,
+                    id,
+                    targetFlow.getRevision(),
+                    executionId,
+                    false,
+                    ExecutionKind.SUBFLOW,
+                    null,
+                    null,
+                    null,
+                    null,
+                    inputs,
+                    null,
                     labels,
-                    Optional.empty()
+                    null,
+                    null,
+                    true,
+                    null,
+                    depth + 1,
+                    1,
+                    null,
+                    targetFlow,
+                    null
                 );
-            } catch (Exception e) {
-                throw new PebbleException(e, "Invalid inputs for subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
-            }
+                StartOutcome outcome = executionStartCoordinator.get().startSync(request);
+                Execution started = outcome.execution();
+                State.Type finalState;
+                Map<String, Object> outputs;
 
-            Execution terminated;
-            try {
-                terminated = executionService.get().runAndWait(execution, targetFlow, timeout);
+                if (started.getState().isTerminated()) {
+                    finalState = started.getState().getCurrent();
+                    outputs = executionCasRepository.get().getOutputs(tenantId, executionId).orElse(Map.of());
+                } else {
+                    Optional<ExecutionEnvelope> immediate = executionCasRepository.get().loadEnvelope(tenantId, executionId);
+                    if (immediate.isPresent() && immediate.get().execution().getState().isTerminated()) {
+                        finalState = immediate.get().execution().getState().getCurrent();
+                        outputs = immediate.get().outputs();
+                    } else {
+                        FlowControlEvent event = future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                        finalState = event.finalState();
+                        outputs = event.outputs();
+                    }
+                }
+
+                if (finalState != State.Type.SUCCESS && finalState != State.Type.WARNING) {
+                    throw new PebbleException(
+                        null,
+                        "Subflow '" + id + "' ended in state " + finalState + " (execution " + executionId + ").",
+                        lineNumber,
+                        self.getName()
+                    );
+                }
+
+                Execution terminalSnapshot = executionCasRepository.get()
+                    .loadEnvelope(tenantId, executionId)
+                    .map(ExecutionEnvelope::execution)
+                    .orElse(started);
+                return Result.from(executionId, finalState.name(), outputs, terminalSnapshot.getLabels());
+            } catch (PebbleException e) {
+                throw e;
             } catch (Exception e) {
                 throw new PebbleException(e, "Failed to run subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
-            }
-
-            State.Type state = terminated.getState().getCurrent();
-            if (state != State.Type.SUCCESS && state != State.Type.WARNING) {
-                throw new PebbleException(
-                    null, "Subflow '" + id + "' ended in state " + state
-                        + " (execution " + terminated.getId() + ").",
-                    lineNumber, self.getName()
-                );
-            }
-
-            try {
-                return Result.of(terminated, executionOutputService.get().getOutputs(terminated));
-            } catch (InternalException e) {
-                throw new PebbleException(e, "Failed to read the outputs of subflow '" + id + "': " + e.getMessage(), lineNumber, self.getName());
+            } finally {
+                waiter.unregister(tenantId, executionId, future);
             }
         } finally {
             int current = DEPTH.get() - 1;
@@ -213,6 +247,14 @@ public class SubflowFunction implements FlowFunction {
         }
     }
 
+    /**
+     * 解析并校验传入的标签映射，禁止覆盖保留系统标签。
+     *
+     * @param rawLabels 原始标签参数
+     * @param self 当前模板
+     * @param lineNumber 模板行号
+     * @return 构建完成的标签列表
+     */
     @SuppressWarnings("unchecked")
     private List<Label> buildLabels(Object rawLabels, PebbleTemplate self, int lineNumber) {
         List<Label> labels = new ArrayList<>();
@@ -220,67 +262,95 @@ public class SubflowFunction implements FlowFunction {
             if (!(rawLabels instanceof Map)) {
                 throw new PebbleException(null, "The 'subflow' function 'labels' must be a map of string keys to values.", lineNumber, self.getName());
             }
-            ((Map<String, Object>) rawLabels).forEach((key, value) ->
-            {
-                if (value != null) {
-                    // system labels are reserved for Flow; only system.correlationId may be propagated by the caller
-                    if (key.startsWith(Label.SYSTEM_PREFIX) && !key.equals(Label.CORRELATION_ID)) {
-                        throw new PebbleException(
-                            null, "The 'subflow' function cannot set the system label '" + key + "'; system labels are reserved (except '" + Label.CORRELATION_ID + "').", lineNumber,
-                            self.getName()
-                        );
-                    }
-                    labels.add(new Label(key, String.valueOf(value)));
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) rawLabels).entrySet()) {
+                if (entry.getValue() == null) {
+                    continue;
                 }
-            });
+                String key = entry.getKey();
+                if (key.startsWith(Label.SYSTEM_PREFIX) && !key.equals(Label.CORRELATION_ID)) {
+                    throw new PebbleException(
+                        null,
+                        "The 'subflow' function cannot set the system label '" + key + "'.",
+                        lineNumber,
+                        self.getName()
+                    );
+                }
+                labels.add(new Label(key, String.valueOf(entry.getValue())));
+            }
         }
-        // tag the execution as run by the subflow() function (cf. the Subflow task's system.from label)
         labels.add(new Label(Label.FROM, Label.FromLabel.SUBFLOW.value));
         return labels;
     }
 
+    /**
+     * 解析并校验等待超时参数，限制不得超过配置最大值。
+     *
+     * @param rawTimeout 原始超时参数
+     * @param self 当前模板
+     * @param lineNumber 模板行号
+     * @return 规范化后的超时时长
+     */
     private Duration resolveTimeout(Object rawTimeout, PebbleTemplate self, int lineNumber) {
         Duration timeout;
         if (rawTimeout == null) {
             timeout = configuration.defaultTimeout();
-        } else if (rawTimeout instanceof Duration d) {
-            timeout = d;
-        } else if (rawTimeout instanceof String s) {
+        } else if (rawTimeout instanceof Duration duration) {
+            timeout = duration;
+        } else if (rawTimeout instanceof String text) {
             try {
-                timeout = Duration.parse(s);
+                timeout = Duration.parse(text);
             } catch (DateTimeParseException e) {
-                throw new PebbleException(e, "The 'subflow' function 'timeout' must be an ISO-8601 duration (e.g. 'PT30S'), got '" + s + "'.", lineNumber, self.getName());
+                throw new PebbleException(
+                    e,
+                    "The 'subflow' function 'timeout' must be an ISO-8601 duration (e.g. 'PT30S'), got '" + text + "'.",
+                    lineNumber,
+                    self.getName()
+                );
             }
         } else {
-            throw new PebbleException(null, "The 'subflow' function 'timeout' must be an ISO-8601 duration string (e.g. 'PT30S').", lineNumber, self.getName());
+            throw new PebbleException(null, "The 'subflow' function 'timeout' must be an ISO-8601 duration string.", lineNumber, self.getName());
         }
 
         if (timeout.compareTo(configuration.maxTimeout()) > 0) {
-            throw new PebbleException(null, "The 'subflow' function 'timeout' (" + timeout + ") exceeds the maximum allowed (" + configuration.maxTimeout() + ").", lineNumber, self.getName());
+            throw new PebbleException(
+                null,
+                "The 'subflow' function 'timeout' (" + timeout + ") exceeds the maximum allowed (" + configuration.maxTimeout() + ").",
+                lineNumber,
+                self.getName()
+            );
         }
         return timeout;
     }
 
     /**
-     * The minimal, navigable result returned to the template, instead of the full {@link Execution}
-     * object (which exposes internal state callers should not depend on).
+     * 返回给模板的子流程精简终态视图。
      *
-     * @param id the terminal execution id
-     * @param state the terminal state name (e.g. {@code SUCCESS})
-     * @param outputs the subflow's flow-level outputs, navigable as {@code subflow(...).outputs.xxx}
-     * @param labels the execution labels as a {@code key -> value} map
+     * @param id 子流程执行编号
+     * @param state 终态名称
+     * @param outputs 子流程流程级输出映射
+     * @param labels 子流程执行标签键值映射
      */
     public record Result(String id, String state, Map<String, Object> outputs, Map<String, String> labels) {
-        static Result of(Execution execution, Map<String, Object> outputs) {
-            Map<String, String> labels = new HashMap<>();
-            execution.getLabels().forEach(label -> labels.put(label.key(), label.value()));
-
-            return new Result(
-                execution.getId(),
-                execution.getState().getCurrent().name(),
-                outputs != null ? outputs : Map.of(),
-                labels
-            );
+        /**
+         * 通过执行标识、终态名、输出与标签列表构造子流程函数返回值。
+         *
+         * @param id 执行实例编号
+         * @param state 终态名称
+         * @param outputs 输出映射
+         * @param labelList 标签列表
+         * @return 不可变的 {@link Result} 实例
+         */
+        public static Result from(String id, String state, Map<String, Object> outputs, List<Label> labelList) {
+            Map<String, String> labelMap = new LinkedHashMap<>();
+            if (labelList != null) {
+                for (Label label : labelList) {
+                    labelMap.put(label.key(), label.value());
+                }
+            }
+            Map<String, Object> safeOutputs = outputs == null || outputs.isEmpty()
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(outputs));
+            return new Result(id, state, safeOutputs, Collections.unmodifiableMap(labelMap));
         }
     }
 }

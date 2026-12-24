@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import org.flow.core.models.HasUID;
 import org.flow.core.models.executions.TaskRun;
-import org.flow.core.queues.event.DispatchEvent;
 
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
@@ -21,7 +20,7 @@ import lombok.With;
 @Value
 @AllArgsConstructor
 @Builder
-public class WorkerTaskResult implements DispatchEvent, HasUID {
+public class WorkerTaskResult implements HasUID {
     @NotNull
     @With
     TaskRun taskRun;
@@ -72,7 +71,6 @@ public class WorkerTaskResult implements DispatchEvent, HasUID {
     /**
      * {@inheritDoc}
      */
-    @Override
     public String key() {
         return uid();
     }

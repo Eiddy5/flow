@@ -1,12 +1,5 @@
 package org.flow.plugin.core.flow;
 
-import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-
-import org.flow.core.models.flows.FlowWithSource;
-import org.flow.core.repositories.FlowRepositoryInterface;
-
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -30,46 +23,6 @@ public class Version {
     )
     @Min(1)
     private Integer keepAmount;
-
-    List<FlowWithSource> revisionsToPurge(String tenantId, String flowId, FlowRepositoryInterface flowRepository) {
-        List<FlowWithSource> revisions = flowRepository.findRevisions(tenantId, flowId, false);
-        if (revisions.size() <= 1) {
-            return List.of();
-        }
-
-        Integer latestRevision = revisions.stream()
-            .map(FlowWithSource::getRevision)
-            .max(Integer::compareTo)
-            .orElse(null);
-        Integer latestNonDraftRevision = revisions.stream()
-            .filter(revision -> !revision.isDraft())
-            .map(FlowWithSource::getRevision)
-            .max(Integer::compareTo)
-            .orElse(null);
-
-        List<FlowWithSource> oldRevisions = revisions.stream()
-            .filter(revision -> !revision.getRevision().equals(latestRevision))
-            .filter(revision -> !revision.getRevision().equals(latestNonDraftRevision))
-            .toList();
-
-        if (keepAmount != null) {
-            return revisions.stream()
-                .sorted(Comparator.comparing(FlowWithSource::getRevision).reversed())
-                .skip(keepAmount)
-                .filter(revision -> !revision.getRevision().equals(latestRevision))
-                .filter(revision -> !revision.getRevision().equals(latestNonDraftRevision))
-                .toList();
-        }
-
-        if (before != null) {
-            Instant beforeInstant = Instant.parse(before);
-            return oldRevisions.stream()
-                .filter(revision -> revision.getUpdated() != null && !revision.getUpdated().isAfter(beforeInstant))
-                .toList();
-        }
-
-        return oldRevisions;
-    }
 
     @AssertTrue(message = "Cannot set both 'before' and 'keepAmount' properties")
     boolean isValidPurgeConfiguration() {

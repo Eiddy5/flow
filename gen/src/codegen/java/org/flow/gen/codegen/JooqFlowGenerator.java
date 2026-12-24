@@ -28,8 +28,7 @@ public class JooqFlowGenerator {
     private static final String USER_OPTION = "user";
     private static final String PASSWORD_OPTION = "password";
     private static final String SCHEMA_OPTION = "schema";
-    private static final String INCLUDED_TABLES = "queues|flows|executions|triggers|multipleconditions|"
-        + "executordelayed|settings|service_instance|worker_job_running|locks|task_outputs|execution_outputs";
+    private static final String INCLUDED_TABLES = "flows|executions|task_outputs|triggers";
 
     /**
      * Generate only the Flow package using FLOW_GEN_* values, overridden by named arguments.

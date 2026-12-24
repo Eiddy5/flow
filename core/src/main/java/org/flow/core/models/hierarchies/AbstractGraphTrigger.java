@@ -1,7 +1,7 @@
 package org.flow.core.models.hierarchies;
 
 import org.flow.core.models.triggers.*;
-import org.flow.core.scheduler.model.TriggerState;
+import org.flow.core.runtime.model.TriggerRecord;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -12,9 +12,9 @@ import lombok.ToString;
 public abstract class AbstractGraphTrigger extends AbstractGraph {
     @Setter
     private TriggerInterface triggerDeclaration;
-    private final TriggerState trigger;
+    private TriggerRecord trigger;
 
-    public AbstractGraphTrigger(AbstractTrigger triggerDeclaration, TriggerState trigger) {
+    public AbstractGraphTrigger(AbstractTrigger triggerDeclaration, TriggerRecord trigger) {
         super();
 
         this.triggerDeclaration = triggerDeclaration;

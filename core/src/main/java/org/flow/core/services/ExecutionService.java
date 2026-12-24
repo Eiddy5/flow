@@ -1,1879 +1,1079 @@
 package org.flow.core.services;
 
-import java.io.IOException;
-import java.net.URI;
-import java.time.Duration;
 import java.time.Instant;
-import java.time.ZonedDateTime;
-import java.util.*;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
 
-import org.reactivestreams.Publisher;
-
-import org.flow.core.async.AsyncOperationsConfiguration;
-import org.flow.core.debug.Breakpoint;
-import org.flow.core.events.CrudEvent;
-import org.flow.core.exceptions.FlowProcessingException;
-import org.flow.core.exceptions.InternalException;
-import org.flow.core.executor.command.Create;
-import org.flow.core.executor.command.ExecutionCommand;
-import org.flow.core.executor.command.Replay;
-import org.flow.core.executor.command.Restart;
-import org.flow.core.executor.command.Resume;
-import org.flow.core.executor.command.SessionCommand;
-import org.flow.core.models.Label;
-import org.flow.core.models.executions.*;
-import org.flow.core.models.flows.Flow;
-import org.flow.core.models.flows.FlowInterface;
+import org.flow.core.models.executions.Execution;
+import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.flows.State;
-import org.flow.core.models.flows.input.InputAndValue;
-import org.flow.core.models.hierarchies.AbstractGraphTask;
-import org.flow.core.models.hierarchies.GraphCluster;
-import org.flow.core.models.tasks.FlowableTask;
-import org.flow.core.models.tasks.ResolvedTask;
-import org.flow.core.models.tasks.Task;
-import org.flow.core.models.tasks.retrys.AbstractRetry;
-import org.flow.core.queues.BroadcastQueueInterface;
-import org.flow.core.queues.DispatchQueueInterface;
-import org.flow.core.queues.QueueException;
-import org.flow.core.repositories.ArrayListTotal;
-import org.flow.core.repositories.ExecutionRepositoryInterface;
-import org.flow.core.runners.FlowInputOutput;
-import org.flow.core.runners.ProcessedFlow;
-import org.flow.core.storages.StorageContext;
-import org.flow.core.storages.StorageInterface;
-import org.flow.core.utils.Await;
-import org.flow.core.utils.GraphUtils;
-import org.flow.core.utils.IdUtils;
+import org.flow.core.runtime.engine.AdvanceResult;
+import org.flow.core.runtime.engine.ControlIntent;
+import org.flow.core.runtime.engine.ExecutionStartCoordinator;
+import org.flow.core.runtime.engine.FlowAdvanceEngine;
+import org.flow.core.runtime.engine.FlowAdvanceProcessor;
+import org.flow.core.runtime.engine.StartOutcome;
+import org.flow.core.runtime.engine.StartRequest;
+import org.flow.core.runtime.engine.support.EngineStateStore;
+import org.flow.core.runtime.events.FlowAdvanceEvent;
+import org.flow.core.runtime.events.OutboundAction;
+import org.flow.core.runtime.model.ExecutionEnvelope;
+import org.flow.core.runtime.model.ExecutionKind;
+import org.flow.core.runtime.model.ExecutionSummary;
+import org.flow.core.runtime.model.FlowClock;
+import org.flow.core.runtime.model.FlowConflictException;
+import org.flow.core.runtime.model.NodeTrace;
+import org.flow.core.runtime.model.Snapshot;
+import org.flow.core.runtime.model.TaskOutputReceipt;
+import org.flow.core.runtime.persistence.ExecutionCasRepository;
+import org.flow.core.runtime.persistence.FlowDefinitionRepository;
+import org.flow.core.runtime.persistence.OutboundDispatchCoordinator;
+import org.flow.core.runtime.persistence.TaskOutputRepository;
 import org.flow.core.utils.ListUtils;
-import org.flow.core.utils.SessionUtil;
-import org.flow.plugin.core.flow.Loop;
-import org.flow.plugin.core.flow.LoopUntil;
-import org.flow.plugin.core.flow.Pause;
-import org.flow.plugin.core.flow.WorkingDirectory;
+import org.flow.jdbc.FlowDatasourceEnabled;
+import org.flow.jdbc.JooqDSLContextWrapper;
+import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
+import org.paas.common.util.StringUtil;
 import org.paas.session.Session;
 import org.paas.session.SessionUser;
 
-import io.micronaut.context.event.ApplicationEventPublisher;
-import io.micronaut.data.model.Pageable;
-import io.micronaut.http.multipart.CompletedPart;
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.context.propagation.ContextPropagators;
-import jakarta.annotation.Nullable;
+import io.micronaut.core.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.experimental.SuperBuilder;
-import lombok.extern.slf4j.Slf4j;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
-import static org.flow.core.utils.Rethrow.*;
-
-/** 执行服务；宿主业务直接传入 Session，执行器使用已解析的流程、执行和命令推进状态。 */
+/**
+ * 执行实例公开应用门面：直接接收可信宿主 {@link Session}，强校验租户与操作者隔离，
+ * 将同步创建与重放统一委派至 {@link ExecutionStartCoordinator}，将暂停/定向恢复/强行终止/失败原位重启
+ * 以“无锁读 → 状态机同步校验 → {@code xmin::text} 纯 CAS（最多重试 3 次，非法状态立即快败）→ 外部动作同步投递与销账”
+ * 闭环落库（含终态联动广播、子执行派生落盘与重启流程级并发限流），并提供窄列分页、单列输出与单 SQL 批量节点轨迹查询。
+ */
 @Singleton
-@Slf4j
+@FlowDatasourceEnabled
 public class ExecutionService {
-    private FlowService flowService;
-    private StorageInterface storageInterface;
-    private ExecutionRepositoryInterface executionRepository;
-    private FlowInputOutput flowInputOutput;
-    private ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher;
-    private FlowParsingService flowParsingService;
-    private TaskOutputService taskOutputService;
-    private ExecutionOutputService executionOutputService;
-    private DispatchQueueInterface<ExecutionCommand> executionCommandQueue;
-    private BroadcastQueueInterface<ExecutionKilled> killQueue;
-    private DispatchQueueInterface<LoopExecutionEvent> loopExecutionEventQueue;
-    private AsyncOperationWaiter asyncOperationWaiter;
-    private AsyncOperationsConfiguration asyncOperationsConfiguration;
-    private Optional<OpenTelemetry> openTelemetry;
+    /** 同步控制操作在 {@code xmin::text} CAS 并发冲突时的最大重试次数。 */
+    public static final int MAX_CONTROL_CAS_RETRIES = 3;
+    /** 同步控制写入 {@code pending_actions} 的独立销账键前缀，与出站推进事件 {@code eventId} 严格隔离防 C6 误杀。 */
+    private static final String CONTROL_PENDING_KEY_PREFIX = "ctrl:";
+
+    private ExecutionStartCoordinator executionStartCoordinator;
+    private FlowAdvanceEngine flowAdvanceEngine;
+    private ExecutionCasRepository executionCasRepository;
+    private TaskOutputRepository taskOutputRepository;
+    private FlowDefinitionRepository flowDefinitionRepository;
+    private OutboundDispatchCoordinator outboundDispatchCoordinator;
+    private JooqDSLContextWrapper dslContextWrapper;
+    private FlowClock clock;
 
     /**
-     * 使用宿主提供的存储及运行组件创建执行服务；构造时保留组件引用，不启动执行或发送命令。
+     * 使用启动协调器、无锁状态机、三张执行侧仓储、外部动作协调器、事务包装器与可控时钟构造执行服务门面。
      *
-     * @param flowService 按会话租户读取并校验流程的服务，不能为 null
-     * @param storageInterface 读取和清理执行文件的宿主存储，不能为 null
-     * @param executionRepository 查询、写入及清理执行的仓储，不能为 null
-     * @param flowInputOutput 解析和校验执行输入输出的组件，不能为 null
-     * @param eventPublisher 发布执行变更事件的发布器，不能为 null
-     * @param flowParsingService 解析运行时流程的服务，不能为 null
-     * @param taskOutputService 读取、复制及清理任务输出的服务，不能为 null
-     * @param executionOutputService 读取及清理执行输出的服务，不能为 null
-     * @param executionCommandQueue 持久化执行命令的队列，不能为 null
-     * @param killQueue 发布执行终止事件的广播队列，不能为 null
-     * @param loopExecutionEventQueue 发布循环执行事件的队列，不能为 null
-     * @param asyncOperationWaiter 等待异步执行操作完成的组件，不能为 null
-     * @param asyncOperationsConfiguration 异步操作的等待配置，不能为 null
-     * @param openTelemetry 运行链路追踪组件；不能为 null，空 Optional 表示不启用链路追踪
-     * @throws NullPointerException 任一组件参数为 null 时抛出；宿主应补齐对应组件
+     * @param executionStartCoordinator 统一启动与出队协调器；不能为 {@code null}
+     * @param flowAdvanceEngine 纯内存无锁编排状态机；不能为 {@code null}
+     * @param executionCasRepository 执行实例 CAS 仓储；不能为 {@code null}
+     * @param taskOutputRepository 节点产出回执仓储；不能为 {@code null}
+     * @param flowDefinitionRepository 流程定义仓储；不能为 {@code null}
+     * @param outboundDispatchCoordinator 外部动作同步投递与 CAS 销账协调器；允许为 {@code null}
+     * @param dslContextWrapper jOOQ 事务包装器；允许为 {@code null}（纯内存单测场景）
+     * @param clock 可控 UTC 毫秒时钟；不能为 {@code null}
+     * @throws NullPointerException 当核心依赖为 {@code null} 时抛出
      */
     @Inject
     public ExecutionService(
-        FlowService flowService,
-        StorageInterface storageInterface,
-        ExecutionRepositoryInterface executionRepository,
-        FlowInputOutput flowInputOutput,
-        ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher,
-        FlowParsingService flowParsingService,
-        TaskOutputService taskOutputService,
-        ExecutionOutputService executionOutputService,
-        DispatchQueueInterface<ExecutionCommand> executionCommandQueue,
-        BroadcastQueueInterface<ExecutionKilled> killQueue,
-        DispatchQueueInterface<LoopExecutionEvent> loopExecutionEventQueue,
-        AsyncOperationWaiter asyncOperationWaiter,
-        AsyncOperationsConfiguration asyncOperationsConfiguration,
-        Optional<OpenTelemetry> openTelemetry) {
-        this.flowService = Objects.requireNonNull(flowService);
-        this.storageInterface = Objects.requireNonNull(storageInterface);
-        this.executionRepository = Objects.requireNonNull(executionRepository);
-        this.flowInputOutput = Objects.requireNonNull(flowInputOutput);
-        this.eventPublisher = Objects.requireNonNull(eventPublisher);
-        this.flowParsingService = Objects.requireNonNull(flowParsingService);
-        this.taskOutputService = Objects.requireNonNull(taskOutputService);
-        this.executionOutputService = Objects.requireNonNull(executionOutputService);
-        this.executionCommandQueue = Objects.requireNonNull(executionCommandQueue);
-        this.killQueue = Objects.requireNonNull(killQueue);
-        this.loopExecutionEventQueue = Objects.requireNonNull(loopExecutionEventQueue);
-        this.asyncOperationWaiter = Objects.requireNonNull(asyncOperationWaiter);
-        this.asyncOperationsConfiguration = Objects.requireNonNull(asyncOperationsConfiguration);
-        this.openTelemetry = Objects.requireNonNull(openTelemetry);
+        ExecutionStartCoordinator executionStartCoordinator,
+        FlowAdvanceEngine flowAdvanceEngine,
+        ExecutionCasRepository executionCasRepository,
+        TaskOutputRepository taskOutputRepository,
+        FlowDefinitionRepository flowDefinitionRepository,
+        @Nullable OutboundDispatchCoordinator outboundDispatchCoordinator,
+        @Nullable JooqDSLContextWrapper dslContextWrapper,
+        FlowClock clock
+    ) {
+        this.executionStartCoordinator = Objects.requireNonNull(executionStartCoordinator, "executionStartCoordinator must not be null");
+        this.flowAdvanceEngine = Objects.requireNonNull(flowAdvanceEngine, "flowAdvanceEngine must not be null");
+        this.executionCasRepository = Objects.requireNonNull(executionCasRepository, "executionCasRepository must not be null");
+        this.taskOutputRepository = Objects.requireNonNull(taskOutputRepository, "taskOutputRepository must not be null");
+        this.flowDefinitionRepository = Objects.requireNonNull(flowDefinitionRepository, "flowDefinitionRepository must not be null");
+        this.outboundDispatchCoordinator = outboundDispatchCoordinator;
+        this.dslContextWrapper = dslContextWrapper;
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     /**
-     * 校验当前租户流程可执行后异步创建实例；返回值表示命令已入队，不表示实例已运行成功。
-     * revision 为 null 时采用最新可执行版本，inputs 使用原生执行输入解析链路。
+     * 在当前会话企业下同步创建执行实例（自动生成实例编号），统一走版本解析、草稿校验、16 类非文件输入解析、
+     * {@code Check} 启动前检查与流程级并发限流。
      *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param flowId 当前租户内的流程标识，不能为 null
-     * @param revision 指定流程版本；null 表示选择最新非草稿版本
-     * @param inputs 执行输入；允许 null，不修改或复制该映射，返回命令沿用该引用
-     * @return 已提交的创建命令，包含新执行标识和异步操作标识；执行结果需另行查询
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业或操作者标识为空时抛出，命令不会入队
-     * @throws NoSuchElementException 当前租户内流程或指定版本不存在、已删除时抛出
-     * @throws IllegalStateException 流程已禁用或无法解析时抛出；调用方应先修正流程
-     * @throws jakarta.validation.ConstraintViolationException 流程不满足运行约束时抛出
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param flowId 目标流程标识；不能为 {@code null} 或空白
+     * @param revision 指定版本号；为 {@code null} 时自动选取最新非草稿正式版
+     * @param inputs 执行输入键值对；允许为 {@code null}
+     * @return 创建落库后的领域执行实例对象
      */
-    public <S extends Session<U>, U extends SessionUser> Create create(
-        S session, String flowId, Integer revision, Map<String, Object> inputs) throws QueueException {
+    public <S extends Session<U>, U extends SessionUser> Execution create(
+        S session,
+        String flowId,
+        @Nullable Integer revision,
+        @Nullable Map<String, Object> inputs
+    ) {
         return create(session, flowId, revision, null, inputs);
     }
 
     /**
-     * 校验当前租户流程可执行后异步创建实例，允许调用方预分配 executionId 以实现幂等启动。
+     * 在当前会话企业下同步创建执行实例（支持同企业内自定义实例编号查重），委派 {@link ExecutionStartCoordinator#startSync}。
      *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param flowId 当前租户内的流程标识，不能为 null
-     * @param revision 指定流程版本；null 表示选择最新非草稿版本
-     * @param executionId 可选的预分配执行标识；为 null 或空白时由引擎自动生成
-     * @param inputs 执行输入；允许 null，不修改或复制该映射，返回命令沿用该引用
-     * @return 已提交的创建命令，包含执行标识和异步操作标识；执行结果需另行查询
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param flowId 目标流程标识；不能为 {@code null} 或空白
+     * @param revision 指定版本号；为 {@code null} 时自动选取最新非草稿正式版
+     * @param customExecutionId 可选自定义执行实例编号；非空时按企业内唯一查重，重复抛 {@link FlowConflictException}
+     * @param inputs 执行输入键值对；允许为 {@code null}
+     * @return 创建落库后的领域执行实例对象
+     * @throws IllegalArgumentException 当会话无效或 {@code flowId} 为空白、自定义编号为空白串时抛出
+     * @throws NoSuchElementException 当流程或指定版本不存在或已删除时抛出
+     * @throws IllegalStateException 当目标流程已禁用时抛出
+     * @throws FlowConflictException 当同企业内自定义编号已存在时抛出
      */
-    public <S extends Session<U>, U extends SessionUser> Create create(
-        S session, String flowId, Integer revision, @Nullable String executionId, Map<String, Object> inputs) throws QueueException {
-        SessionUtil.user(session);
-        var flow = flowService.getFlowIfExecutableOrThrow(session, flowId, Optional.ofNullable(revision));
-        flowService.validateForExecution(flow).ifPresent(error -> { throw error; });
-        Create command = (executionId == null || executionId.isBlank())
-            ? Create.of(flow)
-            : Create.of(new ExecutionId(flow, executionId.trim()));
-        command = command.withInputs(inputs).withOperationId(IdUtils.create());
-        emit(session, command);
-        return command;
-    }
+    public <S extends Session<U>, U extends SessionUser> Execution create(
+        S session,
+        String flowId,
+        @Nullable Integer revision,
+        @Nullable String customExecutionId,
+        @Nullable Map<String, Object> inputs
+    ) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedFlowId = requireText(flowId, "flowId");
+        String normalizedCustomId = normalizeOptionalId(customExecutionId, "customExecutionId");
 
-    /**
-     * 使用会话企业查询执行；其他租户的执行与不存在的执行都返回空 Optional，不修改查询结果。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 执行标识，不能为 null 或空白；查询前去除两端空白
-     * @return 仓储返回的执行，不复制该对象；未找到本企业执行时返回空 Optional
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出，不访问仓储
-     */
-    public <S extends Session<U>, U extends SessionUser> Optional<Execution> findById(S session, String executionId) {
-        SessionUtil.user(session);
-        return executionRepository.findById(SessionUtil.company(session), SessionUtil.required(executionId, "executionId"));
-    }
-
-    /**
-     * 分页查询当前租户指定流程的执行，直接返回仓储提供的分页结果，不修改结果集合。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param flowId 当前租户内的流程标识，不能为 null
-     * @param pageable 分页及排序条件，不能为 null；只读取，不修改
-     * @return 执行列表及匹配总数；没有匹配项时列表为空，集合和元素不额外复制
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业或操作者标识为空时抛出，不访问仓储
-     */
-    public <S extends Session<U>, U extends SessionUser> ArrayListTotal<Execution> findByFlowId(
-        S session, String flowId, Pageable pageable) {
-        SessionUtil.user(session);
-        return executionRepository.findByFlowId(SessionUtil.company(session), flowId, pageable);
-    }
-
-    /**
-     * 查找当前租户的执行并提交暂停命令；执行器消费时在锁内校验状态，不保证提交时立即暂停。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 待暂停的执行标识，不能为 null 或空白
-     * @return 已提交的暂停命令，包含目标执行及异步操作标识，不共享会话对象
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有目标执行时抛出，不发送命令
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    public <S extends Session<U>, U extends SessionUser> org.flow.core.executor.command.Pause pause(
-        S session, String executionId) throws QueueException {
-        var command = org.flow.core.executor.command.Pause.from(getExecution(session, executionId)).withOperationId(IdUtils.create());
-        emit(session, command);
-        return command;
-    }
-
-    /**
-     * 查找当前租户的执行并提交恢复命令，将会话操作者写入 Pause 恢复信息；恢复结果由执行器异步处理。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 待恢复的执行标识，不能为 null 或空白
-     * @param inputs 恢复时提交的输入；允许 null，不修改或复制该映射，返回命令沿用该引用
-     * @return 已提交的恢复命令，包含操作者和异步操作标识，不共享会话对象
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有目标执行时抛出，不发送命令
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    public <S extends Session<U>, U extends SessionUser> Resume resume(
-        S session, String executionId, Map<String, Object> inputs) throws QueueException {
-        return resume(session, executionId, null, inputs);
-    }
-
-    /**
-     * 查找当前租户的执行并提交恢复命令；指定 taskRunId 时仅恢复该并行或指定暂停任务。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 待恢复的执行标识，不能为 null 或空白
-     * @param taskRunId 可选的目标暂停任务运行标识；为 null 或空白时按默认顺序恢复首个暂停任务
-     * @param inputs 恢复时提交的输入；允许 null，不修改或复制该映射，返回命令沿用该引用
-     * @return 已提交的恢复命令，包含操作者和异步操作标识，不共享会话对象
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    public <S extends Session<U>, U extends SessionUser> Resume resume(
-        S session, String executionId, @Nullable String taskRunId, Map<String, Object> inputs) throws QueueException {
-        var execution = getExecution(session, executionId);
-        var resumed = Pause.Resumed.now(SessionUtil.user(session).id());
-        String normalizedTaskRunId = (taskRunId == null || taskRunId.isBlank()) ? null : taskRunId.trim();
-        var command = Resume.from(execution, normalizedTaskRunId, resumed, inputs).withOperationId(IdUtils.create());
-        emit(session, command);
-        return command;
-    }
-
-    /**
-     * 查找当前租户的执行并异步广播终止事件（级联终止子执行）；若执行已处于终态则幂等返回不重复广播。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 待终止的执行标识，不能为 null 或空白
-     * @return 终止事件载荷（含异步操作标识）
-     * @throws QueueException 广播终止事件入队失败时抛出
-     */
-    public <S extends Session<U>, U extends SessionUser> ExecutionKilledExecution kill(
-        S session, String executionId) throws QueueException {
-        SessionUtil.user(session);
-        Execution execution = getExecution(session, executionId);
-        ExecutionKilledExecution killed = ExecutionKilledExecution.builder()
-            .tenantId(execution.getTenantId())
-            .executionId(execution.getId())
-            .isOnKillCascade(true)
-            .state(ExecutionKilled.State.REQUESTED)
-            .operationId(IdUtils.create())
-            .build();
-        if (!execution.getState().isTerminated()) {
-            killQueue.emit(killed);
-        }
-        return killed;
-    }
-
-    /**
-     * 查找当前租户的执行并提交重启命令，重启同一执行的状态由执行器异步校验和推进。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 待重启的执行标识，不能为 null 或空白
-     * @param revision 重启使用的流程版本；null 表示沿用执行中的流程版本
-     * @return 已提交的重启命令，包含目标执行及异步操作标识，不共享会话对象
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有目标执行时抛出，不发送命令
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    public <S extends Session<U>, U extends SessionUser> Restart restart(
-        S session, String executionId, Integer revision) throws QueueException {
-        var command = Restart.from(getExecution(session, executionId), revision).withOperationId(IdUtils.create());
-        emit(session, command);
-        return command;
-    }
-
-    /**
-     * 从当前租户已有执行提交重放命令，预先生成新实例标识；执行器异步校验来源并创建新实例。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 来源执行标识，不能为 null 或空白
-     * @param taskRunId 重放起点的任务运行标识；null 表示从流程开头重放
-     * @param revision 重放使用的流程版本；null 表示沿用来源执行中的版本
-     * @return 已提交的重放命令；executionId 是新实例标识，输入映射沿用来源执行中的引用
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或来源执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有来源执行时抛出，不发送命令
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    public <S extends Session<U>, U extends SessionUser> Replay replay(
-        S session, String executionId, String taskRunId, Integer revision) throws QueueException {
-        var command = Replay.from(getExecution(session, executionId), IdUtils.create(), taskRunId, revision, null)
-            .withOperationId(IdUtils.create());
-        emit(session, command);
-        return command;
-    }
-
-    /**
-     * 校验命令与会话属于同一租户后持久化身份信封；只保存操作者标识，不保存会话或凭证。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param command 待发送的原生命令，不能为 null 或已有身份信封；不修改该命令
-     * @throws NullPointerException 会话、会话用户或命令为 null 时抛出
-     * @throws IllegalArgumentException 身份缺失、命令租户不匹配或信封嵌套时抛出，不发送消息
-     * @throws QueueException 命令持久化失败时抛出；调用方应检查队列状态
-     */
-    private <S extends Session<U>, U extends SessionUser> void emit(S session, ExecutionCommand command) throws QueueException {
-        executionCommandQueue.emit(SessionCommand.from(session, command));
-    }
-
-    /**
-     * 查询当前租户的执行并要求其处于暂停状态；不修改执行，也不发送恢复命令。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 执行标识，不能为 null 或空白
-     * @return 仓储读取的暂停执行，不额外复制该对象
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有目标执行时抛出
-     * @throws IllegalStateException 目标执行未暂停时抛出；调用方应重新确认执行状态
-     */
-    public <S extends Session<U>, U extends SessionUser> Execution getExecutionIfPause(S session, String executionId) {
-        Execution execution = getExecution(session, executionId);
-
-        if (!execution.getState().isPaused()) {
-            throw new IllegalStateException("Execution '" + executionId + "' is not paused, can't resume it");
-        }
-
-        return execution;
-    }
-
-    /**
-     * 查询当前租户的执行；不存在或属于其他租户时统一抛出异常，不修改执行。
-     *
-     * @param <S> 宿主的具体会话类型
-     * @param <U> 会话绑定的用户类型
-     * @param session 提供企业及操作者身份的宿主会话，不能为 null；只读取，不修改
-     * @param executionId 执行标识，不能为 null 或空白
-     * @return 仓储读取的执行，不额外复制该对象
-     * @throws NullPointerException 会话或会话用户为 null 时抛出；调用方应提供完整会话
-     * @throws IllegalArgumentException 企业、操作者或执行标识为空时抛出
-     * @throws NoSuchElementException 当前租户中没有目标执行时抛出
-     */
-    public <S extends Session<U>, U extends SessionUser> Execution getExecution(S session, String executionId) {
-        return findById(session, executionId)
-            .orElseThrow(() -> new NoSuchElementException("Execution '" + executionId + "' not found."));
-    }
-
-    /**
-     * 将指定任务运行记录重置为 {@link State.Type#CREATED} 以进行重试；当执行当前处于任务级暂停且仍存在其他
-     * {@link State.Type#PAUSED} 任务时保留外层 {@link State.Type#PAUSED} 状态，否则将外层置为 {@link State.Type#RUNNING}。
-     *
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @param flow 所属流程定义，不能为 {@code null}
-     * @param taskRunId 待重试的任务运行标识，不能为 {@code null}
-     * @return 更新后的执行实例副本
-     * @throws InternalException 找不到对应任务或任务运行记录时抛出
-     */
-    public Execution retryTask(Execution execution, Flow flow, String taskRunId) throws InternalException {
-        TaskRun taskRun = execution.findTaskRunByTaskRunId(taskRunId).withState(State.Type.CREATED);
-        List<TaskRun> taskRunList = new ArrayList<>(execution.getTaskRunList());
-
-        if (flow.findTaskByTaskId(taskRun.getTaskId()) instanceof WorkingDirectory) {
-            // a retried WorkingDirectory runs all its children again, under new task runs
-            taskRunList.removeIf(child -> taskRun.getId().equals(child.getParentTaskRunId()));
-        }
-
-        if (taskRun.getParentTaskRunId() != null) {
-            // we need to find the parent to remove any errors or finally tasks already executed
-            // When the task run belongs to a Loop sub-execution its logical
-            // parent (the Loop task run) lives in the parent execution, not this one.
-            Optional<TaskRun> maybeParentTaskRun = ListUtils.emptyOnNull(execution.getTaskRunList()).stream()
-                .filter(t -> t.getId().equals(taskRun.getParentTaskRunId()))
-                .findFirst();
-            if (maybeParentTaskRun.isPresent()) {
-                TaskRun parentTaskRun = maybeParentTaskRun.get();
-                Task parentTask = flow.findTaskByTaskId(parentTaskRun.getTaskId());
-                if (parentTask instanceof FlowableTask<?> flowableTask) {
-                    if (flowableTask.getErrors() != null) {
-                        List<Task> allErrors = Stream.concat(
-                            flowableTask.getErrors().stream()
-                                .filter(task -> task.isFlowable() && ((FlowableTask<?>) task).getErrors() != null)
-                                .flatMap(task -> ((FlowableTask<?>) task).getErrors().stream()),
-                            flowableTask.getErrors().stream()
-                        )
-                            .toList();
-                        allErrors.forEach(error -> taskRunList.removeIf(t -> t.getTaskId().equals(error.getId())));
-                    }
-
-                    if (flowableTask.getFinally() != null) {
-                        List<Task> allFinally = Stream.concat(
-                            flowableTask.getFinally().stream()
-                                .filter(task -> task.isFlowable() && ((FlowableTask<?>) task).getFinally() != null)
-                                .flatMap(task -> ((FlowableTask<?>) task).getFinally().stream()),
-                            flowableTask.getFinally().stream()
-                        )
-                            .toList();
-                        allFinally.forEach(error -> taskRunList.removeIf(t -> t.getTaskId().equals(error.getId())));
-                    }
-                }
-            }
-        }
-
-        Execution updated = execution.withTaskRunList(taskRunList).withTaskRun(taskRun);
-        if (execution.getState().isPaused() && hasPausedTaskRun(updated)) {
-            return updated;
-        }
-        return updated.withState(State.Type.RUNNING);
-    }
-
-    /**
-     * 推进 {@link LoopUntil} 进入下一次迭代并清理上一轮后代任务；若执行当前处于任务级暂停且仍有其他
-     * {@link State.Type#PAUSED} 兄弟任务，则保留外层 {@link State.Type#PAUSED} 状态，否则置为 {@link State.Type#RUNNING}。
-     *
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @param flowableTaskRunId 目标 {@link LoopUntil} 任务运行标识，不能为 {@code null}
-     * @return 更新后的执行实例副本
-     */
-    public Execution retryWaitFor(Execution execution, String flowableTaskRunId) {
-        if (execution.getTaskRunList() == null) {
-            return execution.withState(State.Type.RUNNING);
-        }
-
-        // Pre-build an id→TaskRun map, so ancestor-chain walks are O(1) per step.
-        Map<String, TaskRun> byId = execution.getTaskRunList().stream()
-            .collect(Collectors.toMap(TaskRun::getId, t -> t));
-
-        // Remove all descendants (not just direct children) of the iterating LoopUntil so that nested
-        // LoopUntil tasks start the next iteration with a clean state and don't inherit stale outputs.
-        List<TaskRun> newTaskRuns = execution
-            .getTaskRunList()
-            .stream()
-            .map(taskRun ->
-            {
-                if (taskRun.getId().equals(flowableTaskRunId)) {
-                    return taskRun.resetAttempts().incrementIteration();
-                }
-                if (isDescendantOf(taskRun, flowableTaskRunId, byId)) {
-                    return null;
-                }
-                return taskRun;
-            })
-            .filter(Objects::nonNull)
-            .toList();
-
-        Execution updated = execution.withTaskRunList(newTaskRuns);
-        if (execution.getState().isPaused() && hasPausedTaskRun(updated)) {
-            return updated;
-        }
-        return updated.withState(State.Type.RUNNING);
-    }
-
-    private boolean isDescendantOf(TaskRun taskRun, String ancestorId, Map<String, TaskRun> byId) {
-        String parentId = taskRun.getParentTaskRunId();
-        while (parentId != null) {
-            if (ancestorId.equals(parentId))
-                return true;
-            TaskRun parent = byId.get(parentId);
-            parentId = parent != null ? parent.getParentTaskRunId() : null;
-        }
-        return false;
-    }
-
-    /**
-     * Pause a flowable task: set both the taskrun and the execution to {@link State.Type#PAUSED}.
-     */
-    public Execution pauseFlowable(Execution execution, TaskRun updateFlowableTaskRun) throws InternalException {
-        return execution.withTaskRun(updateFlowableTaskRun.withStateAndAttempt(State.Type.PAUSED)).withState(State.Type.PAUSED);
-    }
-
-    /**
-     * 恢复指定的 Flowable 任务为 {@link State.Type#RUNNING}；若执行中仍存在其他处于 {@link State.Type#PAUSED}
-     * 的兄弟任务则保留外层 {@link State.Type#PAUSED} 状态，否则将外层同步切回 {@link State.Type#RUNNING}。
-     *
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @param updateFlowableTaskRun 待恢复的 Flowable 任务运行记录，不能为 {@code null}
-     * @return 更新后的执行实例副本
-     * @throws InternalException 执行实例中不存在该任务运行记录时抛出
-     */
-    public Execution resumeFlowable(Execution execution, TaskRun updateFlowableTaskRun) throws InternalException {
-        Execution updated = execution.withTaskRun(updateFlowableTaskRun.withStateAndAttempt(State.Type.RUNNING));
-        if (execution.getState().isPaused() && hasPausedTaskRun(updated)) {
-            return updated;
-        }
-        return updated.withState(State.Type.RUNNING);
-    }
-
-    public Execution create(Create createCommand, ProcessedFlow processedFlow) {
-        // Governance outranks whoever starts the execution, so a key an overriding policy rule force-set is
-        // dropped here and taken from the flow by the merge below.
-        List<Label> supplied = ListUtils.emptyOnNull(createCommand.labels());
-        List<Label> contributed = LabelService.withoutPinned(supplied, processedFlow.pinnedLabelKeys());
-
-        Set<String> overridden = LabelService.overriddenPinnedKeys(processedFlow.flow(), supplied, processedFlow.pinnedLabelKeys());
-        if (!overridden.isEmpty()) {
-            log.warn(
-                "Execution {} was started with label(s) {} that a governance policy pins on this flow. The flow's values are used instead.",
-                createCommand.executionId(),
-                overridden
-            );
-        }
-
-        // Pre-seed CORRELATION_ID so Execution.newExecution() doesn't assign the auto-generated ID to it.
-        // Without this, newExecution() sets correlationId = auto-id, and then toBuilder().id() overrides
-        // the execution ID while leaving correlationId pointing to the discarded auto-id.
-        List<Label> labels = LabelService.withCorrelationId(contributed, createCommand.executionId());
-
-        var newExecution = Execution.newExecution(
-            processedFlow.flow(),
-            (x, y) -> createCommand.inputs(),
-            labels,
-            Optional.empty(),
-            createCommand.kind()
-        ).toBuilder()
-            .id(createCommand.executionId())
-            .originalId(createCommand.executionId())
-            .build()
-            .withScheduleDate(createCommand.scheduleDate())
-            .withBreakpoints(createCommand.breakpoints())
-            .withTrigger(createCommand.trigger());
-
-        if (createCommand.flowRevision() != null) {
-            newExecution = newExecution.withFlowRevision(createCommand.flowRevision());
-        }
-
-        if (createCommand.stateType() != null) {
-            newExecution = newExecution.withState(createCommand.stateType());
-        }
-
-        if (createCommand.traceParent() != null) {
-            newExecution.setTraceParent(createCommand.traceParent());
-        }
-
-        if (createCommand.fixtures() != null) {
-            newExecution = newExecution.toBuilder().fixtures(createCommand.fixtures()).build();
-        }
-
-        // Carries the depth a Flow trigger's evaluate() computed before the dependsOn route rebuilt this
-        // execution from the Create command; Execution.newExecution() above reset it via prebuild().
-        if (createCommand.executionDepth() != null) {
-            newExecution = newExecution.withMetadata(newExecution.getMetadata().withExecutionDepth(createCommand.executionDepth()));
-        }
-
-        if (createCommand.variables() != null) {
-            newExecution = newExecution.withVariables(createCommand.variables());
-        }
-
-        /*
-         * if (emitEvent) {
-         * eventPublisher.publishEvent(CrudEvent.create(newExecution));
-         * }
-         */
-        return newExecution;
-    }
-
-    public Execution restart(final Execution execution, Flow flow, @Nullable Integer revision) throws Exception {
-        return restart(execution, flow, revision, false);
-    }
-
-    public Execution restart(final Execution execution, Flow flow, @Nullable Integer revision, boolean emitEvent) throws Exception {
-        if (!execution.getState().canBeRestarted()) {
-            throw new IllegalStateException(
-                "Execution must be terminated and not killed to be restarted, " +
-                    "current state is '" + execution.getState().getCurrent() + "' ! " +
-                    "A paused execution can only be resumed or killed."
-            );
-        }
-
-        final String newExecutionId = revision != null ? IdUtils.create() : null;
-
-        // When an execution has no task runs (e.g., failed due to concurrency limit exceeded
-        // before any task ran), restart it as a fresh child execution with an empty task-run list.
-        if (ListUtils.isEmpty(execution.getTaskRunList())) {
-            List<Label> newLabels = new ArrayList<>(ListUtils.emptyOnNull(execution.getLabels()));
-            if (!newLabels.contains(new Label(Label.RESTARTED, "true"))) {
-                newLabels.add(new Label(Label.RESTARTED, "true"));
-            }
-            Execution newExecution = execution
-                .childExecution(newExecutionId, Collections.emptyList(), execution.withState(State.Type.RESTARTED).getState())
-                .withMetadata(execution.getMetadata().nextAttempt())
-                .withLabels(newLabels);
-            if (revision != null) {
-                newExecution = newExecution.withFlowRevision(revision);
-            }
-            if (emitEvent) {
-                eventPublisher.publishEvent(CrudEvent.create(newExecution));
-            }
-            return newExecution;
-        }
-
-        Set<String> taskRunToRestart = this.taskRunToRestart(
-            execution,
-            taskRun -> taskRun.getState().canBeRestarted()
+        StartRequest request = StartRequest.manual(
+            identity.tenantId(),
+            normalizedFlowId,
+            revision,
+            normalizedCustomId,
+            inputs,
+            List.of(),
+            identity.actorId()
         );
-
-        Map<String, String> mappingTaskRunId = this.mapTaskRunId(execution, revision == null);
-
-        List<TaskRun> newTaskRuns = execution
-            .getTaskRunList()
-            .stream()
-            .map(
-                throwFunction(
-                    originalTaskRun -> this.mapTaskRun(
-                        flow,
-                        originalTaskRun,
-                        mappingTaskRunId,
-                        newExecutionId,
-                        State.Type.RESTARTED,
-                        taskRunToRestart.contains(originalTaskRun.getId())
-                    )
-                )
-            )
-            .collect(Collectors.toCollection(ArrayList::new));
-
-        this.restartNonTerminatedTaskRuns(flow, execution, newTaskRuns, taskRunToRestart, mappingTaskRunId, newExecutionId);
-
-        // Worker task, we need to remove all child in order to be restarted
-        this.removeWorkerTask(flow, execution, taskRunToRestart, mappingTaskRunId)
-            .forEach(r -> newTaskRuns.removeIf(taskRun -> taskRun.getId().equals(r)));
-
-        // We need to remove global error tasks and flowable error tasks if any
-        flow
-            .allErrorsWithChildren()
-            .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-        // We need to remove global finally tasks and flowable error tasks if any
-        flow
-            .allFinallyWithChildren()
-            .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-        // We need to remove afterExecution tasks
-        ListUtils.emptyOnNull(flow.getAfterExecution())
-            .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-        // Build and launch new execution
-        Execution newExecution = execution
-            .childExecution(
-                newExecutionId,
-                newTaskRuns,
-                execution.withState(State.Type.RESTARTED).getState()
-            );
-
-        List<Label> newLabels = new ArrayList<>(ListUtils.emptyOnNull(execution.getLabels()));
-        if (!newLabels.contains(new Label(Label.RESTARTED, "true"))) {
-            newLabels.add(new Label(Label.RESTARTED, "true"));
-        }
-        newExecution = newExecution.withMetadata(execution.getMetadata().nextAttempt()).withLabels(newLabels);
-
-        newExecution = revision != null ? newExecution.withFlowRevision(revision) : newExecution;
-
-        if (emitEvent) {
-            eventPublisher.publishEvent(CrudEvent.create(newExecution));
-        }
-        return newExecution;
+        StartOutcome outcome = executionStartCoordinator.startSync(request);
+        return outcome.execution();
     }
 
-    // Non-terminated task runs (e.g., running in parallel) will never complete in the source execution, so they must be
-    // restarted rather than inherited; remap from the original task runs to keep the id/parent mapping consistent.
-    private void restartNonTerminatedTaskRuns(
-        Flow flow,
-        Execution execution,
-        List<TaskRun> newTaskRuns,
-        Set<String> untouchedTaskRunIds,
-        Map<String, String> mappingTaskRunId,
-        String newExecutionId) throws InternalException {
-        List<TaskRun> tasksToRestart = execution.getTaskRunList()
-            .stream()
-            .filter(taskRun -> !untouchedTaskRunIds.contains(taskRun.getId()))
-            .filter(taskRun -> !taskRun.getState().isTerminated())
-            .toList();
-
-        Set<String> taskRunToRestartMapped = tasksToRestart
-            .stream()
-            .map(TaskRun::getId)
-            .map(mappingTaskRunId::get)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
-
-        newTaskRuns.removeIf(taskRun -> taskRunToRestartMapped.contains(taskRun.getId()));
-
-        for (TaskRun originalTaskRun : tasksToRestart) {
-            newTaskRuns.add(
-                this.mapTaskRun(
+    /**
+     * 同步主动暂停当前会话企业下的运行中执行实例：无锁读快照 + {@link FlowAdvanceEngine#applyControl}（仅 {@code RUNNING} 允许）
+     * + {@code xmin::text} CAS 落库（冲突最多重试 3 次，重读发现状态非法立即快败抛 {@link IllegalStateException}）。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 目标执行实例编号；不能为 {@code null} 或空白
+     * @return 置为 {@code PAUSED} 过渡态后的领域执行实例
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
+     * @throws NoSuchElementException 当执行实例不存在或属于其他企业时抛出
+     * @throws IllegalStateException 当执行实例不处于 {@code RUNNING} 状态时抛出
+     * @throws FlowConflictException 当连续 3 次 CAS 写入仍发生并发写冲突时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution pause(S session, String executionId) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        return executeCasControl(
+            identity.tenantId(),
+            normalizedExecId,
+            false,
+            false,
+            (envelope, flow, eventId, now) -> ControlOutcome.of(
+                flowAdvanceEngine.applyControl(
+                    envelope,
                     flow,
-                    originalTaskRun.onRunningResend(),
-                    mappingTaskRunId,
-                    newExecutionId,
-                    State.Type.RESTARTED,
-                    true
-                )
-            );
+                    ControlIntent.pause(eventId, identity.actorId(), now),
+                    null
+                ),
+                flow
+            )
+        );
+    }
+
+    /**
+     * 同步恢复暂停中的执行实例（不指定步骤时适用于主动暂停或单暂停节点）。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 目标执行实例编号；不能为 {@code null} 或空白
+     * @param onResumeInputs 恢复提交的输入键值对；允许为 {@code null}
+     * @return 写入恢复过渡态后的领域执行实例
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution resume(
+        S session,
+        String executionId,
+        @Nullable Map<String, Object> onResumeInputs
+    ) {
+        return resume(session, executionId, null, onResumeInputs);
+    }
+
+    /**
+     * 同步定向恢复当前会话企业下的暂停执行实例或指定暂停节点：同步校验 {@code PAUSED}、目标步骤 {@code PAUSED}
+     * 与 {@code onResume} 输入合法性，CAS 落库并同步派发 {@code RESUME_ADVANCE} 及必要的 {@code CANCEL_DELAY}。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 目标执行实例编号；不能为 {@code null} 或空白
+     * @param taskRunId 可选的目标暂停步骤运行记录标识；并行多暂停场景必填
+     * @param onResumeInputs 恢复输入键值对；允许为 {@code null}
+     * @return 写入恢复过渡态后的领域执行实例
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
+     * @throws NoSuchElementException 当执行实例不存在或属于其他企业时抛出
+     * @throws IllegalStateException 当实例或目标步骤不处于 {@code PAUSED}（含并发重复恢复）时抛出
+     * @throws jakarta.validation.ConstraintViolationException 当 {@code onResume} 输入校验失败时抛出
+     * @throws FlowConflictException 当连续 3 次 CAS 写入仍发生并发写冲突时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution resume(
+        S session,
+        String executionId,
+        @Nullable String taskRunId,
+        @Nullable Map<String, Object> onResumeInputs
+    ) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        String normalizedTaskRunId = (taskRunId == null || taskRunId.isBlank()) ? null : taskRunId.trim();
+        return executeCasControl(
+            identity.tenantId(),
+            normalizedExecId,
+            false,
+            false,
+            (envelope, flow, eventId, now) -> ControlOutcome.of(
+                flowAdvanceEngine.applyControl(
+                    envelope,
+                    flow,
+                    ControlIntent.resume(eventId, identity.actorId(), normalizedTaskRunId, onResumeInputs, now),
+                    null
+                ),
+                flow
+            )
+        );
+    }
+
+    /**
+     * 同步强行终止当前会话企业下的执行实例：已处终态时幂等返回；非终态查询未终结子执行列表并由状态机
+     * 推进为 {@code KILLING} 或直接收敛 {@code KILLED}（直接收敛终态时同事务释放并发配额并出队下一排队实例，
+     * 并自动追加 {@code EXECUTION_TERMINATED}/{@code SUBFLOW_ENDED}/{@code LOOP_ENDED}/{@code UPSTREAM_TERMINATED}
+     * 终态联动动作），CAS 落库后同步派发 {@code CHILD_KILL}、{@code BROADCAST_CONTROL(KILL)} 与 {@code CANCEL_DELAY}。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 目标执行实例编号；不能为 {@code null} 或空白
+     * @return 更新为 {@code KILLING}/{@code KILLED} 或原终态的领域执行实例
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
+     * @throws NoSuchElementException 当执行实例不存在或属于其他企业时抛出
+     * @throws FlowConflictException 当连续 3 次 CAS 写入仍发生并发写冲突时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution kill(S session, String executionId) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        return executeCasControl(
+            identity.tenantId(),
+            normalizedExecId,
+            true,
+            false,
+            (envelope, flow, eventId, now) -> {
+                List<String> openChildren = executionCasRepository.findOpenChildren(identity.tenantId(), normalizedExecId);
+                AdvanceResult advanceResult = flowAdvanceEngine.applyControl(
+                    envelope,
+                    flow,
+                    ControlIntent.kill(eventId, identity.actorId(), now),
+                    openChildren
+                );
+                return ControlOutcome.of(advanceResult, flow);
+            }
+        );
+    }
+
+    /**
+     * 同步原位重启当前会话企业下的失败执行实例：校验 {@code FAILED} 前置状态；若指定 {@code newRevision}
+     * 则加载新版本并强校验已成功步骤结构兼容性（不兼容抛 {@link IllegalStateException}）；兼容时在短事务内纳入
+     * 流程级并发限流（{@code CON-06}，按 {@code ALLOW}/{@code QUEUE}/{@code CANCEL}/{@code FAIL} 裁决），
+     * 放行时原位复用编号更新 {@code flowRevision} 为 {@code RESTARTED} 并同步派发推进与子执行重启动作。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 目标失败执行实例编号；不能为 {@code null} 或空白
+     * @param newRevision 可选的新流程版本号；为 {@code null} 时沿用原版本
+     * @return 原位更新后的领域执行实例（放行为 {@code RESTARTED}，超限按策略为 {@code QUEUED}/{@code CANCELLED}/{@code FAILED}）
+     * @throws IllegalArgumentException 当会话无效、{@code executionId} 为空白或 {@code newRevision < 1} 时抛出
+     * @throws NoSuchElementException 当执行实例或指定新版本不存在或属于其他企业时抛出
+     * @throws IllegalStateException 当实例非 {@code FAILED}、指定新版本已禁用或结构不兼容时抛出
+     * @throws FlowConflictException 当连续 3 次 CAS 写入仍发生并发写冲突时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution restart(
+        S session,
+        String executionId,
+        @Nullable Integer newRevision
+    ) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        if (newRevision != null && newRevision < 1) {
+            throw new IllegalArgumentException("newRevision must be >= 1");
         }
+        return executeCasControl(
+            identity.tenantId(),
+            normalizedExecId,
+            false,
+            true,
+            (envelope, currentFlow, eventId, now) -> {
+                FlowWithSource targetFlow = null;
+                if (newRevision != null) {
+                    targetFlow = flowDefinitionRepository.findByRevision(
+                        identity.tenantId(),
+                        envelope.execution().getFlowId(),
+                        newRevision,
+                        false
+                    ).orElseThrow(() -> new NoSuchElementException(
+                        "Flow '" + envelope.execution().getFlowId() + "' revision " + newRevision + " not found"
+                    ));
+                    if (targetFlow.isDisabled()) {
+                        throw new IllegalStateException(
+                            "Flow '" + targetFlow.getId() + "' revision " + newRevision + " is disabled"
+                        );
+                    }
+                }
+                AdvanceResult advanceResult = flowAdvanceEngine.applyControl(
+                    envelope,
+                    currentFlow,
+                    ControlIntent.restart(eventId, identity.actorId(), targetFlow, now),
+                    null
+                );
+                return ControlOutcome.of(advanceResult, targetFlow != null ? targetFlow : currentFlow);
+            }
+        );
     }
 
-    private Set<String> taskRunToRestart(Execution execution, Predicate<TaskRun> predicate) {
-        // Original tasks to be restarted
-        Set<String> finalTaskRunToRestart = this
-            .taskRunWithAncestors(
-                execution,
-                execution.getTaskRunList()
-                    .stream()
-                    .filter(predicate)
-                    .toList()
-            );
-
-        if (finalTaskRunToRestart.isEmpty()) {
-            throw new IllegalArgumentException("No task found to restart execution from!");
+    /**
+     * 同步基于源执行实例从指定步骤派生全新重放实例：不修改源实例，记录 {@code originalExecutionId} 与
+     * {@code parentExecutionId}，统一经 {@link ExecutionStartCoordinator#startSync} 参与流程级并发限流；
+     * 仅在 {@code startSync} 成功落库后于单短事务内批量复制未受影响兄弟分支的持久化 {@code task_outputs} 回执，
+     * 避免启动失败留下孤儿产出行。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 源执行实例编号；不能为 {@code null} 或空白
+     * @param taskRunId 源实例中的重放起点步骤运行记录标识；为 {@code null} 或空白时从流程起点重放
+     * @param newRevision 可选的目标流程版本号；为 {@code null} 时沿用源实例版本
+     * @return 新建落库的派生重放执行实例
+     * @throws IllegalArgumentException 当会话无效、源编号为空白、{@code newRevision < 1} 或 {@code taskRunId} 不存在时抛出
+     * @throws NoSuchElementException 当源执行实例或指定版本不存在或跨企业时抛出
+     * @throws IllegalStateException 当目标版本已禁用时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Execution replay(
+        S session,
+        String executionId,
+        @Nullable String taskRunId,
+        @Nullable Integer newRevision
+    ) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String tenantId = identity.tenantId();
+        String normalizedExecId = requireText(executionId, "executionId");
+        String normalizedTaskRunId = (taskRunId == null || taskRunId.isBlank()) ? null : taskRunId.trim();
+        if (newRevision != null && newRevision < 1) {
+            throw new IllegalArgumentException("newRevision must be >= 1");
         }
 
-        return finalTaskRunToRestart;
-    }
+        ExecutionEnvelope sourceEnvelope = executionCasRepository.loadEnvelope(tenantId, normalizedExecId)
+            .orElseThrow(() -> new NoSuchElementException("Execution '" + normalizedExecId + "' not found"));
+        Execution sourceExec = sourceEnvelope.execution();
+        int sourceRevision = sourceExec.getFlowRevision() == null ? 1 : sourceExec.getFlowRevision();
+        FlowWithSource sourceFlow = flowDefinitionRepository.findByRevision(tenantId, sourceExec.getFlowId(), sourceRevision, true)
+            .orElseThrow(() -> new NoSuchElementException(
+                "Flow '" + sourceExec.getFlowId() + "' revision " + sourceRevision + " not found"
+            ));
 
-    public Execution replay(final Execution execution, Flow flow, @Nullable String taskRunId, @Nullable Integer revision, Optional<String> breakpoints) throws Exception {
-        if (taskRunId != null) {
-            // The task run may live in a loop sub-execution (possibly nested); find the right execution to operate on
-            Execution targetExecution = findExecutionWithTaskRun(execution, taskRunId)
-                .map(ExecutionWithTaskRun::execution)
-                .orElse(execution);
-            return replay(targetExecution, flow, taskRunId, revision, breakpoints, false);
-        }
-        return replay(execution, flow, taskRunId, revision, breakpoints, false);
-    }
-
-    public Execution replay(final Execution execution, Flow flow, @Nullable String taskRunId, @Nullable Integer revision, Optional<String> breakpoints, boolean emitEvent) throws Exception {
-        return replay(execution, flow, taskRunId, revision, breakpoints, emitEvent, IdUtils.create());
-    }
-
-    public Execution replay(final Execution execution, Flow flow, @Nullable String taskRunId, @Nullable Integer revision, Optional<String> breakpoints, boolean emitEvent,
-        String newExecutionId) throws Exception {
-        List<TaskRun> newTaskRuns = new ArrayList<>();
-        if (taskRunId != null) {
-            Set<String> taskRunToRestart = this.taskRunToRestart(
-                execution,
-                taskRun -> taskRun.getId().equals(taskRunId)
-            );
-
-            GraphCluster graphCluster = GraphUtils.of(flow, execution);
-            if (!GraphUtils.hasTaskRun(graphCluster, taskRunId)) {
-                TaskRun replayedTaskRun = execution.findTaskRunByTaskRunId(taskRunId);
-                throw new IllegalArgumentException(
-                    "Cannot replay execution '%s' from task run '%s': task '%s' does not exist at the same position in revision %s of flow '%s'."
-                        .formatted(execution.getId(), taskRunId, replayedTaskRun.getTaskId(), flow.getRevision(), flow.getId())
+        FlowWithSource effectiveTargetFlow = sourceFlow;
+        if (newRevision != null) {
+            effectiveTargetFlow = flowDefinitionRepository.findByRevision(tenantId, sourceExec.getFlowId(), newRevision, false)
+                .orElseThrow(() -> new NoSuchElementException(
+                    "Flow '" + sourceExec.getFlowId() + "' revision " + newRevision + " not found"
+                ));
+            if (effectiveTargetFlow.isDisabled()) {
+                throw new IllegalStateException(
+                    "Flow '" + effectiveTargetFlow.getId() + "' revision " + newRevision + " is disabled"
                 );
             }
-
-            Map<String, String> mappingTaskRunId = this.mapTaskRunId(execution, false);
-
-            newTaskRuns.addAll(
-                execution.getTaskRunList()
-                    .stream()
-                    .map(throwFunction(originalTaskRun ->
-                    {
-                        TaskRun newTaskRun = this.mapTaskRun(
-                            flow,
-                            originalTaskRun,
-                            mappingTaskRunId,
-                            newExecutionId,
-                            State.Type.RESTARTED,
-                            taskRunToRestart.contains(originalTaskRun.getId())
-                        );
-                        taskOutputService.copyOutputs(originalTaskRun, newTaskRun);
-                        return newTaskRun;
-                    }))
-                    .toList()
-            );
-
-            // remove all child for replay task id
-            Set<String> originalTaskRunToRemove = GraphUtils.successors(graphCluster, Set.of(taskRunId))
-                .stream()
-                .filter(task -> task instanceof AbstractGraphTask)
-                .map(task -> ((AbstractGraphTask) task))
-                .filter(task -> task.getTaskRun() != null)
-                .filter(task -> !task.getTaskRun().getId().equals(taskRunId))
-                .filter(task -> !taskRunToRestart.contains(task.getTaskRun().getId()))
-                .map(s -> s.getTaskRun().getId())
-                .collect(Collectors.toSet());
-
-            Set<String> taskRunToRemove = originalTaskRunToRemove
-                .stream()
-                .map(mappingTaskRunId::get)
-                .collect(Collectors.toSet());
-
-            taskRunToRemove
-                .forEach(r -> newTaskRuns.removeIf(taskRun -> taskRun.getId().equals(r)));
-
-            Set<String> untouchedTaskRunIds = new HashSet<>(taskRunToRestart);
-            untouchedTaskRunIds.addAll(originalTaskRunToRemove);
-            this.restartNonTerminatedTaskRuns(flow, execution, newTaskRuns, untouchedTaskRunIds, mappingTaskRunId, newExecutionId);
-
-            // Worker task, we need to remove all child in order to be restarted
-            this.removeWorkerTask(flow, execution, taskRunToRestart, mappingTaskRunId)
-                .forEach(r -> newTaskRuns.removeIf(taskRun -> taskRun.getId().equals(r)));
         }
 
-        // Build and launch new execution
-        Execution newExecution = execution.childExecution(
+        long now = clock.nowMillis();
+        String newExecutionId = StringUtil.newId();
+        AdvanceResult replayResult = flowAdvanceEngine.applyControl(
+            sourceEnvelope,
+            sourceFlow,
+            ControlIntent.replay(
+                StringUtil.newId(),
+                identity.actorId(),
+                normalizedTaskRunId,
+                newRevision != null ? effectiveTargetFlow : null,
+                newExecutionId,
+                now
+            ),
+            null
+        );
+
+        Execution replayedExecution = replayResult.envelope().execution();
+        List<TaskOutputReceipt> preservedReceipts = buildPreservedTaskOutputs(
+            tenantId,
+            sourceExec.getId(),
+            replayedExecution,
+            now
+        );
+
+        String originalId = (sourceExec.getOriginalId() != null && !sourceExec.getOriginalId().isBlank())
+            ? sourceExec.getOriginalId()
+            : sourceExec.getId();
+
+        StartRequest startRequest = StartRequest.from(
+            tenantId,
+            effectiveTargetFlow.getId(),
+            effectiveTargetFlow.getRevision(),
             newExecutionId,
-            newTaskRuns,
-            taskRunId == null ? new State() : execution.withState(State.Type.RESTARTED).getState()
+            false,
+            ExecutionKind.NORMAL,
+            sourceExec.getId(),
+            originalId,
+            null,
+            null,
+            replayedExecution.getInputs(),
+            null,
+            replayedExecution.getLabels(),
+            replayedExecution.getTrigger(),
+            identity.actorId(),
+            false,
+            null,
+            0,
+            1,
+            null,
+            effectiveTargetFlow,
+            replayedExecution
         );
-
-        List<Label> newLabels = new ArrayList<>(ListUtils.emptyOnNull(execution.getLabels()));
-        if (!newLabels.contains(new Label(Label.REPLAY, "true"))) {
-            newLabels.add(new Label(Label.REPLAY, "true"));
+        StartOutcome outcome = executionStartCoordinator.startSync(startRequest);
+        // 仅在 startSync 成功落库后批量复制保留步骤产出，杜绝启动失败留下孤儿 task_outputs 行（#33 P2-2）
+        if (!outcome.duplicatedIgnored() && !preservedReceipts.isEmpty()) {
+            persistPreservedTaskOutputs(preservedReceipts);
         }
-        newExecution = newExecution.withMetadata(execution.getMetadata().nextAttempt()).withLabels(newLabels)
-            .withBreakpoints(breakpoints.map(s -> Arrays.stream(s.split(",")).map(Breakpoint::of).toList()).orElse(null));
-
-        newExecution = revision != null ? applyNewRevision(flow, newExecution) : newExecution;
-        if (emitEvent) {
-            eventPublisher.publishEvent(CrudEvent.create(newExecution));
-        }
-        return newExecution;
-    }
-
-    private Execution applyNewRevision(Flow flow, Execution newExecution) {
-        return newExecution.withFlowRevision(flow.getRevision())
-            .withVariables(flow.getVariables());
-    }
-
-    public Execution changeTaskRunState(final Execution execution, Flow flow, String taskRunId, State.Type newState) throws Exception {
-        // Resolve the actual execution containing the task run — may be a loop sub-execution
-        Execution targetExecution = findExecutionWithTaskRun(execution, taskRunId)
-            .map(ExecutionWithTaskRun::execution)
-            .orElse(execution);
-
-        Execution newExecution = markAs(targetExecution, flow, taskRunId, newState);
-
-        List<Label> newLabels = new ArrayList<>(ListUtils.emptyOnNull(newExecution.getLabels()));
-        if (!newLabels.contains(new Label(Label.RESTARTED, "true"))) {
-            newLabels.add(new Label(Label.RESTARTED, "true"));
-        }
-        newExecution = newExecution.withLabels(newLabels);
-
-        // if the execution was terminated, it could have executed errors/finally/afterExecutions, we must remove them as the execution will be restarted
-        if (targetExecution.getState().canChangeStatus()) {
-            List<TaskRun> newTaskRuns = newExecution.getTaskRunList();
-            // We need to remove global error tasks and flowable error tasks if any
-            flow
-                .allErrorsWithChildren()
-                .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-            // We need to remove global finally tasks and flowable error tasks if any
-            flow
-                .allFinallyWithChildren()
-                .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-            // We need to remove afterExecution tasks
-            ListUtils.emptyOnNull(flow.getAfterExecution())
-                .forEach(task -> newTaskRuns.removeIf(taskRun -> taskRun.getTaskId().equals(task.getId())));
-
-            newExecution = newExecution.withTaskRunList(newTaskRuns);
-        } else {
-            throw new IllegalArgumentException("You can only change the state of a task run for a terminated non killed execution.");
-        }
-
-        eventPublisher.publishEvent(CrudEvent.of(targetExecution, newExecution));
-        return newExecution;
+        return outcome.execution();
     }
 
     /**
-     * Find the execution (main or loop sub-execution) that contains the given task run.
-     * Searches the given execution first; if not found, searches loop sub-executions.
+     * 按当前会话企业查询单个执行实例快照；跨企业或不存在时返回 {@link Optional#empty()}。
      *
-     * @param execution the parent execution to search first
-     * @param taskRunId the task run ID to find
-     * @return the execution and task run pair, or empty if not found in any execution
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 执行实例编号；不能为 {@code null} 或空白
+     * @return 匹配的领域执行实例；不存在或跨企业时返回空
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
      */
-    public Optional<ExecutionWithTaskRun> findExecutionWithTaskRun(Execution execution, String taskRunId) {
-        Optional<TaskRun> maybeTaskRun = ListUtils.emptyOnNull(execution.getTaskRunList()).stream()
-            .filter(tr -> tr.getId().equals(taskRunId))
-            .findFirst();
-        if (maybeTaskRun.isPresent()) {
-            return Optional.of(new ExecutionWithTaskRun(execution, maybeTaskRun.get()));
+    public <S extends Session<U>, U extends SessionUser> Optional<Execution> findById(S session, String executionId) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        return executionCasRepository.loadEnvelope(identity.tenantId(), normalizedExecId)
+            .map(ExecutionEnvelope::execution);
+    }
+
+    /**
+     * 按当前会话企业与流程标识分页查询窄列执行摘要列表（绝不查询 {@code outputs} 与大 {@code value} 列）。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param flowId 目标流程标识；不能为 {@code null} 或空白
+     * @param offset 偏移量；必须大于等于 0
+     * @param limit 返回条数上限；必须大于 0
+     * @return 窄列投影列表；无记录时返回空列表
+     * @throws IllegalArgumentException 当会话无效、{@code flowId} 为空白或分页参数非法时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> List<ExecutionSummary> findByFlowId(
+        S session,
+        String flowId,
+        int offset,
+        int limit
+    ) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedFlowId = requireText(flowId, "flowId");
+        return executionCasRepository.findByFlowId(identity.tenantId(), normalizedFlowId, offset, limit);
+    }
+
+    /**
+     * 按当前会话企业仅查询执行实例的流程级 {@code outputs} 列；跨企业或实例不存在时抛出 {@link NoSuchElementException}。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 执行实例编号；不能为 {@code null} 或空白
+     * @return 不可变的流程级输出映射（无输出时返回空映射）
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
+     * @throws NoSuchElementException 当执行实例不存在或属于其他企业时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> Map<String, Object> getOutputs(S session, String executionId) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String normalizedExecId = requireText(executionId, "executionId");
+        return executionCasRepository.getOutputs(identity.tenantId(), normalizedExecId)
+            .orElseThrow(() -> new NoSuchElementException("Execution '" + normalizedExecId + "' not found"));
+    }
+
+    /**
+     * 按当前会话企业批量查询执行实例的全部节点轨迹投影：仅执行单条 SQL 查 {@code task_outputs}
+     * 并与执行快照中的 {@code taskRunList} 在内存中装配为 {@link NodeTrace} 列表，彻底消灭 N+1 查询。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 可信宿主会话
+     * @param executionId 执行实例编号；不能为 {@code null} 或空白
+     * @return 按执行步骤顺序排列的只读节点轨迹不可变列表
+     * @throws IllegalArgumentException 当会话无效或 {@code executionId} 为空白时抛出
+     * @throws NoSuchElementException 当执行实例不存在或属于其他企业时抛出
+     */
+    public <S extends Session<U>, U extends SessionUser> List<NodeTrace> findNodeTraces(S session, String executionId) {
+        SessionIdentity identity = requireSessionIdentity(session);
+        String tenantId = identity.tenantId();
+        String normalizedExecId = requireText(executionId, "executionId");
+
+        ExecutionEnvelope envelope = executionCasRepository.loadEnvelope(tenantId, normalizedExecId)
+            .orElseThrow(() -> new NoSuchElementException("Execution '" + normalizedExecId + "' not found"));
+        Execution execution = envelope.execution();
+        List<TaskRun> taskRuns = ListUtils.emptyOnNull(execution.getTaskRunList());
+        if (taskRuns.isEmpty()) {
+            return List.of();
         }
 
-        // Recursively search loop sub-executions to support nested loops; span every loop task, we don't
-        // know upfront which one the taskRunId belongs to
-        return executionRepository.findLoopSubExecutions(execution.getTenantId(), execution.getId(), null).stream()
-            .map(sub -> findExecutionWithTaskRun(sub, taskRunId))
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            .findFirst();
-    }
-
-    public Execution markAs(final Execution execution, FlowInterface flow, String taskRunId, State.Type newState) throws Exception {
-        // The task run may live in a loop sub-execution; find the right execution to operate on
-        Execution targetExecution = findExecutionWithTaskRun(execution, taskRunId)
-            .map(ExecutionWithTaskRun::execution)
-            .orElse(execution);
-        return this.markAs(targetExecution, flow, taskRunId, newState, null, null);
-    }
-
-    /**
-     * Holds an execution alongside the specific task run found within it.
-     *
-     * @param execution the execution (main or sub-execution) that contains the task run
-     * @param taskRun the task run found in that execution
-     */
-    public record ExecutionWithTaskRun(Execution execution, TaskRun taskRun) {
-    }
-
-    /**
-     * 将指定任务运行记录及其祖先容器推进到目标状态；针对 {@link Pause} 任务写入恢复输出，
-     * 在 {@link State.Type#KILLING} 路径下直接终结为 {@link State.Type#KILLED}，并在仍存在并行暂停任务时保持外层暂停态。
-     *
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @param flow 所属流程定义，不能为 {@code null}
-     * @param taskRunId 目标任务运行标识，不能为 {@code null}
-     * @param newState 目标迁移状态，不能为 {@code null}
-     * @param onResumeInputs 恢复输入参数，可为 {@code null}
-     * @param resumed 恢复审计信息，可为 {@code null}
-     * @return 更新后的执行实例副本
-     * @throws Exception 解析流程、定位任务或保存输出失败时抛出
-     */
-    private Execution markAs(final Execution execution, FlowInterface flow, String taskRunId, State.Type newState, @Nullable Map<String, Object> onResumeInputs,
-        @Nullable Pause.Resumed resumed) throws Exception {
-        Set<String> taskRunToRestart = this.taskRunToRestart(
-            execution,
-            taskRun -> taskRun.getId().equals(taskRunId)
+        // 单 SQL 批量读取全部尝试回执，并按 taskRunId 归并最新一次尝试
+        List<TaskOutputReceipt> receipts = ListUtils.emptyOnNull(
+            taskOutputRepository.findByExecutionId(tenantId, normalizedExecId)
         );
+        Map<String, TaskOutputReceipt> latestReceiptByTaskRunId = new LinkedHashMap<>();
+        for (TaskOutputReceipt receipt : receipts) {
+            TaskOutputReceipt existing = latestReceiptByTaskRunId.get(receipt.taskRunId());
+            if (existing == null || receipt.attempt() >= existing.attempt()) {
+                latestReceiptByTaskRunId.put(receipt.taskRunId(), receipt);
+            }
+        }
 
-        Execution newExecution = execution.withMetadata(execution.getMetadata().nextAttempt());
+        EngineStateStore stateStore = EngineStateStore.load(execution);
+        Map<String, Map<String, Object>> inlineOutputs = stateStore.inlineOutputs();
 
-        final FlowWithSource flowWithSource = flow instanceof FlowWithSource fws ? fws : flowParsingService.parse(flow, false);
+        List<NodeTrace> traces = new ArrayList<>(taskRuns.size());
+        for (TaskRun run : taskRuns) {
+            TaskOutputReceipt receipt = latestReceiptByTaskRunId.get(run.getId());
+            State state = run.getState();
+            State.Type stateType = state != null ? state.getCurrent() : State.Type.CREATED;
 
-        for (String s : taskRunToRestart) {
-            TaskRun originalTaskRun = newExecution.findTaskRunByTaskRunId(s);
-            Task task = flowWithSource.findTaskByTaskId(originalTaskRun.getTaskId());
-            boolean isFlowable = task.isFlowable();
+            Long startedAt = extractStartMillis(state);
+            Long endedAt = extractEndMillis(state);
+            Long durationMillis = (startedAt != null && endedAt != null)
+                ? Math.max(0L, endedAt - startedAt)
+                : null;
 
-            if (!isFlowable || s.equals(taskRunId)) {
-                TaskRun newTaskRun;
+            int attempt = receipt != null
+                ? receipt.attempt()
+                : (run.getAttempts() == null ? 0 : run.getAttempts().size());
 
-                State.Type targetState = newState;
-                if (task instanceof Pause pauseTask) {
-                    boolean isKilling = newState == State.Type.KILLING;
-                    State.Type terminalState = newState == State.Type.RUNNING ? State.Type.SUCCESS : (isKilling ? State.Type.KILLED : newState);
-                    Pause.Resumed _resumed = resumed != null ? resumed : Pause.Resumed.now(terminalState);
-                    Map<String, Object> outputs = pauseTask.generateOutputs(onResumeInputs, _resumed);
-                    taskOutputService.saveOutputs(originalTaskRun, outputs);
+            Map<String, Object> outputs = Collections.emptyMap();
+            String errorMessage = null;
+            if (receipt != null) {
+                outputs = receipt.values();
+                errorMessage = receipt.errorMessage();
+            } else if (inlineOutputs.containsKey(run.getTaskId())) {
+                outputs = inlineOutputs.get(run.getTaskId());
+            }
 
-                    // KILLING 路径不再执行 errors/finally 子任务，直接终结为 KILLED；普通恢复时无子任务则进入终态
-                    if (isKilling) {
-                        targetState = State.Type.KILLED;
-                    } else if (ListUtils.isEmpty(pauseTask.getErrors()) && ListUtils.isEmpty(pauseTask.getFinally())) {
-                        if (newState == State.Type.RUNNING) {
-                            targetState = State.Type.SUCCESS;
-                        }
-                    } else {
-                        // we should set the state to RUNNING so that subtasks are executed
-                        targetState = State.Type.RUNNING;
+            traces.add(NodeTrace.from(
+                run.getTaskId(),
+                run.getId(),
+                run.getParentTaskRunId(),
+                attempt,
+                stateType,
+                startedAt,
+                endedAt,
+                durationMillis,
+                outputs,
+                errorMessage
+            ));
+        }
+        return List.copyOf(traces);
+    }
+
+    /**
+     * 执行通用同步控制 CAS 闭环（最多重试 {@value #MAX_CONTROL_CAS_RETRIES} 次）：
+     * 无锁读快照 → 内存状态机校验与计算（业务状态非法立即快败不重试）→ 短事务内执行重启并发限流裁决
+     * 与 {@code xmin::text} CAS 提交（终态联动动作与子执行派生动作一并落盘 {@code pending_actions}，
+     * 终态且允许出队时同事务释放并发配额唤醒队头）→ 事务外同步派发外部动作并 CAS 销账。
+     *
+     * @param tenantId 企业标识
+     * @param executionId 执行实例编号
+     * @param dequeueOnTerminal 当控制指令直接将实例推进至终态时是否同事务出队下一排队实例
+     * @param evaluateRestartConcurrency 是否在短事务内执行重启流程级并发限流裁决（{@code CON-06}）
+     * @param controlAction 状态机控制回调函数
+     * @return 更新并提交后的领域执行实例
+     */
+    private Execution executeCasControl(
+        String tenantId,
+        String executionId,
+        boolean dequeueOnTerminal,
+        boolean evaluateRestartConcurrency,
+        ControlAction controlAction
+    ) {
+        for (int attempt = 0; attempt < MAX_CONTROL_CAS_RETRIES; attempt++) {
+            ExecutionEnvelope current = executionCasRepository.loadEnvelope(tenantId, executionId)
+                .orElseThrow(() -> new NoSuchElementException("Execution '" + executionId + "' not found"));
+            Execution currentExecution = current.execution();
+            int revision = currentExecution.getFlowRevision() == null ? 1 : currentExecution.getFlowRevision();
+            FlowWithSource flow = flowDefinitionRepository.findByRevision(tenantId, currentExecution.getFlowId(), revision, true)
+                .orElseThrow(() -> new NoSuchElementException(
+                    "Flow '" + currentExecution.getFlowId() + "' revision " + revision + " not found"
+                ));
+
+            String eventId = StringUtil.newId();
+            String controlPendingKey = CONTROL_PENDING_KEY_PREFIX + eventId;
+            long now = clock.nowMillis();
+            ControlOutcome outcome = controlAction.apply(current, flow, eventId, now);
+            AdvanceResult result = outcome.result();
+            FlowWithSource effectiveFlow = outcome.effectiveFlow();
+            if (!result.changed() && result.outboundActions().isEmpty() && result.childExecutions().isEmpty()) {
+                return currentExecution;
+            }
+
+            List<OutboundAction> baseActions = new ArrayList<>(result.outboundActions());
+            baseActions.addAll(FlowAdvanceProcessor.toSpawnChildActions(result.childExecutions()));
+            if (result.terminalReached()) {
+                baseActions.addAll(FlowAdvanceProcessor.buildTerminalOutboundActions(result.envelope(), now));
+            }
+
+            CasCommitResult commitResult = runInTransaction(dsl -> {
+                ExecutionEnvelope candidateEnvelope = result.envelope();
+                List<OutboundAction> finalActions = new ArrayList<>(baseActions);
+                boolean finalTerminalReached = result.terminalReached();
+
+                // 重启纳入流程级并发限流（CON-06）：在短事务内持顾问锁评估配额并按策略调整状态与动作
+                if (evaluateRestartConcurrency
+                    && dsl != null
+                    && candidateEnvelope.kind() != ExecutionKind.LOOP) {
+                    ExecutionStartCoordinator.ConcurrencyDecision decision =
+                        executionStartCoordinator.evaluateConcurrencyOnRestart(dsl, effectiveFlow, tenantId);
+                    if (decision.outcome() == ExecutionStartCoordinator.ConcurrencyDecision.Outcome.QUEUE) {
+                        Execution queuedExec = transitionExecutionState(
+                            candidateEnvelope.execution(),
+                            State.Type.QUEUED,
+                            now
+                        );
+                        candidateEnvelope = candidateEnvelope
+                            .withExecution(queuedExec, now)
+                            .withLifecycleFields(decision.queuedSeq(), null, null, now);
+                        finalActions = List.of();
+                        finalTerminalReached = false;
+                    } else if (decision.outcome() == ExecutionStartCoordinator.ConcurrencyDecision.Outcome.CANCEL) {
+                        Execution cancelledExec = transitionExecutionState(
+                            candidateEnvelope.execution(),
+                            State.Type.CANCELLED,
+                            now
+                        );
+                        candidateEnvelope = candidateEnvelope
+                            .withExecution(cancelledExec, now)
+                            .withLifecycleFields(null, now, Collections.emptyMap(), now);
+                        finalActions = new ArrayList<>(
+                            FlowAdvanceProcessor.buildTerminalOutboundActions(candidateEnvelope, now)
+                        );
+                        finalTerminalReached = true;
+                    } else if (decision.outcome() == ExecutionStartCoordinator.ConcurrencyDecision.Outcome.FAIL) {
+                        Execution failedExec = transitionExecutionState(
+                            candidateEnvelope.execution(),
+                            State.Type.FAILED,
+                            now
+                        );
+                        candidateEnvelope = candidateEnvelope
+                            .withExecution(failedExec, now)
+                            .withLifecycleFields(null, now, Collections.emptyMap(), now);
+                        finalActions = new ArrayList<>(
+                            FlowAdvanceProcessor.buildTerminalOutboundActions(candidateEnvelope, now)
+                        );
+                        finalTerminalReached = true;
                     }
                 }
-                newTaskRun = originalTaskRun.withState(targetState);
 
-                if (!ListUtils.isEmpty(originalTaskRun.getAttempts())) {
-                    List<TaskRunAttempt> attempts = new ArrayList<>(originalTaskRun.getAttempts());
-                    attempts.set(attempts.size() - 1, attempts.getLast().withState(targetState));
-                    newTaskRun = newTaskRun.withAttempts(attempts);
+                ExecutionEnvelope toPersist = finalActions.isEmpty()
+                    ? candidateEnvelope.withPendingActionCleared(controlPendingKey, now)
+                    : candidateEnvelope.withPendingActionAdded(controlPendingKey, finalActions, now);
+
+                Optional<Snapshot> newSnapshot = executionCasRepository.compareAndSwap(dsl, toPersist, current.snapshot());
+                if (newSnapshot.isEmpty()) {
+                    return CasCommitResult.conflict();
                 }
 
-                newExecution = newExecution.withTaskRun(newTaskRun);
-            } else {
-                newExecution = newExecution.withTaskRun(originalTaskRun.withState(State.Type.RUNNING));
+                OutboundAction dequeuedAction = null;
+                if (dequeueOnTerminal && finalTerminalReached && toPersist.kind() != ExecutionKind.LOOP && dsl != null) {
+                    dequeuedAction = executionStartCoordinator.dequeueNextOnTerminal(
+                        dsl,
+                        tenantId,
+                        toPersist.execution().getFlowId()
+                    ).orElse(null);
+                }
+                return CasCommitResult.committed(toPersist.execution(), List.copyOf(finalActions), dequeuedAction);
+            });
+
+            if (!commitResult.committed) {
+                continue;
             }
-        }
 
-        if (hasPausedTaskRun(newExecution)) {
-            // there are still some tasks paused, this can occur with parallel pause
-            return newExecution;
-        }
-
-        // 顶层无父容器且无未终态兄弟时可直接取消外层；位于容器内或存在在途兄弟时交由容器按正常流程收敛
-        if (newState == State.Type.CANCELLED) {
-            TaskRun targetRun = newExecution.findTaskRunByTaskRunId(taskRunId);
-            boolean hasParentOrInFlightSibling = targetRun.getParentTaskRunId() != null
-                || ListUtils.emptyOnNull(newExecution.getTaskRunList()).stream()
-                    .anyMatch(t -> !t.getId().equals(taskRunId) && !t.getState().isTerminated());
-            if (!hasParentOrInFlightSibling) {
-                return newExecution.withState(State.Type.CANCELLED);
+            if (outboundDispatchCoordinator != null) {
+                if (!commitResult.actionsToDispatch.isEmpty()) {
+                    outboundDispatchCoordinator.dispatchAndClearPending(
+                        tenantId,
+                        executionId,
+                        controlPendingKey,
+                        commitResult.actionsToDispatch
+                    );
+                }
+                if (commitResult.dequeuedAction != null) {
+                    FlowAdvanceEvent startEvent = commitResult.dequeuedAction.advanceEvent();
+                    outboundDispatchCoordinator.dispatchAndClearPending(
+                        startEvent.tenantId(),
+                        startEvent.executionId(),
+                        ExecutionStartCoordinator.pendingKeyForStart(startEvent.eventId()),
+                        List.of(commitResult.dequeuedAction)
+                    );
+                }
             }
+            return commitResult.execution;
         }
-
-        return newExecution.withState(State.Type.RESTARTED);
+        throw FlowConflictException.casConflict(tenantId, executionId);
     }
 
     /**
-     * 更新指定任务运行记录（以及可选的祖先任务）的状态；当标记为 {@link State.Type#RETRYING} 且执行当前因其他并行任务
-     * 处于 {@link State.Type#PAUSED} 时，保留外层 {@link State.Type#PAUSED} 状态不被覆写。
+     * 在内存中为重放实例的保留步骤构造待复制的 {@link TaskOutputReceipt} 列表，不提前写入数据库。
      *
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @param taskRunId 目标任务运行标识，不能为 {@code null}
-     * @param newState 目标状态，不能为 {@code null}
-     * @param markParents 为 {@code true} 时同步向上递归更新所有祖先任务，为 {@code false} 时仅更新目标任务
-     * @return 更新后的执行实例副本
-     * @throws Exception 找不到对应任务运行记录时抛出
+     * @param tenantId 企业标识
+     * @param sourceExecutionId 源执行实例编号
+     * @param replayedExecution 新生成的重放执行实例
+     * @param now 当前 UTC 毫秒时间戳
+     * @return 待写入新实例的不可变产出回执列表
      */
-    public Execution markWithTaskRunAs(final Execution execution, String taskRunId, State.Type newState, Boolean markParents) throws Exception {
-        TaskRun taskRun = execution.findTaskRunByTaskRunId(taskRunId);
-        Execution updatedExecution = execution.withTaskRun(taskRun.withState(newState));
-
-        if (markParents && taskRun.getParentTaskRunId() != null) {
-            return this.markWithTaskRunAs(updatedExecution, taskRun.getParentTaskRunId(), newState, true);
+    private List<TaskOutputReceipt> buildPreservedTaskOutputs(
+        String tenantId,
+        String sourceExecutionId,
+        Execution replayedExecution,
+        long now
+    ) {
+        List<TaskRun> preservedRuns = ListUtils.emptyOnNull(replayedExecution.getTaskRunList());
+        if (preservedRuns.isEmpty()) {
+            return List.of();
         }
-
-        if (newState == State.Type.RETRYING && execution.getState().isPaused() && hasPausedTaskRun(updatedExecution)) {
-            return updatedExecution;
+        List<TaskOutputReceipt> sourceReceipts = ListUtils.emptyOnNull(
+            taskOutputRepository.findByExecutionId(tenantId, sourceExecutionId)
+        );
+        if (sourceReceipts.isEmpty()) {
+            return List.of();
         }
-
-        return updatedExecution.withState(newState);
-    }
-
-    public PurgeResult purge(
-        Boolean purgeExecution,
-        Boolean purgeStorage,
-        @Nullable String tenantId,
-        @Nullable String flowId,
-        @Nullable ZonedDateTime startDate,
-        @Nullable ZonedDateTime endDate,
-        @Nullable List<State.Type> state,
-        int batchSize) throws IOException {
-        PurgeResult purgeResult = this.executionRepository
-            .find(
-                null,
+        Map<String, TaskOutputReceipt> latestByTaskId = new LinkedHashMap<>();
+        for (TaskOutputReceipt receipt : sourceReceipts) {
+            TaskOutputReceipt prev = latestByTaskId.get(receipt.taskId());
+            if (prev == null || receipt.attempt() >= prev.attempt()) {
+                latestByTaskId.put(receipt.taskId(), receipt);
+            }
+        }
+        List<TaskOutputReceipt> copiedList = new ArrayList<>();
+        for (TaskRun run : preservedRuns) {
+            TaskOutputReceipt sourceReceipt = latestByTaskId.get(run.getTaskId());
+            if (sourceReceipt == null) {
+                continue;
+            }
+            copiedList.add(TaskOutputReceipt.from(
                 tenantId,
-                null,
-                flowId,
-                startDate,
-                endDate,
-                state,
-                null,
-                null,
-                true
-            )
-            .buffer(batchSize)
-            .map(throwFunction(executions ->
-            {
-                PurgeResult.PurgeResultBuilder<?, ?> builder = PurgeResult.builder();
-
-                if (purgeExecution) {
-                    builder.executionsCount(this.executionRepository.purge(executions));
-                    builder.taskOutputsCount(this.taskOutputService.purge(executions));
-                    builder.executionOutputsCount(this.executionOutputService.purge(executions));
-                }
-
-                if (purgeStorage) {
-                    executions.forEach(throwConsumer(execution ->
-                    {
-                        URI uri = StorageContext.forExecution(execution).getExecutionStorageURI(StorageContext.FLOW_SCHEME);
-                        builder.storagesCount(storageInterface.deleteByPrefix(execution.getTenantId(), uri).size());
-                    }));
-                }
-
-                return (PurgeResult) builder.build();
-            }))
-            .reduce(
-                (a, b) -> a
-                    .toBuilder()
-                    .executionsCount(a.getExecutionsCount() + b.getExecutionsCount())
-                    .storagesCount(a.getStoragesCount() + b.getStoragesCount())
-                    .executionOutputsCount(a.getExecutionOutputsCount() + b.getExecutionOutputsCount())
-                    .taskOutputsCount(a.getTaskOutputsCount() + b.getTaskOutputsCount())
-                    .build()
-            )
-            .block();
-
-        if (purgeResult != null) {
-            return purgeResult;
+                replayedExecution.getId(),
+                run.getTaskId(),
+                run.getId(),
+                sourceReceipt.attempt(),
+                sourceReceipt.outcomeState(),
+                sourceReceipt.values(),
+                sourceReceipt.errorMessage(),
+                now
+            ));
         }
-
-        return PurgeResult.builder().build();
-    }
-
-    public void delete(
-        Execution execution,
-        boolean deleteStorage) throws IOException {
-        this.executionRepository.purge(execution);
-
-        if (deleteStorage) {
-            URI uri = StorageContext.forExecution(execution).getExecutionStorageURI(StorageContext.FLOW_SCHEME);
-            storageInterface.deleteByPrefix(execution.getTenantId(), uri);
-        }
+        return List.copyOf(copiedList);
     }
 
     /**
-     * Resume a paused execution to a new state.
-     * The execution must be paused or this call will be a no-op.
+     * 在单个短事务内批量持久化重放保留步骤的产出回执。
      *
-     * @param execution the execution to resume
-     * @param newState should be RUNNING or KILLING, other states may lead to undefined behavior
-     * @param flow the flow of the execution
-     * @return the execution in the new state.
-     * @throws Exception if the state of the execution cannot be updated
+     * @param receipts 待写入的产出回执列表
      */
-    public Execution resume(Execution execution, FlowInterface flow, State.Type newState, Pause.Resumed resumed) throws Exception {
-        return this.resume(execution, flow, newState, null, resumed);
-    }
-
-    /**
-     * Validates the inputs for an execution to be resumed.
-     * <p>
-     * The execution must be paused or this call will be a no-op.
-     *
-     * @param execution the execution to resume
-     * @param flow the flow of the execution
-     * @return the execution in the new state.
-     */
-    public Mono<List<InputAndValue>> validateForResume(final Execution execution, FlowInterface flow) {
-        return getFirstPausedTaskOr(execution, flow)
-            .flatMap(task ->
-            {
-                if (task.isPresent() && task.get() instanceof Pause pauseTask) {
-                    return Mono.just(flowInputOutput.resolveInputs(pauseTask.getOnResume(), flow, execution, Map.of()));
+    private void persistPreservedTaskOutputs(List<TaskOutputReceipt> receipts) {
+        runInTransaction(dsl -> {
+            for (TaskOutputReceipt receipt : receipts) {
+                if (dsl != null) {
+                    taskOutputRepository.upsertReceipt(dsl, receipt);
                 } else {
-                    return Mono.just(Collections.emptyList());
+                    taskOutputRepository.upsertReceipt(receipt);
                 }
-            });
-    }
-
-    /**
-     * Resume a paused execution to a new state.
-     * <p>
-     * The execution must be paused or this call will be a no-op.
-     *
-     * @param execution the execution to resume
-     * @param flow the flow of the execution
-     * @param inputs the onResume inputs
-     * @return the execution in the new state.
-     */
-    public Mono<List<InputAndValue>> validateForResume(final Execution execution, Flow flow, @Nullable Publisher<CompletedPart> inputs) {
-        return getFirstPausedTaskOr(execution, flow)
-            .flatMap(task ->
-            {
-                if (task.isPresent() && task.get() instanceof Pause pauseTask) {
-                    return flowInputOutput.validateExecutionInputs(pauseTask.getOnResume(), flow, execution, inputs);
-                } else {
-                    return Mono.just(Collections.emptyList());
-                }
-            });
-    }
-
-    /**
-     * Resume a paused execution to a new state.
-     * The execution must be paused or this call will be a no-op.
-     *
-     * @param execution the execution to resume
-     * @param flow the flow of the execution
-     * @param inputs the onResume inputs
-     * @return the execution in the new state.
-     */
-    public Mono<Map<String, Object>> readInputs(final Execution execution, FlowInterface flow, @Nullable Publisher<CompletedPart> inputs) {
-        return getFirstPausedTaskOr(execution, flow)
-            .flatMap(task ->
-            {
-                if (task.isPresent() && task.get() instanceof Pause pauseTask) {
-                    return flowInputOutput.readExecutionInputs(pauseTask.getOnResume(), flow, execution, inputs);
-                } else {
-                    return Mono.just(Collections.<String, Object> emptyMap());
-                }
-            })
-            .handle((resumeInputs, sink) ->
-            {
-                try {
-                    sink.next(resumeInputs);
-                } catch (Exception e) {
-                    sink.error(e);
-                }
-            });
-    }
-
-    private Mono<Optional<Task>> getFirstPausedTaskOr(Execution execution, FlowInterface flow) {
-        return Mono.create(sink ->
-        {
-            try {
-                final FlowWithSource flowWithSource = flow instanceof FlowWithSource fws ? fws : flowParsingService.parse(flow, false);
-                var runningTaskRun = execution
-                    .findFirstByState(State.Type.PAUSED)
-                    .map(throwFunction(task -> flowWithSource.findTaskByTaskId(task.getTaskId())));
-                sink.success(runningTaskRun);
-            } catch (InternalException | FlowProcessingException e) {
-                sink.error(e);
             }
+            return null;
         });
     }
 
     /**
-     * Resume a paused execution to a new state.
-     * The execution must be paused or this call will throw an IllegalArgumentException.
+     * 按可控 UTC 毫秒时间戳构造带单调历史时间戳的新执行状态快照。
      *
-     * @param execution the execution to resume
-     * @param newState should be RUNNING or KILLING, other states may lead to undefined behavior
-     * @param flow the flow of the execution
-     * @param inputs the onResume inputs
-     * @return the execution in the new state.
-     * @throws Exception if the state of the execution cannot be updated
+     * @param execution 原始执行对象
+     * @param nextType 目标状态类型
+     * @param nowMillis 当前 UTC 毫秒时间戳
+     * @return 更新状态后的执行对象副本
      */
-    public Execution resume(final Execution execution, FlowInterface flow, State.Type newState, @Nullable Map<String, Object> inputs, @Nullable Pause.Resumed resumed) throws Exception {
-        return resume(execution, flow, newState, null, inputs, resumed);
-    }
-
-    public Execution resume(
-        final Execution execution,
-        FlowInterface flow,
-        State.Type newState,
-        @Nullable String taskRunId,
-        @Nullable Map<String, Object> inputs,
-        @Nullable Pause.Resumed resumed) throws Exception {
-        Optional<TaskRun> pausedTaskRun;
-        if (taskRunId != null && !taskRunId.isBlank()) {
-            TaskRun target = execution.findTaskRunByTaskRunIdIfPresent(taskRunId.trim())
-                .orElseThrow(() -> new IllegalArgumentException("TaskRun '" + taskRunId + "' not found in execution '" + execution.getId() + "'"));
-            if (!target.getState().isPaused()) {
-                throw new IllegalArgumentException("TaskRun '" + taskRunId + "' is not paused (current state: " + target.getState().getCurrent() + ")");
-            }
-            pausedTaskRun = Optional.of(target);
-        } else {
-            pausedTaskRun = execution.findFirstByState(State.Type.PAUSED);
-        }
-
-        Execution unpausedExecution;
-        if (pausedTaskRun.isPresent()) {
-            final FlowWithSource flowWithSource = flow instanceof FlowWithSource fws ? fws : flowParsingService.parse(flow, false);
-            Task task = flowWithSource.findTaskByTaskId(pausedTaskRun.get().getTaskId());
-            if (task instanceof Loop) {
-                // find the first loop sub-execution that is paused and its corresponding taskrun
-                var subExecution = executionRepository.findLoopSubExecutions(execution.getTenantId(), execution.getId(), task.getId())
-                    .stream()
-                    .filter(e -> e.getState().isPaused())
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("No paused loop sub-execution found"));
-                return resume(subExecution, flow, newState, null, inputs, resumed);
-            } else {
-                unpausedExecution = this.markAs(execution, flow, pausedTaskRun.get().getId(), newState, inputs, resumed);
-            }
-        } else {
-            // we are in a manual execution pause, not triggered by the Pause task, so we just switch the execution to the new state.
-            if (!execution.getState().isPaused()) {
-                throw new IllegalArgumentException("The execution is not paused");
-            }
-            unpausedExecution = execution.withState(newState);
-        }
-
-        this.eventPublisher.publishEvent(CrudEvent.of(execution, unpausedExecution));
-        if (execution.getKind() == ExecutionKind.LOOP) {
-            // notify the parent execution
-            loopExecutionEventQueue.emit(new LoopExecutionEvent(unpausedExecution.getLoopRun(), unpausedExecution.getId(), unpausedExecution.getState().getCurrent(), null));
-        }
-        return unpausedExecution;
-    }
-
-    /**
-     * Pause a running execution.
-     * The execution must be running or this call will throw an IllegalArgumentException.
-     *
-     * @param execution the execution to resume
-     * @return the execution in the new state.
-     * @throws Exception if the state of the execution cannot be updated
-     */
-    public Execution pause(final Execution execution) throws Exception {
-        if (!execution.getState().isRunning()) {
-            throw new IllegalArgumentException("The execution is not running");
-        }
-
-        var pausedExecution = execution.withState(State.Type.PAUSED);
-
-        this.eventPublisher.publishEvent(CrudEvent.of(execution, pausedExecution));
-        return pausedExecution;
-    }
-
-    /**
-     * Lookup for all executions triggered by given execution id, and returns all the relevant
-     * {@link ExecutionKilled events} that should be requested. This method is not responsible for executing the events.
-     *
-     * @param tenantId of the parent execution.
-     * @param executionId of the parent execution.
-     * @return a {@link Flux} of zero or more {@link ExecutionKilled}.
-     */
-    public Flux<ExecutionKilledExecution> killSubflowExecutions(final String tenantId, final String executionId) {
-        // Lookup for all executions triggered by the current execution being killed.
-        Flux<Execution> executions = executionRepository.findAllByTriggerExecutionId(
-            tenantId,
-            executionId
-        );
-
-        // For each child execution not already KILLED, send
-        // subsequent kill events (that will be re-handled by the Executor).
-
-        return executions
-            .filter(childExecution ->
-            {
-                State state = childExecution.getState();
-                return state.getCurrent() != State.Type.KILLING && state.getCurrent() != State.Type.KILLED;
-            })
-            .map(
-                childExecution -> ExecutionKilledExecution
-                    .builder()
-                    .executionId(childExecution.getId())
-                    .isOnKillCascade(true)
-                    .state(ExecutionKilled.State.REQUESTED) // Event will be reentrant in the Executor.
-                    .tenantId(tenantId)
-                    .build()
-            );
-    }
-
-    /**
-     * Lookup for all loop sub-executions created by the given execution that are still running or paused,
-     * and returns the relevant {@link ExecutionKilledExecution} events that should be requested.
-     * This method is not responsible for executing the events.
-     *
-     * @param tenantId of the parent execution.
-     * @param executionId of the parent execution.
-     * @return a list of zero or more {@link ExecutionKilledExecution}.
-     */
-    public List<ExecutionKilledExecution> killLoopSubExecutions(final String tenantId, final String executionId) {
-        return executionRepository.findLoopSubExecutions(tenantId, executionId, null)
-            .stream()
-            .filter(subExecution -> subExecution.getState().isRunning() || subExecution.getState().isPaused())
-            .map(
-                subExecution -> (ExecutionKilledExecution) ExecutionKilledExecution.builder()
-                    .executionId(subExecution.getId())
-                    .isOnKillCascade(true)
-                    .state(ExecutionKilled.State.REQUESTED)
-                    .tenantId(tenantId)
-                    .build()
-            )
-            .toList();
-    }
-
-    /**
-     * Finds the last failing loop sub-execution associated with the given loop task run.
-     * Used when restarting an execution to identify which sub-execution needs to be restarted.
-     *
-     * @param execution the parent execution
-     * @param loopTaskRun the Loop task run in the parent execution
-     * @return the last restartable sub-execution for that loop task run, if any
-     */
-    public Optional<Execution> findLastFailingLoopSubExecution(Execution execution, TaskRun loopTaskRun) {
-        return executionRepository.findLoopSubExecutions(execution.getTenantId(), execution.getId(), loopTaskRun.getTaskId())
-            .stream()
-            .filter(sub -> sub.getLoopRun() != null && sub.getLoopRun().taskRunId().equals(loopTaskRun.getId()))
-            .filter(sub -> sub.getState().canBeRestarted())
-            .max(Comparator.comparingInt(sub -> sub.getLoopRun().index()));
-    }
-
-    /**
-     * Kill an execution.
-     *
-     * @return the execution in a KILLING state if not already terminated
-     */
-    public Execution kill(Execution execution, FlowInterface flow, Optional<State.Type> afterKillState) {
-        // We afford the double kill potential (KILLING & afterKillState != null) to ensure we put the afterKillState
-        if ((execution.getState().getCurrent() == State.Type.KILLING && afterKillState.isEmpty()) || execution.getState().isTerminated()) {
-            return execution;
-        }
-
-        Execution newExecution;
-        State.Type killingOrAfterKillState = afterKillState.orElse(State.Type.KILLING);
-        boolean hasPausedTaskRun = ListUtils.emptyOnNull(execution.getTaskRunList())
-            .stream()
-            .anyMatch(t -> t.getState().isPaused());
-        if (execution.getState().isPaused() || hasPausedTaskRun) {
-            // Must be resumed and killed, no need to send killing event to the worker as the execution is not executing anything in it.
-            // An edge case can exist where the execution is resumed automatically before we resume it with a killing.
-            try {
-                newExecution = this.resumeAllPausedForKill(execution, flow);
-                newExecution = newExecution.withState(killingOrAfterKillState);
-            } catch (Exception e) {
-                // if we cannot resume, we set it anyway to killing, so we don't throw
-                log.warn("Unable to resume a paused execution before killing it", e);
-                newExecution = execution.withState(killingOrAfterKillState);
-            }
-        } else if (execution.getState().isBreakpoint()) {
-            // Taskruns waiting at a breakpoint are never sent to a worker, so back to CREATED they are killed as never-run taskruns by the executor.
-            newExecution = execution
-                .withTaskRunList(breakpointTaskRunsToCreated(execution))
-                .withState(killingOrAfterKillState);
-        } else {
-            newExecution = execution.withState(killingOrAfterKillState);
-        }
-
-        // Because this method is expected to be called by the Executor we can return the Execution
-        // immediately without publishing a CrudEvent like it's done on pause/resume method.
-        return newExecution;
-    }
-
-    /**
-     * 在执行终止路径下恢复并终止全部非 {@link Loop} 的 {@link State.Type#PAUSED} 任务运行记录；
-     * 若仅存在 {@link Loop} 暂停任务则直接返回父执行本身，交由级联终止逻辑停止对应子执行，且不向父执行发送 {@code RESTARTED} 循环事件。
-     *
-     * @param execution 待终止的执行实例，不能为 {@code null}
-     * @param flow 所属流程定义，不能为 {@code null}
-     * @return 更新暂停任务状态后的执行实例副本
-     * @throws Exception 流程解析或标记任务状态失败时抛出
-     */
-    private Execution resumeAllPausedForKill(Execution execution, FlowInterface flow) throws Exception {
-        List<TaskRun> pausedTaskRuns = ListUtils.emptyOnNull(execution.getTaskRunList())
-            .stream()
-            .filter(t -> t.getState().isPaused())
-            .toList();
-
-        if (pausedTaskRuns.isEmpty()) {
-            return this.resume(execution, flow, State.Type.KILLING, null);
-        }
-
-        FlowWithSource flowWithSource = flow instanceof FlowWithSource fws ? fws : flowParsingService.parse(flow, false);
-        Execution current = execution;
-        boolean resumedNonLoop = false;
-        for (TaskRun pausedTaskRun : pausedTaskRuns) {
-            Task task = flowWithSource.findTaskByTaskId(pausedTaskRun.getTaskId());
-            if (task instanceof Loop) {
-                // Loop sub-executions are cascaded separately by ExecutionKilledExecutionMessageHandler#killLoopSubExecutions.
-                continue;
-            }
-            current = this.markAs(current, flowWithSource, pausedTaskRun.getId(), State.Type.KILLING, null, null);
-            resumedNonLoop = true;
-        }
-
-        if (resumedNonLoop) {
-            this.eventPublisher.publishEvent(CrudEvent.of(execution, current));
-        }
-        return current;
-    }
-
-    /**
-     * 判断执行实例中是否仍存在处于 {@link State.Type#PAUSED} 状态的任务运行记录。
-     *
-     * @param execution 待检查的执行实例，不能为 {@code null}
-     * @return 至少存在一个 {@link State.Type#PAUSED} 任务时返回 {@code true}，否则返回 {@code false}
-     */
-    private static boolean hasPausedTaskRun(Execution execution) {
-        return ListUtils.emptyOnNull(execution.getTaskRunList())
-            .stream()
-            .anyMatch(t -> t.getState().isPaused());
-    }
-
-    public Execution kill(Execution execution, FlowInterface flow) {
-        return this.kill(execution, flow, Optional.empty());
-    }
-
-    /**
-     * Start the given execution and block the calling thread until it reaches a terminal state, then
-     * return the terminal {@link Execution} (with computed flow-level outputs).
-     * <p>
-     * MUST only be called from a blocking-friendly thread (e.g. {@code TaskExecutors.IO}), never from a
-     * worker thread or a Netty event loop: a bounded worker pool blocking on a child execution can
-     * deadlock once slots are exhausted.
-     * <p>
-     * Polls the execution repository rather than the streaming service: a fast execution can terminate
-     * before any streaming subscriber is registered for its id. If the timeout elapses (or the calling
-     * thread is interrupted) the still-running orphan execution is asked to stop, to avoid a resource leak.
-     *
-     * @param execution the execution to start
-     * @param flow the flow associated with the execution
-     * @param timeout the maximum time to wait for the execution to terminate
-     * @return the terminal execution
-     */
-    public Execution runAndWait(Execution execution, Flow flow, Duration timeout) {
-        try {
-            // wait for the executor to confirm the Create command, then poll until a terminal state
-            emitCreateAndAwait(execution);
-
-            return Await.await()
-                .atMost(timeout)
-                .pollInterval(Duration.ofMillis(100))
-                .until(
-                    () -> executionRepository.findById(execution.getTenantId(), execution.getId()).orElse(null),
-                    terminal -> terminal != null && isFullyTerminated(flow, terminal)
-                );
-        } catch (RuntimeException e) {
-            // timeout, failed confirmation, or interruption: the child execution may still be running on
-            // the executor, request its kill so we don't leak a runaway execution.
-            requestKill(execution);
-            throw e;
-        }
-    }
-
-    /**
-     * Emit a {@link Create} command for the execution and block until the executor confirms it processed
-     * the command. Mirrors the start path used by webhook executions but kept here so blocking, repository
-     * -polling callers (e.g. the {@code subflow()} function) don't depend on the WebhookService.
-     */
-    private void emitCreateAndAwait(Execution execution) {
-        Optional<String> traceParent = openTelemetry
-            .map(OpenTelemetry::getPropagators)
-            .map(ContextPropagators::getTextMapPropagator)
-            .map(propagator ->
-            {
-                Map<String, String> carrier = new HashMap<>();
-                propagator.inject(io.opentelemetry.context.Context.current(), carrier, Map::put);
-                return carrier.get("traceparent");
-            });
-
-        Create command = Create.of(new ExecutionId(execution.getTenantId(), execution.getFlowId(), execution.getId(), execution.getFlowRevision()))
-            .withKind(execution.getKind())
-            .withTrigger(execution.getTrigger())
-            .withLabels(execution.getLabels())
-            .withInputs(execution.getInputs())
-            .withTraceParent(traceParent.orElse(null));
-
-        asyncOperationWaiter.submit(
-            execution.getId(),
-            operationId ->
-            {
-                try {
-                    executionCommandQueue.emit(command.withOperationId(operationId));
-                    eventPublisher.publishEvent(CrudEvent.create(execution));
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            },
-            asyncOperationsConfiguration.waitTimeout()
-        ).block(asyncOperationsConfiguration.waitTimeout());
-    }
-
-    private boolean isFullyTerminated(Flow flow, Execution execution) {
-        return isTerminated(flow, execution)
-            && ListUtils.emptyOnNull(execution.getTaskRunList()).stream().allMatch(taskRun -> taskRun.getState().isTerminated());
-    }
-
-    private void requestKill(Execution execution) {
-        try {
-            killQueue.emit(
-                ExecutionKilledExecution.builder()
-                    .executionId(execution.getId())
-                    .state(ExecutionKilled.State.REQUESTED)
-                    .tenantId(execution.getTenantId())
-                    .build()
-            );
-        } catch (Exception e) {
-            log.warn("Unable to request kill of orphan execution '{}'", execution.getId(), e);
-        }
-    }
-
-    /**
-     * 按自底向上规则传播终止状态到父容器：仅当父容器下全部已创建的直接子任务均已终态时才将其标为
-     * {@link State.Type#KILLED} 并继续向上递归；若仍存在未终态兄弟任务，则最多将父容器标为 {@link State.Type#KILLING}。
-     *
-     * @param taskRun 已终止的子任务运行记录，不能为 {@code null}
-     * @param execution 当前执行实例，不能为 {@code null}
-     * @return 更新父容器状态后的执行实例副本
-     * @throws InternalException 更新任务运行记录失败时抛出
-     */
-    public Execution killParentTaskruns(TaskRun taskRun, Execution execution) throws InternalException {
-        if (execution.getTaskRunList() == null) {
-            return execution;
-        }
-
-        Optional<TaskRun> maybeParent = execution.getTaskRunList().stream()
-            .filter(tr -> tr.getId().equals(taskRun.getParentTaskRunId()))
-            .findFirst();
-        // Parent may live in a different execution (e.g., a Loop task run in the parent execution when this is a Loop sub-execution).
-        // Skip kill propagation in that case, this is handled directly by killExecution.
-        if (maybeParent.isEmpty()) {
-            return execution;
-        }
-        var parentTaskRun = maybeParent.get();
-        if (parentTaskRun.getState().isTerminated()) {
-            return execution;
-        }
-
-        boolean allChildrenTerminated = execution.findChildren(parentTaskRun).stream()
-            .allMatch(child -> child.getState().isTerminated());
-        Execution newExecution = execution;
-        if (allChildrenTerminated) {
-            newExecution = newExecution.withTaskRun(parentTaskRun.withStateAndAttempt(State.Type.KILLED));
-            if (parentTaskRun.getParentTaskRunId() != null) {
-                return killParentTaskruns(parentTaskRun, newExecution);
-            }
-            return newExecution;
-        }
-
-        if (parentTaskRun.getState().getCurrent() != State.Type.KILLING) {
-            newExecution = newExecution.withTaskRun(parentTaskRun.withState(State.Type.KILLING));
-        }
-        return newExecution;
-    }
-
-    /**
-     * Update the labels of an execution.
-     */
-    public Execution updateLabels(Execution execution, List<Label> labels) {
-        Execution newExecution = execution.withLabels(labels);
-        eventPublisher.publishEvent(CrudEvent.of(execution, newExecution));
-        return newExecution;
-    }
-
-    @Getter
-    @SuperBuilder(toBuilder = true)
-    public static class PurgeResult {
-        @Builder.Default
-        private int executionsCount = 0;
-
-        @Builder.Default
-        private int taskOutputsCount = 0;
-
-        @Builder.Default
-        private int executionOutputsCount = 0;
-
-        @Builder.Default
-        private int storagesCount = 0;
-    }
-
-    private Set<String> removeWorkerTask(Flow flow, Execution execution, Set<String> taskRunToRestart, Map<String, String> mappingTaskRunId) throws InternalException {
-        Set<String> workerTaskRunId = taskRunToRestart
-            .stream()
-            .filter(throwPredicate(s ->
-            {
-                TaskRun taskRun = execution.findTaskRunByTaskRunId(s);
-                Task task = flow.findTaskByTaskId(taskRun.getTaskId());
-                return (task instanceof WorkingDirectory);
-            }))
-            .collect(Collectors.toSet());
-
-        GraphCluster graphCluster = GraphUtils.of(flow, execution);
-
-        return GraphUtils.successors(graphCluster, workerTaskRunId)
-            .stream()
-            .filter(task -> task instanceof AbstractGraphTask)
-            .map(task -> (AbstractGraphTask) task)
-            .filter(task -> task.getTaskRun() != null)
-            .filter(s -> !workerTaskRunId.contains(s.getTaskRun().getId()))
-            .map(s -> mappingTaskRunId.get(s.getTaskRun().getId()))
-            .collect(Collectors.toSet());
-    }
-
-    private Set<String> getAncestors(Execution execution, TaskRun taskRun) {
-        return Stream
-            .concat(
-                execution
-                    .findParents(taskRun)
-                    .stream(),
-                Stream.of(taskRun)
-            )
-            .map(TaskRun::getId)
-            .collect(Collectors.toSet());
-    }
-
-    private Map<String, String> mapTaskRunId(Execution execution, boolean keep) {
-        return execution
-            .getTaskRunList()
-            .stream()
-            .map(
-                t -> new AbstractMap.SimpleEntry<>(
-                    t.getId(),
-                    keep ? t.getId() : IdUtils.create()
-                )
-            )
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-    }
-
-    private TaskRun mapTaskRun(
-        Flow flow,
-        TaskRun originalTaskRun,
-        Map<String, String> mappingTaskRunId,
-        String newExecutionId,
-        State.Type newStateType,
-        Boolean toRestart) throws InternalException {
-        State alterState;
-        if (Boolean.TRUE.equals(originalTaskRun.getDynamic())) {
-            // dynamic task runs (task runs from dynamic worker task results) are fake task runs,
-            // we cannot get their corresponding task so we blidinly translate them to the new state.
-            alterState = originalTaskRun.withState(newStateType).getState();
-        } else {
-            Task task = flow.findTaskByTaskId(originalTaskRun.getTaskId());
-            if (!task.isFlowable() || task instanceof WorkingDirectory || task instanceof LoopUntil || task instanceof Loop) {
-                // The current task run is the reference task run, its default state will be newState.
-                alterState = originalTaskRun.withState(newStateType).getState();
-            } else {
-                // The current task run is an ascendant of the reference task run
-                alterState = originalTaskRun.withState(State.Type.RUNNING).getState();
+    private static Execution transitionExecutionState(Execution execution, State.Type nextType, long nowMillis) {
+        State current = execution.getState();
+        List<State.History> histories = current == null || current.getHistories() == null
+            ? new ArrayList<>()
+            : new ArrayList<>(current.getHistories());
+        long monotonicMillis = nowMillis;
+        if (!histories.isEmpty()) {
+            Instant lastDate = histories.getLast().getDate();
+            if (lastDate != null && lastDate.toEpochMilli() > monotonicMillis) {
+                monotonicMillis = lastDate.toEpochMilli();
             }
         }
-
-        return originalTaskRun
-            .forChildExecution(
-                mappingTaskRunId,
-                newExecutionId,
-                toRestart ? alterState : null
-            );
-    }
-
-    private Set<String> taskRunWithAncestors(Execution execution, List<TaskRun> taskRuns) {
-        return taskRuns
-            .stream()
-            .flatMap(throwFunction(taskRun -> this.getAncestors(execution, taskRun).stream()))
-            .collect(Collectors.toSet());
+        histories.add(new State.History(nextType, Instant.ofEpochMilli(monotonicMillis)));
+        return execution.toBuilder()
+            .state(new State(nextType, histories))
+            .build();
     }
 
     /**
-     * This method is used to retrieve previous existing execution
+     * 从 {@link State} 历史中提取起始时间 UTC 毫秒值。
      *
-     * @param retry The retry define in the flow of the failed execution
-     * @param execution The failed execution
-     * @return The next retry date, null if maxAttempt || maxDuration is reached
+     * @param state 步骤状态对象
+     * @return 首条状态记录时间戳毫秒值；无历史时返回 {@code null}
      */
-    public Instant nextRetryDate(AbstractRetry retry, Execution execution) {
-        if (retry.getMaxAttempts() != null && execution.getMetadata().getAttemptNumber() >= retry.getMaxAttempts()) {
-
+    private static Long extractStartMillis(@Nullable State state) {
+        if (state == null || state.getHistories() == null || state.getHistories().isEmpty()) {
             return null;
         }
+        State.History first = state.getHistories().getFirst();
+        return first.getDate() == null ? null : first.getDate().toEpochMilli();
+    }
 
-        Instant base = execution.getState().maxDate();
-        Instant originalCreatedDate = execution.getMetadata().getOriginalCreatedDate();
-        Instant nextDate = retry.nextRetryDate(execution.getMetadata().getAttemptNumber(), base);
-
-        if (retry.getMaxDuration() != null && nextDate.isAfter(originalCreatedDate.plus(retry.getMaxDuration()))) {
-
+    /**
+     * 从 {@link State} 历史中提取终态结束时间 UTC 毫秒值（未终结时返回 {@code null}）。
+     *
+     * @param state 步骤状态对象
+     * @return 终态末条历史时间戳毫秒值；未终结或无历史时返回 {@code null}
+     */
+    private static Long extractEndMillis(@Nullable State state) {
+        if (state == null || !state.isTerminated() || state.getHistories() == null || state.getHistories().isEmpty()) {
             return null;
         }
-
-        return nextDate;
+        State.History last = state.getHistories().getLast();
+        return last.getDate() == null ? null : last.getDate().toEpochMilli();
     }
 
     /**
-     * Force run the execution, it must be in a non-terminal state.
-     * - CREATED executions will be moved to RUNNING
-     * - PAUSED executions will be resumed
-     * All other non-terminated states will be no-op.
-     */
-    public Execution forceRun(Execution execution, Flow flow) throws Exception {
-        if (execution.getState().isTerminated()) {
-            throw new IllegalArgumentException("Only non terminated executions can be forced run.");
-        }
-
-        Execution newExecution = execution;
-        if (execution.getState().isCreated()) {
-            newExecution = execution.withState(State.Type.RUNNING);
-        }
-
-
-        if (execution.getState().getCurrent() == State.Type.PAUSED) {
-            // we return directly as resume already send an UPDATE event
-            return resume(execution, flow, State.Type.RUNNING, null);
-        }
-
-        // for all other states, we just return the same execution,
-        // it will be resent to the queue and forced re-processed.
-        eventPublisher.publishEvent(CrudEvent.of(execution, newExecution));
-        return newExecution;
-    }
-
-    /**
-     * Remove true if the execution is terminated, including afterExecution tasks if it's not a loop execution.
-     */
-    public boolean isTerminated(Flow flow, Execution execution) {
-        if (!execution.getState().isTerminated()) {
-            return false;
-        }
-
-        // only process after execution tasks if not a loop execution
-        if (execution.getKind() != ExecutionKind.LOOP) {
-            List<ResolvedTask> afterExecution = resolveAfterExecutionTasks(flow);
-            return execution.isTerminated(afterExecution);
-        } else {
-            // for loop executions, if the execution is terminated, there is nothing else to check
-            return true;
-        }
-    }
-
-    /**
-     * Resolve afterExecution tasks from a flow definition.
-     */
-    public List<ResolvedTask> resolveAfterExecutionTasks(Flow flow) {
-        if (flow == null || flow.getAfterExecution() == null) {
-            return Collections.emptyList();
-        }
-
-        return flow.getAfterExecution().stream()
-            .map(ResolvedTask::of)
-            .toList();
-    }
-
-    /**
-     * Resume an execution suspended at a breakpoint.
+     * 在 jOOQ 事务包装器存在时开启本地短事务，不存在（纯内存单测）时以 {@code null} 上下文直接执行回调。
      *
-     * @throws IllegalArgumentException if the execution is not suspended in a breakpoint
+     * @param <T> 回调返回值类型
+     * @param action 事务回调
+     * @return 回调返回值
      */
-    public Execution resumeFromBreakpoint(Execution execution, Optional<String> breakpoints) {
-        if (!execution.getState().isBreakpoint()) {
-            throw new IllegalArgumentException("Execution is not suspended");
+    private <T> T runInTransaction(TransactionWork<T> action) {
+        if (dslContextWrapper != null) {
+            return dslContextWrapper.transactionResult(configuration -> action.execute(DSL.using(configuration)));
         }
-        if (ListUtils.isEmpty(execution.getBreakpoints())) {
-            throw new IllegalArgumentException("Execution has no breakpoint");
-        }
-
-        // continue the execution: SUSPENDED taskrun will go back to CREATED, so the executor will send them to the WORKER
-        Execution resumed = execution.withState(State.Type.RUNNING)
-            .withTaskRunList(breakpointTaskRunsToCreated(execution))
-            .withBreakpoints(breakpoints.map(s -> Arrays.stream(s.split(",")).map(Breakpoint::of).toList()).orElse(null));
-
-        eventPublisher.publishEvent(CrudEvent.of(execution, resumed));
-        return resumed;
-    }
-
-    private static List<TaskRun> breakpointTaskRunsToCreated(Execution execution) {
-        return execution.getTaskRunList().stream()
-            .map(taskRun -> taskRun.getState().isBreakpoint() ? taskRun.withState(State.Type.CREATED) : taskRun)
-            .toList();
+        return action.execute(null);
     }
 
     /**
-     * Change the state of an execution.
+     * 严格校验宿主可信会话并提取 {@code tenantId} 与 {@code actorId}（{@code SEC-03}）。
+     *
+     * @param <S> 宿主会话类型
+     * @param <U> 会话用户类型
+     * @param session 宿主会话
+     * @return 校验通过的会话身份
+     * @throws IllegalArgumentException 当会话、企业或操作者标识为空时抛出
      */
-    public Execution changeState(Execution execution, State.Type newState) {
-        Execution changed = execution.withState(newState);
-        eventPublisher.publishEvent(CrudEvent.of(execution, changed));
-        return changed;
+    private static <S extends Session<U>, U extends SessionUser> SessionIdentity requireSessionIdentity(S session) {
+        if (session == null) {
+            throw new IllegalArgumentException("session must not be null");
+        }
+        String tenantId = session.getCompanyId();
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new IllegalArgumentException("Session.companyId must not be blank");
+        }
+        U user = session.getUser();
+        if (user == null || user.getId() == null || user.getId().isBlank()) {
+            throw new IllegalArgumentException("Session.user.id must not be blank");
+        }
+        return SessionIdentity.from(tenantId.trim(), user.getId().trim());
     }
 
+    /**
+     * 校验必填字符串参数非空非空白并返回去空白后的值。
+     *
+     * @param value 待校验值
+     * @param fieldName 参数名称
+     * @return 规范化后的非空白字符串
+     * @throws IllegalArgumentException 当参数为空或空白时抛出
+     */
+    private static String requireText(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+        return value.trim();
+    }
+
+    /**
+     * 规范化可选自定义标识：为 {@code null} 时返回 {@code null}，传入非空全空白字符串时拒绝。
+     *
+     * @param value 可选自定义标识
+     * @param fieldName 参数名称
+     * @return 去空白后的字符串或 {@code null}
+     * @throws IllegalArgumentException 当传入非空全空白字符串时抛出
+     */
+    private static String normalizeOptionalId(@Nullable String value, String fieldName) {
+        if (value == null) {
+            return null;
+        }
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank when provided");
+        }
+        return value.trim();
+    }
+
+    /**
+     * 内部会话身份值对象。
+     *
+     * @param tenantId 企业标识
+     * @param actorId 操作者标识
+     */
+    private record SessionIdentity(String tenantId, String actorId) {
+        /**
+         * 创建内部会话身份实例。
+         *
+         * @param tenantId 企业标识
+         * @param actorId 操作者标识
+         * @return 不可变 {@link SessionIdentity} 实例
+         */
+        static SessionIdentity from(String tenantId, String actorId) {
+            return new SessionIdentity(tenantId, actorId);
+        }
+    }
+
+    /**
+     * 内部状态机控制计算输出包装（附带本次控制实际生效的目标流程版本）。
+     *
+     * @param result 状态机推进结果
+     * @param effectiveFlow 实际生效的目标流程定义
+     */
+    private record ControlOutcome(AdvanceResult result, FlowWithSource effectiveFlow) {
+        /**
+         * 创建控制计算输出包装。
+         *
+         * @param result 状态机推进结果
+         * @param effectiveFlow 生效的目标流程定义
+         * @return 不可变 {@link ControlOutcome} 实例
+         */
+        static ControlOutcome of(AdvanceResult result, FlowWithSource effectiveFlow) {
+            return new ControlOutcome(result, effectiveFlow);
+        }
+    }
+
+    /**
+     * 状态机同步控制计算函数式接口。
+     */
+    @FunctionalInterface
+    private interface ControlAction {
+        /**
+         * 在纯内存中校验前置状态并计算控制指令后的执行信封与外部动作。
+         *
+         * @param envelope 当前读取的执行信封
+         * @param flow 实例对应流程定义
+         * @param eventId 本次控制事件标识
+         * @param now 当前 UTC 毫秒时间戳
+         * @return 状态机推进结果与生效流程定义
+         */
+        ControlOutcome apply(ExecutionEnvelope envelope, FlowWithSource flow, String eventId, long now);
+    }
+
+    /**
+     * 事务回调接口。
+     *
+     * @param <T> 返回值类型
+     */
+    @FunctionalInterface
+    private interface TransactionWork<T> {
+        /**
+         * 在事务上下文内执行操作。
+         *
+         * @param dsl jOOQ 上下文；纯内存单测允许为 {@code null}
+         * @return 操作结果
+         */
+        T execute(@Nullable DSLContext dsl);
+    }
+
+    /**
+     * 单次控制 CAS 提交结果。
+     */
+    private static class CasCommitResult {
+        private boolean committed;
+        private Execution execution;
+        private List<OutboundAction> actionsToDispatch;
+        private OutboundAction dequeuedAction;
+
+        /**
+         * 构造控制 CAS 提交结果。
+         *
+         * @param committed 是否提交成功
+         * @param execution 更新后的执行实例
+         * @param actionsToDispatch 待派发的外部动作列表
+         * @param dequeuedAction 终态同事务出队的下一排队启动动作；无出队时为 {@code null}
+         */
+        private CasCommitResult(
+            boolean committed,
+            @Nullable Execution execution,
+            List<OutboundAction> actionsToDispatch,
+            @Nullable OutboundAction dequeuedAction
+        ) {
+            this.committed = committed;
+            this.execution = execution;
+            this.actionsToDispatch = actionsToDispatch;
+            this.dequeuedAction = dequeuedAction;
+        }
+
+        /**
+         * 构造 CAS 并发冲突结果。
+         *
+         * @return {@code committed = false} 的结果
+         */
+        private static CasCommitResult conflict() {
+            return new CasCommitResult(false, null, List.of(), null);
+        }
+
+        /**
+         * 构造 CAS 提交成功结果。
+         *
+         * @param execution 更新后的执行实例
+         * @param actionsToDispatch 本次提交待派发动作
+         * @param dequeuedAction 可选出队动作
+         * @return {@code committed = true} 的结果
+         */
+        private static CasCommitResult committed(
+            Execution execution,
+            List<OutboundAction> actionsToDispatch,
+            @Nullable OutboundAction dequeuedAction
+        ) {
+            return new CasCommitResult(true, execution, actionsToDispatch, dequeuedAction);
+        }
+    }
 }

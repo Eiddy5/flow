@@ -17,7 +17,7 @@ import org.flow.plugin.api.annotations.PluginSubGroup;
 
 /** Builds HTTP representations of entries from the engine's existing plugin registry. */
 @Singleton
-final class PluginQueries {
+class PluginQueries {
     private final PluginService plugins;
     private final JsonSchemaGenerator schemas;
 
@@ -85,7 +85,7 @@ final class PluginQueries {
     }
 
     private static List<PluginModels.Example> examples(Class<?> type) {
-        var annotation = type.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
+        org.flow.plugin.api.annotations.Plugin annotation = type.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         if (annotation == null) {
             return List.of();
         }

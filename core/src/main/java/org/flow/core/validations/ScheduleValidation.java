@@ -1,14 +1,11 @@
 package org.flow.core.validations;
 
-import java.lang.annotation.*;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 
-import org.flow.core.validations.validator.ScheduleValidator;
-
-import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = ScheduleValidator.class)
 public @interface ScheduleValidation {
     String message() default "invalid cron expression ({validatedValue.cron})";
 

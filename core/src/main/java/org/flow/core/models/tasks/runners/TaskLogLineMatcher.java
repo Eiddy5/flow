@@ -27,7 +27,6 @@ import org.flow.core.models.executions.AbstractMetricEntry;
 import org.flow.core.models.executions.metrics.Counter;
 import org.flow.core.models.executions.metrics.Gauge;
 import org.flow.core.models.tasks.runners.otlp.OtlpRecord;
-import org.flow.core.queues.QueueException;
 import org.flow.core.runners.AssetEmit;
 import org.flow.core.runners.AssetEmitter;
 import org.flow.core.runners.RunContext;
@@ -130,8 +129,6 @@ public class TaskLogLineMatcher {
                 assetEmitter.emit(match.assets());
             } catch (IllegalVariableEvaluationException e) {
                 logger.warn("Unable to get asset emitter for log '{}'", logData, e);
-            } catch (QueueException e) {
-                logger.warn("Unable to emit asset for log '{}'", logData, e);
             }
         }
 

@@ -306,7 +306,7 @@ public class Flow extends AbstractTrigger implements TriggerOutput<Flow.Output> 
      *
      * @param executionOutputs the flow-level outputs of the terminated execution, they are stored outside of the
      *        execution so they must be loaded by the caller via the
-     *        {@link org.flow.core.services.ExecutionOutputService}.
+     *        flow-level outputs.
      */
     public Optional<Execution> evaluate(Optional<MultipleConditionWindow> multipleConditionWindow, RunContext runContext, org.flow.core.models.flows.Flow flow, Execution current,
         Map<String, Object> executionOutputs) {

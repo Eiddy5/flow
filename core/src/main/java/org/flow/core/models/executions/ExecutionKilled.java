@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import org.flow.core.models.HasUID;
 import org.flow.core.models.TenantInterface;
-import org.flow.core.queues.event.BroadcastEvent;
 
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -43,7 +42,7 @@ import lombok.experimental.SuperBuilder;
         @JsonSubTypes.Type(value = ExecutionKilledTaskRuns.class, name = "taskruns"),
     }
 )
-abstract public class ExecutionKilled implements TenantInterface, HasUID, BroadcastEvent {
+abstract public class ExecutionKilled implements TenantInterface, HasUID {
     abstract public String getType();
 
     public enum State {
@@ -61,7 +60,6 @@ abstract public class ExecutionKilled implements TenantInterface, HasUID, Broadc
      */
     protected String tenantId;
 
-    @Override
     public String key() {
         return uid();
     }

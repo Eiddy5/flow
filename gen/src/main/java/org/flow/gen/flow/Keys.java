@@ -4,30 +4,14 @@
 package org.flow.gen.flow;
 
 
-import org.flow.gen.flow.records.ExecutionOutputsRecord;
 import org.flow.gen.flow.records.ExecutionsRecord;
-import org.flow.gen.flow.records.ExecutordelayedRecord;
 import org.flow.gen.flow.records.FlowsRecord;
-import org.flow.gen.flow.records.LocksRecord;
-import org.flow.gen.flow.records.MultipleconditionsRecord;
-import org.flow.gen.flow.records.QueuesRecord;
-import org.flow.gen.flow.records.ServiceInstanceRecord;
-import org.flow.gen.flow.records.SettingsRecord;
 import org.flow.gen.flow.records.TaskOutputsRecord;
 import org.flow.gen.flow.records.TriggersRecord;
-import org.flow.gen.flow.records.WorkerJobRunningRecord;
-import org.flow.gen.flow.tables.ExecutionOutputsTable;
 import org.flow.gen.flow.tables.ExecutionsTable;
-import org.flow.gen.flow.tables.ExecutordelayedTable;
 import org.flow.gen.flow.tables.FlowsTable;
-import org.flow.gen.flow.tables.LocksTable;
-import org.flow.gen.flow.tables.MultipleconditionsTable;
-import org.flow.gen.flow.tables.QueuesTable;
-import org.flow.gen.flow.tables.ServiceInstanceTable;
-import org.flow.gen.flow.tables.SettingsTable;
 import org.flow.gen.flow.tables.TaskOutputsTable;
 import org.flow.gen.flow.tables.TriggersTable;
-import org.flow.gen.flow.tables.WorkerJobRunningTable;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
@@ -45,16 +29,8 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
-    public static final UniqueKey<ExecutionOutputsRecord> EXECUTION_OUTPUTS_PKEY = Internal.createUniqueKey(ExecutionOutputsTable.EXECUTION_OUTPUTS, DSL.name("execution_outputs_pkey"), new TableField[] { ExecutionOutputsTable.EXECUTION_OUTPUTS.KEY }, true);
     public static final UniqueKey<ExecutionsRecord> EXECUTIONS_PKEY = Internal.createUniqueKey(ExecutionsTable.EXECUTIONS, DSL.name("executions_pkey"), new TableField[] { ExecutionsTable.EXECUTIONS.KEY }, true);
-    public static final UniqueKey<ExecutordelayedRecord> EXECUTORDELAYED_PKEY = Internal.createUniqueKey(ExecutordelayedTable.EXECUTORDELAYED, DSL.name("executordelayed_pkey"), new TableField[] { ExecutordelayedTable.EXECUTORDELAYED.KEY }, true);
     public static final UniqueKey<FlowsRecord> FLOWS_PKEY = Internal.createUniqueKey(FlowsTable.FLOWS, DSL.name("flows_pkey"), new TableField[] { FlowsTable.FLOWS.KEY }, true);
-    public static final UniqueKey<LocksRecord> LOCKS_PKEY = Internal.createUniqueKey(LocksTable.LOCKS, DSL.name("locks_pkey"), new TableField[] { LocksTable.LOCKS.KEY }, true);
-    public static final UniqueKey<MultipleconditionsRecord> MULTIPLECONDITIONS_PKEY = Internal.createUniqueKey(MultipleconditionsTable.MULTIPLECONDITIONS, DSL.name("multipleconditions_pkey"), new TableField[] { MultipleconditionsTable.MULTIPLECONDITIONS.KEY }, true);
-    public static final UniqueKey<QueuesRecord> QUEUES_PKEY = Internal.createUniqueKey(QueuesTable.QUEUES, DSL.name("queues_pkey"), new TableField[] { QueuesTable.QUEUES.OFFSET }, true);
-    public static final UniqueKey<ServiceInstanceRecord> SERVICE_INSTANCE_PKEY = Internal.createUniqueKey(ServiceInstanceTable.SERVICE_INSTANCE, DSL.name("service_instance_pkey"), new TableField[] { ServiceInstanceTable.SERVICE_INSTANCE.KEY }, true);
-    public static final UniqueKey<SettingsRecord> SETTINGS_PKEY = Internal.createUniqueKey(SettingsTable.SETTINGS, DSL.name("settings_pkey"), new TableField[] { SettingsTable.SETTINGS.KEY }, true);
     public static final UniqueKey<TaskOutputsRecord> TASK_OUTPUTS_PKEY = Internal.createUniqueKey(TaskOutputsTable.TASK_OUTPUTS, DSL.name("task_outputs_pkey"), new TableField[] { TaskOutputsTable.TASK_OUTPUTS.KEY }, true);
     public static final UniqueKey<TriggersRecord> TRIGGERS_PKEY = Internal.createUniqueKey(TriggersTable.TRIGGERS, DSL.name("triggers_pkey"), new TableField[] { TriggersTable.TRIGGERS.KEY }, true);
-    public static final UniqueKey<WorkerJobRunningRecord> WORKER_JOB_RUNNING_PKEY = Internal.createUniqueKey(WorkerJobRunningTable.WORKER_JOB_RUNNING, DSL.name("worker_job_running_pkey"), new TableField[] { WorkerJobRunningTable.WORKER_JOB_RUNNING.KEY }, true);
 }

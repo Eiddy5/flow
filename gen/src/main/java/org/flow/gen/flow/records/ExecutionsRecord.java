@@ -4,8 +4,6 @@
 package org.flow.gen.flow.records;
 
 
-import java.time.OffsetDateTime;
-
 import org.flow.gen.flow.pojos.ExecutionsObject;
 import org.flow.gen.flow.tables.ExecutionsTable;
 import org.jooq.JSONB;
@@ -36,239 +34,269 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     }
 
     /**
-     * Setter for <code>executions.value</code>.
-     */
-    public void setValue(JSONB value) {
-        set(1, value);
-    }
-
-    /**
-     * Getter for <code>executions.value</code>.
-     */
-    public JSONB getValue() {
-        return (JSONB) get(1);
-    }
-
-    /**
-     * Setter for <code>executions.deleted</code>.
-     */
-    public void setDeleted(Boolean value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>executions.deleted</code>.
-     */
-    public Boolean getDeleted() {
-        return (Boolean) get(2);
-    }
-
-    /**
-     * Setter for <code>executions.id</code>.
-     */
-    public void setId(String value) {
-        set(3, value);
-    }
-
-    /**
-     * Getter for <code>executions.id</code>.
-     */
-    public String getId() {
-        return (String) get(3);
-    }
-
-    /**
-     * Setter for <code>executions.flow_id</code>.
-     */
-    public void setFlowId(String value) {
-        set(4, value);
-    }
-
-    /**
-     * Getter for <code>executions.flow_id</code>.
-     */
-    public String getFlowId() {
-        return (String) get(4);
-    }
-
-    /**
-     * Setter for <code>executions.state_current</code>.
-     */
-    public void setStateCurrent(String value) {
-        set(5, value);
-    }
-
-    /**
-     * Getter for <code>executions.state_current</code>.
-     */
-    public String getStateCurrent() {
-        return (String) get(5);
-    }
-
-    /**
-     * Setter for <code>executions.start_date</code>.
-     */
-    public void setStartDate(OffsetDateTime value) {
-        set(6, value);
-    }
-
-    /**
-     * Getter for <code>executions.start_date</code>.
-     */
-    public OffsetDateTime getStartDate() {
-        return (OffsetDateTime) get(6);
-    }
-
-    /**
-     * Setter for <code>executions.end_date</code>.
-     */
-    public void setEndDate(OffsetDateTime value) {
-        set(7, value);
-    }
-
-    /**
-     * Getter for <code>executions.end_date</code>.
-     */
-    public OffsetDateTime getEndDate() {
-        return (OffsetDateTime) get(7);
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public void setFulltext(Object value) {
-        set(8, value);
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public Object getFulltext() {
-        return get(8);
-    }
-
-    /**
      * Setter for <code>executions.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(9, value);
+        set(1, value);
     }
 
     /**
      * Getter for <code>executions.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(9);
+        return (String) get(1);
     }
 
     /**
-     * Setter for <code>executions.trigger_execution_id</code>.
+     * Setter for <code>executions.id</code>.
      */
-    public void setTriggerExecutionId(String value) {
-        set(10, value);
+    public void setId(String value) {
+        set(2, value);
     }
 
     /**
-     * Getter for <code>executions.trigger_execution_id</code>.
+     * Getter for <code>executions.id</code>.
      */
-    public String getTriggerExecutionId() {
-        return (String) get(10);
+    public String getId() {
+        return (String) get(2);
+    }
+
+    /**
+     * Setter for <code>executions.flow_id</code>.
+     */
+    public void setFlowId(String value) {
+        set(3, value);
+    }
+
+    /**
+     * Getter for <code>executions.flow_id</code>.
+     */
+    public String getFlowId() {
+        return (String) get(3);
+    }
+
+    /**
+     * Setter for <code>executions.flow_revision</code>.
+     */
+    public void setFlowRevision(Integer value) {
+        set(4, value);
+    }
+
+    /**
+     * Getter for <code>executions.flow_revision</code>.
+     */
+    public Integer getFlowRevision() {
+        return (Integer) get(4);
     }
 
     /**
      * Setter for <code>executions.kind</code>.
      */
     public void setKind(String value) {
-        set(11, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>executions.kind</code>.
      */
     public String getKind() {
-        return (String) get(11);
+        return (String) get(5);
     }
 
     /**
-     * Setter for <code>executions.trigger_id</code>.
+     * Setter for <code>executions.state_current</code>.
      */
-    public void setTriggerId(String value) {
+    public void setStateCurrent(String value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>executions.state_current</code>.
+     */
+    public String getStateCurrent() {
+        return (String) get(6);
+    }
+
+    /**
+     * Setter for <code>executions.parent_execution_id</code>.
+     */
+    public void setParentExecutionId(String value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>executions.parent_execution_id</code>.
+     */
+    public String getParentExecutionId() {
+        return (String) get(7);
+    }
+
+    /**
+     * Setter for <code>executions.original_execution_id</code>.
+     */
+    public void setOriginalExecutionId(String value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>executions.original_execution_id</code>.
+     */
+    public String getOriginalExecutionId() {
+        return (String) get(8);
+    }
+
+    /**
+     * Setter for <code>executions.parent_task_run_id</code>.
+     */
+    public void setParentTaskRunId(String value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>executions.parent_task_run_id</code>.
+     */
+    public String getParentTaskRunId() {
+        return (String) get(9);
+    }
+
+    /**
+     * Setter for <code>executions.queued_seq</code>.
+     */
+    public void setQueuedSeq(Long value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>executions.queued_seq</code>.
+     */
+    public Long getQueuedSeq() {
+        return (Long) get(10);
+    }
+
+    /**
+     * Setter for <code>executions.awaiting_caller</code>.
+     */
+    public void setAwaitingCaller(Boolean value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>executions.awaiting_caller</code>.
+     */
+    public Boolean getAwaitingCaller() {
+        return (Boolean) get(11);
+    }
+
+    /**
+     * Setter for <code>executions.pending_actions</code>.
+     */
+    public void setPendingActions(JSONB value) {
         set(12, value);
     }
 
     /**
-     * Getter for <code>executions.trigger_id</code>.
+     * Getter for <code>executions.pending_actions</code>.
      */
-    public String getTriggerId() {
-        return (String) get(12);
+    public JSONB getPendingActions() {
+        return (JSONB) get(12);
     }
 
     /**
-     * Setter for <code>executions.parent_id</code>.
+     * Setter for <code>executions.recent_event_ids</code>.
      */
-    public void setParentId(String value) {
+    public void setRecentEventIds(JSONB value) {
         set(13, value);
     }
 
     /**
-     * Getter for <code>executions.parent_id</code>.
+     * Getter for <code>executions.recent_event_ids</code>.
      */
-    public String getParentId() {
-        return (String) get(13);
+    public JSONB getRecentEventIds() {
+        return (JSONB) get(13);
     }
 
     /**
-     * Setter for <code>executions.loop_run_index</code>.
+     * Setter for <code>executions.value</code>.
      */
-    public void setLoopRunIndex(Integer value) {
+    public void setValue(JSONB value) {
         set(14, value);
     }
 
     /**
-     * Getter for <code>executions.loop_run_index</code>.
+     * Getter for <code>executions.value</code>.
      */
-    public Integer getLoopRunIndex() {
-        return (Integer) get(14);
+    public JSONB getValue() {
+        return (JSONB) get(14);
     }
 
     /**
-     * Setter for <code>executions.loop_run_task_id</code>.
+     * Setter for <code>executions.outputs</code>.
      */
-    public void setLoopRunTaskId(String value) {
+    public void setOutputs(JSONB value) {
         set(15, value);
     }
 
     /**
-     * Getter for <code>executions.loop_run_task_id</code>.
+     * Getter for <code>executions.outputs</code>.
      */
-    public String getLoopRunTaskId() {
-        return (String) get(15);
+    public JSONB getOutputs() {
+        return (JSONB) get(15);
     }
 
     /**
-     * Setter for <code>executions.state_duration</code>.
+     * Setter for <code>executions.start_date</code>.
      */
-    public void setStateDuration(Long value) {
+    public void setStartDate(Long value) {
         set(16, value);
     }
 
     /**
-     * Getter for <code>executions.state_duration</code>.
+     * Getter for <code>executions.start_date</code>.
      */
-    public Long getStateDuration() {
+    public Long getStartDate() {
         return (Long) get(16);
+    }
+
+    /**
+     * Setter for <code>executions.end_date</code>.
+     */
+    public void setEndDate(Long value) {
+        set(17, value);
+    }
+
+    /**
+     * Getter for <code>executions.end_date</code>.
+     */
+    public Long getEndDate() {
+        return (Long) get(17);
+    }
+
+    /**
+     * Setter for <code>executions.updated_at</code>.
+     */
+    public void setUpdatedAt(Long value) {
+        set(18, value);
+    }
+
+    /**
+     * Getter for <code>executions.updated_at</code>.
+     */
+    public Long getUpdatedAt() {
+        return (Long) get(18);
+    }
+
+    /**
+     * Setter for <code>executions.deleted</code>.
+     */
+    public void setDeleted(Boolean value) {
+        set(19, value);
+    }
+
+    /**
+     * Getter for <code>executions.deleted</code>.
+     */
+    public Boolean getDeleted() {
+        return (Boolean) get(19);
     }
 
     // -------------------------------------------------------------------------
@@ -294,26 +322,29 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     /**
      * Create a detached, initialised ExecutionsRecord
      */
-    public ExecutionsRecord(String key, JSONB value, Boolean deleted, String id, String flowId, String stateCurrent, OffsetDateTime startDate, OffsetDateTime endDate, Object fulltext, String tenantId, String triggerExecutionId, String kind, String triggerId, String parentId, Integer loopRunIndex, String loopRunTaskId, Long stateDuration) {
+    public ExecutionsRecord(String key, String tenantId, String id, String flowId, Integer flowRevision, String kind, String stateCurrent, String parentExecutionId, String originalExecutionId, String parentTaskRunId, Long queuedSeq, Boolean awaitingCaller, JSONB pendingActions, JSONB recentEventIds, JSONB value, JSONB outputs, Long startDate, Long endDate, Long updatedAt, Boolean deleted) {
         super(ExecutionsTable.EXECUTIONS);
 
         setKey(key);
-        setValue(value);
-        setDeleted(deleted);
+        setTenantId(tenantId);
         setId(id);
         setFlowId(flowId);
+        setFlowRevision(flowRevision);
+        setKind(kind);
         setStateCurrent(stateCurrent);
+        setParentExecutionId(parentExecutionId);
+        setOriginalExecutionId(originalExecutionId);
+        setParentTaskRunId(parentTaskRunId);
+        setQueuedSeq(queuedSeq);
+        setAwaitingCaller(awaitingCaller);
+        setPendingActions(pendingActions);
+        setRecentEventIds(recentEventIds);
+        setValue(value);
+        setOutputs(outputs);
         setStartDate(startDate);
         setEndDate(endDate);
-        setFulltext(fulltext);
-        setTenantId(tenantId);
-        setTriggerExecutionId(triggerExecutionId);
-        setKind(kind);
-        setTriggerId(triggerId);
-        setParentId(parentId);
-        setLoopRunIndex(loopRunIndex);
-        setLoopRunTaskId(loopRunTaskId);
-        setStateDuration(stateDuration);
+        setUpdatedAt(updatedAt);
+        setDeleted(deleted);
     }
 
 
@@ -326,44 +357,50 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
 
         if (value != null) {
             setKey(value.key);
-            setValue(value.value);
-            setDeleted(value.deleted);
+            setTenantId(value.tenantId);
             setId(value.id);
             setFlowId(value.flowId);
+            setFlowRevision(value.flowRevision);
+            setKind(value.kind);
             setStateCurrent(value.stateCurrent);
+            setParentExecutionId(value.parentExecutionId);
+            setOriginalExecutionId(value.originalExecutionId);
+            setParentTaskRunId(value.parentTaskRunId);
+            setQueuedSeq(value.queuedSeq);
+            setAwaitingCaller(value.awaitingCaller);
+            setPendingActions(value.pendingActions);
+            setRecentEventIds(value.recentEventIds);
+            setValue(value.value);
+            setOutputs(value.outputs);
             setStartDate(value.startDate);
             setEndDate(value.endDate);
-            setFulltext(value.fulltext);
-            setTenantId(value.tenantId);
-            setTriggerExecutionId(value.triggerExecutionId);
-            setKind(value.kind);
-            setTriggerId(value.triggerId);
-            setParentId(value.parentId);
-            setLoopRunIndex(value.loopRunIndex);
-            setLoopRunTaskId(value.loopRunTaskId);
-            setStateDuration(value.stateDuration);
+            setUpdatedAt(value.updatedAt);
+            setDeleted(value.deleted);
         }
     }
 
     public ExecutionsObject asObject() {
         ExecutionsObject object = new ExecutionsObject();
         object.key = getKey();
-        object.value = getValue();
-        object.deleted = getDeleted();
+        object.tenantId = getTenantId();
         object.id = getId();
         object.flowId = getFlowId();
+        object.flowRevision = getFlowRevision();
+        object.kind = getKind();
         object.stateCurrent = getStateCurrent();
+        object.parentExecutionId = getParentExecutionId();
+        object.originalExecutionId = getOriginalExecutionId();
+        object.parentTaskRunId = getParentTaskRunId();
+        object.queuedSeq = getQueuedSeq();
+        object.awaitingCaller = getAwaitingCaller();
+        object.pendingActions = getPendingActions();
+        object.recentEventIds = getRecentEventIds();
+        object.value = getValue();
+        object.outputs = getOutputs();
         object.startDate = getStartDate();
         object.endDate = getEndDate();
-        object.fulltext = getFulltext();
-        object.tenantId = getTenantId();
-        object.triggerExecutionId = getTriggerExecutionId();
-        object.kind = getKind();
-        object.triggerId = getTriggerId();
-        object.parentId = getParentId();
-        object.loopRunIndex = getLoopRunIndex();
-        object.loopRunTaskId = getLoopRunTaskId();
-        object.stateDuration = getStateDuration();
+        object.updatedAt = getUpdatedAt();
+        object.deleted = getDeleted();
         return object;
     }
 
@@ -375,22 +412,25 @@ public class ExecutionsRecord extends UpdatableRecordImpl<ExecutionsRecord> {
     public ExecutionsObject toPojo() {
         ExecutionsObject pojo = new ExecutionsObject();
         pojo.key = getKey();
-        pojo.value = getValue();
-        pojo.deleted = getDeleted();
+        pojo.tenantId = getTenantId();
         pojo.id = getId();
         pojo.flowId = getFlowId();
+        pojo.flowRevision = getFlowRevision();
+        pojo.kind = getKind();
         pojo.stateCurrent = getStateCurrent();
+        pojo.parentExecutionId = getParentExecutionId();
+        pojo.originalExecutionId = getOriginalExecutionId();
+        pojo.parentTaskRunId = getParentTaskRunId();
+        pojo.queuedSeq = getQueuedSeq();
+        pojo.awaitingCaller = getAwaitingCaller();
+        pojo.pendingActions = getPendingActions();
+        pojo.recentEventIds = getRecentEventIds();
+        pojo.value = getValue();
+        pojo.outputs = getOutputs();
         pojo.startDate = getStartDate();
         pojo.endDate = getEndDate();
-        pojo.fulltext = getFulltext();
-        pojo.tenantId = getTenantId();
-        pojo.triggerExecutionId = getTriggerExecutionId();
-        pojo.kind = getKind();
-        pojo.triggerId = getTriggerId();
-        pojo.parentId = getParentId();
-        pojo.loopRunIndex = getLoopRunIndex();
-        pojo.loopRunTaskId = getLoopRunTaskId();
-        pojo.stateDuration = getStateDuration();
+        pojo.updatedAt = getUpdatedAt();
+        pojo.deleted = getDeleted();
         return pojo;
     }
 }

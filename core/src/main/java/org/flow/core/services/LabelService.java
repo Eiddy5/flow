@@ -12,7 +12,7 @@ import org.flow.core.utils.ListUtils;
 
 import jakarta.annotation.Nullable;
 
-public final class LabelService {
+public class LabelService {
     private LabelService() {
     }
 
@@ -37,12 +37,12 @@ public final class LabelService {
      * labels in here would make them win that merge, where the contributed ones are appended last.
      */
     public static List<Label> fromTrigger(RunContext runContext, AbstractTrigger trigger, Map<String, Object> variables) {
-        final List<Label> labels = new ArrayList<>();
+        List<Label> labels = new ArrayList<>();
 
         // It is better to remove system labels before rendering
         List<Label> triggerLabels = labelsExcludingSystem(trigger.getLabels());
         for (Label label : triggerLabels) {
-            final var value = renderLabelValue(runContext, label, variables);
+            String value = renderLabelValue(runContext, label, variables);
             if (value != null) {
                 labels.add(new Label(label.key(), value));
             }

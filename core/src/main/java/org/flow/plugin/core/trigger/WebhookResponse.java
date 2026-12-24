@@ -23,7 +23,7 @@ public record WebhookResponse(
      * Builds the webhook response from an execution.
      *
      * @param outputs the flow-level outputs of the execution, they are stored outside of the execution so they must be
-     *                loaded by the caller via the {@link org.flow.core.services.ExecutionOutputService}.
+     *                loaded by the caller.
      */
     public static WebhookResponse fromExecution(Execution execution, Map<String, Object> outputs, URI url) {
         return new WebhookResponse(

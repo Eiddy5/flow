@@ -2,7 +2,7 @@ package org.flow.core.models.assets;
 
 import org.junit.jupiter.api.Test;
 
-import org.flow.core.models.validations.ModelValidator;
+import org.flow.core.validations.FlowValidationService;
 
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @MicronautTest
 class AssetValidationTest {
     @Inject
-    private ModelValidator modelValidator;
+    private FlowValidationService flowValidationService;
 
     @Test
     void shouldAcceptCrnFormattedIdWithColons() {
@@ -22,7 +22,7 @@ class AssetValidationTest {
             .type("MY_OWN_ASSET_TYPE")
             .build();
 
-        assertThat(modelValidator.isValid(asset)).isEmpty();
+        assertThat(flowValidationService.isValid(asset)).isEmpty();
     }
 
     @Test
@@ -32,7 +32,7 @@ class AssetValidationTest {
             .type("MY_OWN_ASSET_TYPE")
             .build();
 
-        assertThat(modelValidator.isValid(asset)).isEmpty();
+        assertThat(flowValidationService.isValid(asset)).isEmpty();
     }
 
     @Test
@@ -42,7 +42,7 @@ class AssetValidationTest {
             .type("MY_OWN_ASSET_TYPE")
             .build();
 
-        assertThat(modelValidator.isValid(asset))
+        assertThat(flowValidationService.isValid(asset))
             .get()
             .isInstanceOf(ConstraintViolationException.class);
     }
@@ -54,7 +54,7 @@ class AssetValidationTest {
             .type("MY_OWN_ASSET_TYPE")
             .build();
 
-        assertThat(modelValidator.isValid(asset))
+        assertThat(flowValidationService.isValid(asset))
             .get()
             .isInstanceOf(ConstraintViolationException.class);
     }

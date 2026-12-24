@@ -1,7 +1,6 @@
 package org.flow.core.runners;
 
 import org.flow.core.models.HasUID;
-import org.flow.core.queues.event.KeyedDispatchEvent;
 
 import jakarta.annotation.Nullable;
 
@@ -11,18 +10,14 @@ import jakarta.annotation.Nullable;
  *
  * <p>
  * The internal routing convention is unchanged: {@code null} or empty {@code workerQueueId}
- * means the default queue. The user-facing
- * {@link org.flow.core.worker.WorkerQueues#DEFAULT_ID "default"} sentinel that
- * appears on worker queue subscriptions and
- * {@link WorkerQueueRouting} must be normalized to {@code null} by callers before
- * emitting.
+ * means the default queue.
  *
  * @param workerQueueId The Worker Queue id for routing. Null/empty for the default queue.
  * @param job The actual worker job payload.
  */
 public record WorkerJobEvent(
     String workerQueueId,
-    WorkerJob job) implements KeyedDispatchEvent, HasUID {
+    WorkerJob job) implements HasUID {
 
     public WorkerJobEvent {
         workerQueueId = normalizeWorkerQueue(workerQueueId);
@@ -44,7 +39,6 @@ public record WorkerJobEvent(
      * Returns the routing key for the keyed dispatch queue: the Worker Queue id, or
      * empty string for the default queue.
      */
-    @Override
     public String key() {
         return workerQueueId != null ? workerQueueId : "";
     }

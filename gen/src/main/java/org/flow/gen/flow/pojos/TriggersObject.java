@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.data.annotation.Transient;
 
 import java.io.Serializable;
-import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 
 import org.flow.gen.flow.Tables;
@@ -28,77 +27,61 @@ public class TriggersObject extends JooqPojo implements Serializable {
     public static final long serialVersionUID = 1L;
 
     public String key;
-    public JSONB value;
+    public String tenantId;
     public String flowId;
     public String triggerId;
-    public String executionId;
-    public Object fulltext;
-    public String tenantId;
-    public String workerId;
+    public String recordType;
+    public String windowKey;
+    public String temporalScheduleId;
     public Boolean disabled;
-    public Integer vnode;
-    public Boolean locked;
-    public Long nextEvaluationEpoch;
-    public OffsetDateTime nextEvaluationDate;
-    public OffsetDateTime lastTriggeredDate;
-    public String type;
-    public Boolean sourceDisabled;
+    public Long lastTriggeredAt;
+    public Long windowExpireAt;
+    public JSONB value;
+    public Long updatedAt;
 
     public TriggersObject() {}
 
     public TriggersObject(TriggersObject value) {
         this.key = value.key;
-        this.value = value.value;
+        this.tenantId = value.tenantId;
         this.flowId = value.flowId;
         this.triggerId = value.triggerId;
-        this.executionId = value.executionId;
-        this.fulltext = value.fulltext;
-        this.tenantId = value.tenantId;
-        this.workerId = value.workerId;
+        this.recordType = value.recordType;
+        this.windowKey = value.windowKey;
+        this.temporalScheduleId = value.temporalScheduleId;
         this.disabled = value.disabled;
-        this.vnode = value.vnode;
-        this.locked = value.locked;
-        this.nextEvaluationEpoch = value.nextEvaluationEpoch;
-        this.nextEvaluationDate = value.nextEvaluationDate;
-        this.lastTriggeredDate = value.lastTriggeredDate;
-        this.type = value.type;
-        this.sourceDisabled = value.sourceDisabled;
+        this.lastTriggeredAt = value.lastTriggeredAt;
+        this.windowExpireAt = value.windowExpireAt;
+        this.value = value.value;
+        this.updatedAt = value.updatedAt;
     }
 
     public TriggersObject(
         String key,
-        JSONB value,
+        String tenantId,
         String flowId,
         String triggerId,
-        String executionId,
-        Object fulltext,
-        String tenantId,
-        String workerId,
+        String recordType,
+        String windowKey,
+        String temporalScheduleId,
         Boolean disabled,
-        Integer vnode,
-        Boolean locked,
-        Long nextEvaluationEpoch,
-        OffsetDateTime nextEvaluationDate,
-        OffsetDateTime lastTriggeredDate,
-        String type,
-        Boolean sourceDisabled
+        Long lastTriggeredAt,
+        Long windowExpireAt,
+        JSONB value,
+        Long updatedAt
     ) {
         this.key = key;
-        this.value = value;
+        this.tenantId = tenantId;
         this.flowId = flowId;
         this.triggerId = triggerId;
-        this.executionId = executionId;
-        this.fulltext = fulltext;
-        this.tenantId = tenantId;
-        this.workerId = workerId;
+        this.recordType = recordType;
+        this.windowKey = windowKey;
+        this.temporalScheduleId = temporalScheduleId;
         this.disabled = disabled;
-        this.vnode = vnode;
-        this.locked = locked;
-        this.nextEvaluationEpoch = nextEvaluationEpoch;
-        this.nextEvaluationDate = nextEvaluationDate;
-        this.lastTriggeredDate = lastTriggeredDate;
-        this.type = type;
-        this.sourceDisabled = sourceDisabled;
+        this.lastTriggeredAt = lastTriggeredAt;
+        this.windowExpireAt = windowExpireAt;
+        this.value = value;
+        this.updatedAt = updatedAt;
     }
 
     /**
@@ -116,17 +99,17 @@ public class TriggersObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>triggers.value</code>.
+     * Getter for <code>triggers.tenant_id</code>.
      */
-    public JSONB getValue() {
-        return this.value;
+    public String getTenantId() {
+        return this.tenantId;
     }
 
     /**
-     * Setter for <code>triggers.value</code>.
+     * Setter for <code>triggers.tenant_id</code>.
      */
-    public void setValue(JSONB value) {
-        this.value = value;
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 
     /**
@@ -158,71 +141,45 @@ public class TriggersObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>triggers.execution_id</code>.
+     * Getter for <code>triggers.record_type</code>.
      */
-    public String getExecutionId() {
-        return this.executionId;
+    public String getRecordType() {
+        return this.recordType;
     }
 
     /**
-     * Setter for <code>triggers.execution_id</code>.
+     * Setter for <code>triggers.record_type</code>.
      */
-    public void setExecutionId(String executionId) {
-        this.executionId = executionId;
+    public void setRecordType(String recordType) {
+        this.recordType = recordType;
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>triggers.window_key</code>.
      */
-    @Deprecated
-    public Object getFulltext() {
-        return this.fulltext;
+    public String getWindowKey() {
+        return this.windowKey;
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>triggers.window_key</code>.
      */
-    @Deprecated
-    public void setFulltext(Object fulltext) {
-        this.fulltext = fulltext;
+    public void setWindowKey(String windowKey) {
+        this.windowKey = windowKey;
     }
 
     /**
-     * Getter for <code>triggers.tenant_id</code>.
+     * Getter for <code>triggers.temporal_schedule_id</code>.
      */
-    public String getTenantId() {
-        return this.tenantId;
+    public String getTemporalScheduleId() {
+        return this.temporalScheduleId;
     }
 
     /**
-     * Setter for <code>triggers.tenant_id</code>.
+     * Setter for <code>triggers.temporal_schedule_id</code>.
      */
-    public void setTenantId(String tenantId) {
-        this.tenantId = tenantId;
-    }
-
-    /**
-     * Getter for <code>triggers.worker_id</code>.
-     */
-    public String getWorkerId() {
-        return this.workerId;
-    }
-
-    /**
-     * Setter for <code>triggers.worker_id</code>.
-     */
-    public void setWorkerId(String workerId) {
-        this.workerId = workerId;
+    public void setTemporalScheduleId(String temporalScheduleId) {
+        this.temporalScheduleId = temporalScheduleId;
     }
 
     /**
@@ -240,101 +197,59 @@ public class TriggersObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>triggers.vnode</code>.
+     * Getter for <code>triggers.last_triggered_at</code>.
      */
-    public Integer getVnode() {
-        return this.vnode;
+    public Long getLastTriggeredAt() {
+        return this.lastTriggeredAt;
     }
 
     /**
-     * Setter for <code>triggers.vnode</code>.
+     * Setter for <code>triggers.last_triggered_at</code>.
      */
-    public void setVnode(Integer vnode) {
-        this.vnode = vnode;
+    public void setLastTriggeredAt(Long lastTriggeredAt) {
+        this.lastTriggeredAt = lastTriggeredAt;
     }
 
     /**
-     * Getter for <code>triggers.locked</code>.
+     * Getter for <code>triggers.window_expire_at</code>.
      */
-    public Boolean getLocked() {
-        return this.locked;
+    public Long getWindowExpireAt() {
+        return this.windowExpireAt;
     }
 
     /**
-     * Setter for <code>triggers.locked</code>.
+     * Setter for <code>triggers.window_expire_at</code>.
      */
-    public void setLocked(Boolean locked) {
-        this.locked = locked;
+    public void setWindowExpireAt(Long windowExpireAt) {
+        this.windowExpireAt = windowExpireAt;
     }
 
     /**
-     * Getter for <code>triggers.next_evaluation_epoch</code>.
+     * Getter for <code>triggers.value</code>.
      */
-    public Long getNextEvaluationEpoch() {
-        return this.nextEvaluationEpoch;
+    public JSONB getValue() {
+        return this.value;
     }
 
     /**
-     * Setter for <code>triggers.next_evaluation_epoch</code>.
+     * Setter for <code>triggers.value</code>.
      */
-    public void setNextEvaluationEpoch(Long nextEvaluationEpoch) {
-        this.nextEvaluationEpoch = nextEvaluationEpoch;
+    public void setValue(JSONB value) {
+        this.value = value;
     }
 
     /**
-     * Getter for <code>triggers.next_evaluation_date</code>.
+     * Getter for <code>triggers.updated_at</code>.
      */
-    public OffsetDateTime getNextEvaluationDate() {
-        return this.nextEvaluationDate;
+    public Long getUpdatedAt() {
+        return this.updatedAt;
     }
 
     /**
-     * Setter for <code>triggers.next_evaluation_date</code>.
+     * Setter for <code>triggers.updated_at</code>.
      */
-    public void setNextEvaluationDate(OffsetDateTime nextEvaluationDate) {
-        this.nextEvaluationDate = nextEvaluationDate;
-    }
-
-    /**
-     * Getter for <code>triggers.last_triggered_date</code>.
-     */
-    public OffsetDateTime getLastTriggeredDate() {
-        return this.lastTriggeredDate;
-    }
-
-    /**
-     * Setter for <code>triggers.last_triggered_date</code>.
-     */
-    public void setLastTriggeredDate(OffsetDateTime lastTriggeredDate) {
-        this.lastTriggeredDate = lastTriggeredDate;
-    }
-
-    /**
-     * Getter for <code>triggers.type</code>.
-     */
-    public String getType() {
-        return this.type;
-    }
-
-    /**
-     * Setter for <code>triggers.type</code>.
-     */
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    /**
-     * Getter for <code>triggers.source_disabled</code>.
-     */
-    public Boolean getSourceDisabled() {
-        return this.sourceDisabled;
-    }
-
-    /**
-     * Setter for <code>triggers.source_disabled</code>.
-     */
-    public void setSourceDisabled(Boolean sourceDisabled) {
-        this.sourceDisabled = sourceDisabled;
+    public void setUpdatedAt(Long updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     @Override
@@ -352,11 +267,11 @@ public class TriggersObject extends JooqPojo implements Serializable {
         }
         else if (!this.key.equals(other.key))
             return false;
-        if (this.value == null) {
-            if (other.value != null)
+        if (this.tenantId == null) {
+            if (other.tenantId != null)
                 return false;
         }
-        else if (!this.value.equals(other.value))
+        else if (!this.tenantId.equals(other.tenantId))
             return false;
         if (this.flowId == null) {
             if (other.flowId != null)
@@ -370,29 +285,23 @@ public class TriggersObject extends JooqPojo implements Serializable {
         }
         else if (!this.triggerId.equals(other.triggerId))
             return false;
-        if (this.executionId == null) {
-            if (other.executionId != null)
+        if (this.recordType == null) {
+            if (other.recordType != null)
                 return false;
         }
-        else if (!this.executionId.equals(other.executionId))
+        else if (!this.recordType.equals(other.recordType))
             return false;
-        if (this.fulltext == null) {
-            if (other.fulltext != null)
+        if (this.windowKey == null) {
+            if (other.windowKey != null)
                 return false;
         }
-        else if (!this.fulltext.equals(other.fulltext))
+        else if (!this.windowKey.equals(other.windowKey))
             return false;
-        if (this.tenantId == null) {
-            if (other.tenantId != null)
+        if (this.temporalScheduleId == null) {
+            if (other.temporalScheduleId != null)
                 return false;
         }
-        else if (!this.tenantId.equals(other.tenantId))
-            return false;
-        if (this.workerId == null) {
-            if (other.workerId != null)
-                return false;
-        }
-        else if (!this.workerId.equals(other.workerId))
+        else if (!this.temporalScheduleId.equals(other.temporalScheduleId))
             return false;
         if (this.disabled == null) {
             if (other.disabled != null)
@@ -400,47 +309,29 @@ public class TriggersObject extends JooqPojo implements Serializable {
         }
         else if (!this.disabled.equals(other.disabled))
             return false;
-        if (this.vnode == null) {
-            if (other.vnode != null)
+        if (this.lastTriggeredAt == null) {
+            if (other.lastTriggeredAt != null)
                 return false;
         }
-        else if (!this.vnode.equals(other.vnode))
+        else if (!this.lastTriggeredAt.equals(other.lastTriggeredAt))
             return false;
-        if (this.locked == null) {
-            if (other.locked != null)
+        if (this.windowExpireAt == null) {
+            if (other.windowExpireAt != null)
                 return false;
         }
-        else if (!this.locked.equals(other.locked))
+        else if (!this.windowExpireAt.equals(other.windowExpireAt))
             return false;
-        if (this.nextEvaluationEpoch == null) {
-            if (other.nextEvaluationEpoch != null)
+        if (this.value == null) {
+            if (other.value != null)
                 return false;
         }
-        else if (!this.nextEvaluationEpoch.equals(other.nextEvaluationEpoch))
+        else if (!this.value.equals(other.value))
             return false;
-        if (this.nextEvaluationDate == null) {
-            if (other.nextEvaluationDate != null)
+        if (this.updatedAt == null) {
+            if (other.updatedAt != null)
                 return false;
         }
-        else if (!this.nextEvaluationDate.equals(other.nextEvaluationDate))
-            return false;
-        if (this.lastTriggeredDate == null) {
-            if (other.lastTriggeredDate != null)
-                return false;
-        }
-        else if (!this.lastTriggeredDate.equals(other.lastTriggeredDate))
-            return false;
-        if (this.type == null) {
-            if (other.type != null)
-                return false;
-        }
-        else if (!this.type.equals(other.type))
-            return false;
-        if (this.sourceDisabled == null) {
-            if (other.sourceDisabled != null)
-                return false;
-        }
-        else if (!this.sourceDisabled.equals(other.sourceDisabled))
+        else if (!this.updatedAt.equals(other.updatedAt))
             return false;
         return true;
     }
@@ -450,21 +341,17 @@ public class TriggersObject extends JooqPojo implements Serializable {
         final int prime = 31;
         int result = 1;
         result = prime * result + ((this.key == null) ? 0 : this.key.hashCode());
-        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
+        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
         result = prime * result + ((this.flowId == null) ? 0 : this.flowId.hashCode());
         result = prime * result + ((this.triggerId == null) ? 0 : this.triggerId.hashCode());
-        result = prime * result + ((this.executionId == null) ? 0 : this.executionId.hashCode());
-        result = prime * result + ((this.fulltext == null) ? 0 : this.fulltext.hashCode());
-        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
-        result = prime * result + ((this.workerId == null) ? 0 : this.workerId.hashCode());
+        result = prime * result + ((this.recordType == null) ? 0 : this.recordType.hashCode());
+        result = prime * result + ((this.windowKey == null) ? 0 : this.windowKey.hashCode());
+        result = prime * result + ((this.temporalScheduleId == null) ? 0 : this.temporalScheduleId.hashCode());
         result = prime * result + ((this.disabled == null) ? 0 : this.disabled.hashCode());
-        result = prime * result + ((this.vnode == null) ? 0 : this.vnode.hashCode());
-        result = prime * result + ((this.locked == null) ? 0 : this.locked.hashCode());
-        result = prime * result + ((this.nextEvaluationEpoch == null) ? 0 : this.nextEvaluationEpoch.hashCode());
-        result = prime * result + ((this.nextEvaluationDate == null) ? 0 : this.nextEvaluationDate.hashCode());
-        result = prime * result + ((this.lastTriggeredDate == null) ? 0 : this.lastTriggeredDate.hashCode());
-        result = prime * result + ((this.type == null) ? 0 : this.type.hashCode());
-        result = prime * result + ((this.sourceDisabled == null) ? 0 : this.sourceDisabled.hashCode());
+        result = prime * result + ((this.lastTriggeredAt == null) ? 0 : this.lastTriggeredAt.hashCode());
+        result = prime * result + ((this.windowExpireAt == null) ? 0 : this.windowExpireAt.hashCode());
+        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
+        result = prime * result + ((this.updatedAt == null) ? 0 : this.updatedAt.hashCode());
         return result;
     }
 
@@ -491,21 +378,17 @@ public class TriggersObject extends JooqPojo implements Serializable {
     public LinkedHashMap<String, Object> toMap() {
         LinkedHashMap<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("key", key);
-        map.put("value", value);
+        map.put("tenant_id", tenantId);
         map.put("flow_id", flowId);
         map.put("trigger_id", triggerId);
-        map.put("execution_id", executionId);
-        map.put("fulltext", fulltext);
-        map.put("tenant_id", tenantId);
-        map.put("worker_id", workerId);
+        map.put("record_type", recordType);
+        map.put("window_key", windowKey);
+        map.put("temporal_schedule_id", temporalScheduleId);
         map.put("disabled", disabled);
-        map.put("vnode", vnode);
-        map.put("locked", locked);
-        map.put("next_evaluation_epoch", nextEvaluationEpoch);
-        map.put("next_evaluation_date", nextEvaluationDate);
-        map.put("last_triggered_date", lastTriggeredDate);
-        map.put("type", type);
-        map.put("source_disabled", sourceDisabled);
+        map.put("last_triggered_at", lastTriggeredAt);
+        map.put("window_expire_at", windowExpireAt);
+        map.put("value", value);
+        map.put("updated_at", updatedAt);
         return map;
     }
 

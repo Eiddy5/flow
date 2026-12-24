@@ -6,7 +6,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.models.property.Property;
-import org.flow.core.models.validations.ModelValidator;
+import org.flow.core.validations.FlowValidationService;
 import org.flow.plugin.core.log.Log;
 
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @MicronautTest
 class FlowableConcurrencyValidationTest {
     @Inject
-    private ModelValidator modelValidator;
+    private FlowValidationService flowValidationService;
 
     /**
      * 验证负数的 {@link Parallel} 并发度会被 Flow 模型校验器拒绝。
@@ -32,7 +32,7 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        Set<? extends ConstraintViolation<?>> violations = modelValidator.validateViolations(task);
+        Set<? extends ConstraintViolation<?>> violations = flowValidationService.validateViolations(task);
         assertThat(violations).anyMatch(v -> v.getMessage().contains("greater than or equal to 0"));
     }
 
@@ -48,7 +48,7 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        assertThat(modelValidator.validateViolations(task)).isEmpty();
+        assertThat(flowValidationService.validateViolations(task)).isEmpty();
     }
 
     /**
@@ -64,7 +64,7 @@ class FlowableConcurrencyValidationTest {
             .tasks(List.of(Log.builder().id("a").type(Log.class.getName()).message("hi").build()))
             .build();
 
-        Set<? extends ConstraintViolation<?>> violations = modelValidator.validateViolations(task);
+        Set<? extends ConstraintViolation<?>> violations = flowValidationService.validateViolations(task);
         assertThat(violations).anyMatch(v -> v.getMessage().contains("must be greater than 0"));
     }
 }

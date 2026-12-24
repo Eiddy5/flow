@@ -4,8 +4,6 @@
 package org.flow.gen.flow.records;
 
 
-import java.time.OffsetDateTime;
-
 import org.flow.gen.flow.pojos.TriggersObject;
 import org.flow.gen.flow.tables.TriggersTable;
 import org.jooq.JSONB;
@@ -36,17 +34,17 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     }
 
     /**
-     * Setter for <code>triggers.value</code>.
+     * Setter for <code>triggers.tenant_id</code>.
      */
-    public void setValue(JSONB value) {
+    public void setTenantId(String value) {
         set(1, value);
     }
 
     /**
-     * Getter for <code>triggers.value</code>.
+     * Getter for <code>triggers.tenant_id</code>.
      */
-    public JSONB getValue() {
-        return (JSONB) get(1);
+    public String getTenantId() {
+        return (String) get(1);
     }
 
     /**
@@ -78,183 +76,115 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     }
 
     /**
-     * Setter for <code>triggers.execution_id</code>.
+     * Setter for <code>triggers.record_type</code>.
      */
-    public void setExecutionId(String value) {
+    public void setRecordType(String value) {
         set(4, value);
     }
 
     /**
-     * Getter for <code>triggers.execution_id</code>.
+     * Getter for <code>triggers.record_type</code>.
      */
-    public String getExecutionId() {
+    public String getRecordType() {
         return (String) get(4);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>triggers.window_key</code>.
      */
-    @Deprecated
-    public void setFulltext(Object value) {
+    public void setWindowKey(String value) {
         set(5, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>triggers.window_key</code>.
      */
-    @Deprecated
-    public Object getFulltext() {
-        return get(5);
+    public String getWindowKey() {
+        return (String) get(5);
     }
 
     /**
-     * Setter for <code>triggers.tenant_id</code>.
+     * Setter for <code>triggers.temporal_schedule_id</code>.
      */
-    public void setTenantId(String value) {
+    public void setTemporalScheduleId(String value) {
         set(6, value);
     }
 
     /**
-     * Getter for <code>triggers.tenant_id</code>.
+     * Getter for <code>triggers.temporal_schedule_id</code>.
      */
-    public String getTenantId() {
+    public String getTemporalScheduleId() {
         return (String) get(6);
-    }
-
-    /**
-     * Setter for <code>triggers.worker_id</code>.
-     */
-    public void setWorkerId(String value) {
-        set(7, value);
-    }
-
-    /**
-     * Getter for <code>triggers.worker_id</code>.
-     */
-    public String getWorkerId() {
-        return (String) get(7);
     }
 
     /**
      * Setter for <code>triggers.disabled</code>.
      */
     public void setDisabled(Boolean value) {
-        set(8, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>triggers.disabled</code>.
      */
     public Boolean getDisabled() {
-        return (Boolean) get(8);
+        return (Boolean) get(7);
     }
 
     /**
-     * Setter for <code>triggers.vnode</code>.
+     * Setter for <code>triggers.last_triggered_at</code>.
      */
-    public void setVnode(Integer value) {
+    public void setLastTriggeredAt(Long value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>triggers.last_triggered_at</code>.
+     */
+    public Long getLastTriggeredAt() {
+        return (Long) get(8);
+    }
+
+    /**
+     * Setter for <code>triggers.window_expire_at</code>.
+     */
+    public void setWindowExpireAt(Long value) {
         set(9, value);
     }
 
     /**
-     * Getter for <code>triggers.vnode</code>.
+     * Getter for <code>triggers.window_expire_at</code>.
      */
-    public Integer getVnode() {
-        return (Integer) get(9);
+    public Long getWindowExpireAt() {
+        return (Long) get(9);
     }
 
     /**
-     * Setter for <code>triggers.locked</code>.
+     * Setter for <code>triggers.value</code>.
      */
-    public void setLocked(Boolean value) {
+    public void setValue(JSONB value) {
         set(10, value);
     }
 
     /**
-     * Getter for <code>triggers.locked</code>.
+     * Getter for <code>triggers.value</code>.
      */
-    public Boolean getLocked() {
-        return (Boolean) get(10);
+    public JSONB getValue() {
+        return (JSONB) get(10);
     }
 
     /**
-     * Setter for <code>triggers.next_evaluation_epoch</code>.
+     * Setter for <code>triggers.updated_at</code>.
      */
-    public void setNextEvaluationEpoch(Long value) {
+    public void setUpdatedAt(Long value) {
         set(11, value);
     }
 
     /**
-     * Getter for <code>triggers.next_evaluation_epoch</code>.
+     * Getter for <code>triggers.updated_at</code>.
      */
-    public Long getNextEvaluationEpoch() {
+    public Long getUpdatedAt() {
         return (Long) get(11);
-    }
-
-    /**
-     * Setter for <code>triggers.next_evaluation_date</code>.
-     */
-    public void setNextEvaluationDate(OffsetDateTime value) {
-        set(12, value);
-    }
-
-    /**
-     * Getter for <code>triggers.next_evaluation_date</code>.
-     */
-    public OffsetDateTime getNextEvaluationDate() {
-        return (OffsetDateTime) get(12);
-    }
-
-    /**
-     * Setter for <code>triggers.last_triggered_date</code>.
-     */
-    public void setLastTriggeredDate(OffsetDateTime value) {
-        set(13, value);
-    }
-
-    /**
-     * Getter for <code>triggers.last_triggered_date</code>.
-     */
-    public OffsetDateTime getLastTriggeredDate() {
-        return (OffsetDateTime) get(13);
-    }
-
-    /**
-     * Setter for <code>triggers.type</code>.
-     */
-    public void setType(String value) {
-        set(14, value);
-    }
-
-    /**
-     * Getter for <code>triggers.type</code>.
-     */
-    public String getType() {
-        return (String) get(14);
-    }
-
-    /**
-     * Setter for <code>triggers.source_disabled</code>.
-     */
-    public void setSourceDisabled(Boolean value) {
-        set(15, value);
-    }
-
-    /**
-     * Getter for <code>triggers.source_disabled</code>.
-     */
-    public Boolean getSourceDisabled() {
-        return (Boolean) get(15);
     }
 
     // -------------------------------------------------------------------------
@@ -280,25 +210,21 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     /**
      * Create a detached, initialised TriggersRecord
      */
-    public TriggersRecord(String key, JSONB value, String flowId, String triggerId, String executionId, Object fulltext, String tenantId, String workerId, Boolean disabled, Integer vnode, Boolean locked, Long nextEvaluationEpoch, OffsetDateTime nextEvaluationDate, OffsetDateTime lastTriggeredDate, String type, Boolean sourceDisabled) {
+    public TriggersRecord(String key, String tenantId, String flowId, String triggerId, String recordType, String windowKey, String temporalScheduleId, Boolean disabled, Long lastTriggeredAt, Long windowExpireAt, JSONB value, Long updatedAt) {
         super(TriggersTable.TRIGGERS);
 
         setKey(key);
-        setValue(value);
+        setTenantId(tenantId);
         setFlowId(flowId);
         setTriggerId(triggerId);
-        setExecutionId(executionId);
-        setFulltext(fulltext);
-        setTenantId(tenantId);
-        setWorkerId(workerId);
+        setRecordType(recordType);
+        setWindowKey(windowKey);
+        setTemporalScheduleId(temporalScheduleId);
         setDisabled(disabled);
-        setVnode(vnode);
-        setLocked(locked);
-        setNextEvaluationEpoch(nextEvaluationEpoch);
-        setNextEvaluationDate(nextEvaluationDate);
-        setLastTriggeredDate(lastTriggeredDate);
-        setType(type);
-        setSourceDisabled(sourceDisabled);
+        setLastTriggeredAt(lastTriggeredAt);
+        setWindowExpireAt(windowExpireAt);
+        setValue(value);
+        setUpdatedAt(updatedAt);
     }
 
 
@@ -311,42 +237,34 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
 
         if (value != null) {
             setKey(value.key);
-            setValue(value.value);
+            setTenantId(value.tenantId);
             setFlowId(value.flowId);
             setTriggerId(value.triggerId);
-            setExecutionId(value.executionId);
-            setFulltext(value.fulltext);
-            setTenantId(value.tenantId);
-            setWorkerId(value.workerId);
+            setRecordType(value.recordType);
+            setWindowKey(value.windowKey);
+            setTemporalScheduleId(value.temporalScheduleId);
             setDisabled(value.disabled);
-            setVnode(value.vnode);
-            setLocked(value.locked);
-            setNextEvaluationEpoch(value.nextEvaluationEpoch);
-            setNextEvaluationDate(value.nextEvaluationDate);
-            setLastTriggeredDate(value.lastTriggeredDate);
-            setType(value.type);
-            setSourceDisabled(value.sourceDisabled);
+            setLastTriggeredAt(value.lastTriggeredAt);
+            setWindowExpireAt(value.windowExpireAt);
+            setValue(value.value);
+            setUpdatedAt(value.updatedAt);
         }
     }
 
     public TriggersObject asObject() {
         TriggersObject object = new TriggersObject();
         object.key = getKey();
-        object.value = getValue();
+        object.tenantId = getTenantId();
         object.flowId = getFlowId();
         object.triggerId = getTriggerId();
-        object.executionId = getExecutionId();
-        object.fulltext = getFulltext();
-        object.tenantId = getTenantId();
-        object.workerId = getWorkerId();
+        object.recordType = getRecordType();
+        object.windowKey = getWindowKey();
+        object.temporalScheduleId = getTemporalScheduleId();
         object.disabled = getDisabled();
-        object.vnode = getVnode();
-        object.locked = getLocked();
-        object.nextEvaluationEpoch = getNextEvaluationEpoch();
-        object.nextEvaluationDate = getNextEvaluationDate();
-        object.lastTriggeredDate = getLastTriggeredDate();
-        object.type = getType();
-        object.sourceDisabled = getSourceDisabled();
+        object.lastTriggeredAt = getLastTriggeredAt();
+        object.windowExpireAt = getWindowExpireAt();
+        object.value = getValue();
+        object.updatedAt = getUpdatedAt();
         return object;
     }
 
@@ -358,21 +276,17 @@ public class TriggersRecord extends UpdatableRecordImpl<TriggersRecord> {
     public TriggersObject toPojo() {
         TriggersObject pojo = new TriggersObject();
         pojo.key = getKey();
-        pojo.value = getValue();
+        pojo.tenantId = getTenantId();
         pojo.flowId = getFlowId();
         pojo.triggerId = getTriggerId();
-        pojo.executionId = getExecutionId();
-        pojo.fulltext = getFulltext();
-        pojo.tenantId = getTenantId();
-        pojo.workerId = getWorkerId();
+        pojo.recordType = getRecordType();
+        pojo.windowKey = getWindowKey();
+        pojo.temporalScheduleId = getTemporalScheduleId();
         pojo.disabled = getDisabled();
-        pojo.vnode = getVnode();
-        pojo.locked = getLocked();
-        pojo.nextEvaluationEpoch = getNextEvaluationEpoch();
-        pojo.nextEvaluationDate = getNextEvaluationDate();
-        pojo.lastTriggeredDate = getLastTriggeredDate();
-        pojo.type = getType();
-        pojo.sourceDisabled = getSourceDisabled();
+        pojo.lastTriggeredAt = getLastTriggeredAt();
+        pojo.windowExpireAt = getWindowExpireAt();
+        pojo.value = getValue();
+        pojo.updatedAt = getUpdatedAt();
         return pojo;
     }
 }

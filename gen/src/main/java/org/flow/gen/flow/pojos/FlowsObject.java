@@ -27,57 +27,53 @@ public class FlowsObject extends JooqPojo implements Serializable {
     public static final long serialVersionUID = 1L;
 
     public String key;
-    public JSONB value;
-    public Boolean deleted;
+    public String tenantId;
     public String id;
     public Integer revision;
-    public Object fulltext;
+    public JSONB value;
     public String sourceCode;
-    public String tenantId;
-    public String updated;
     public Boolean draft;
     public Boolean disabled;
+    public Boolean deleted;
+    public Long updatedAt;
 
     public FlowsObject() {}
 
     public FlowsObject(FlowsObject value) {
         this.key = value.key;
-        this.value = value.value;
-        this.deleted = value.deleted;
+        this.tenantId = value.tenantId;
         this.id = value.id;
         this.revision = value.revision;
-        this.fulltext = value.fulltext;
+        this.value = value.value;
         this.sourceCode = value.sourceCode;
-        this.tenantId = value.tenantId;
-        this.updated = value.updated;
         this.draft = value.draft;
         this.disabled = value.disabled;
+        this.deleted = value.deleted;
+        this.updatedAt = value.updatedAt;
     }
 
     public FlowsObject(
         String key,
-        JSONB value,
-        Boolean deleted,
+        String tenantId,
         String id,
         Integer revision,
-        Object fulltext,
+        JSONB value,
         String sourceCode,
-        String tenantId,
-        String updated,
         Boolean draft,
-        Boolean disabled
+        Boolean disabled,
+        Boolean deleted,
+        Long updatedAt
     ) {
         this.key = key;
-        this.value = value;
-        this.deleted = deleted;
+        this.tenantId = tenantId;
         this.id = id;
         this.revision = revision;
-        this.fulltext = fulltext;
+        this.value = value;
         this.sourceCode = sourceCode;
-        this.tenantId = tenantId;
-        this.updated = updated;
         this.draft = draft;
         this.disabled = disabled;
+        this.deleted = deleted;
+        this.updatedAt = updatedAt;
     }
 
     /**
@@ -95,31 +91,17 @@ public class FlowsObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>flows.value</code>.
+     * Getter for <code>flows.tenant_id</code>.
      */
-    public JSONB getValue() {
-        return this.value;
+    public String getTenantId() {
+        return this.tenantId;
     }
 
     /**
-     * Setter for <code>flows.value</code>.
+     * Setter for <code>flows.tenant_id</code>.
      */
-    public void setValue(JSONB value) {
-        this.value = value;
-    }
-
-    /**
-     * Getter for <code>flows.deleted</code>.
-     */
-    public Boolean getDeleted() {
-        return this.deleted;
-    }
-
-    /**
-     * Setter for <code>flows.deleted</code>.
-     */
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 
     /**
@@ -151,29 +133,17 @@ public class FlowsObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>flows.value</code>.
      */
-    @Deprecated
-    public Object getFulltext() {
-        return this.fulltext;
+    public JSONB getValue() {
+        return this.value;
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>flows.value</code>.
      */
-    @Deprecated
-    public void setFulltext(Object fulltext) {
-        this.fulltext = fulltext;
+    public void setValue(JSONB value) {
+        this.value = value;
     }
 
     /**
@@ -188,34 +158,6 @@ public class FlowsObject extends JooqPojo implements Serializable {
      */
     public void setSourceCode(String sourceCode) {
         this.sourceCode = sourceCode;
-    }
-
-    /**
-     * Getter for <code>flows.tenant_id</code>.
-     */
-    public String getTenantId() {
-        return this.tenantId;
-    }
-
-    /**
-     * Setter for <code>flows.tenant_id</code>.
-     */
-    public void setTenantId(String tenantId) {
-        this.tenantId = tenantId;
-    }
-
-    /**
-     * Getter for <code>flows.updated</code>.
-     */
-    public String getUpdated() {
-        return this.updated;
-    }
-
-    /**
-     * Setter for <code>flows.updated</code>.
-     */
-    public void setUpdated(String updated) {
-        this.updated = updated;
     }
 
     /**
@@ -246,6 +188,34 @@ public class FlowsObject extends JooqPojo implements Serializable {
         this.disabled = disabled;
     }
 
+    /**
+     * Getter for <code>flows.deleted</code>.
+     */
+    public Boolean getDeleted() {
+        return this.deleted;
+    }
+
+    /**
+     * Setter for <code>flows.deleted</code>.
+     */
+    public void setDeleted(Boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    /**
+     * Getter for <code>flows.updated_at</code>.
+     */
+    public Long getUpdatedAt() {
+        return this.updatedAt;
+    }
+
+    /**
+     * Setter for <code>flows.updated_at</code>.
+     */
+    public void setUpdatedAt(Long updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
@@ -261,17 +231,11 @@ public class FlowsObject extends JooqPojo implements Serializable {
         }
         else if (!this.key.equals(other.key))
             return false;
-        if (this.value == null) {
-            if (other.value != null)
+        if (this.tenantId == null) {
+            if (other.tenantId != null)
                 return false;
         }
-        else if (!this.value.equals(other.value))
-            return false;
-        if (this.deleted == null) {
-            if (other.deleted != null)
-                return false;
-        }
-        else if (!this.deleted.equals(other.deleted))
+        else if (!this.tenantId.equals(other.tenantId))
             return false;
         if (this.id == null) {
             if (other.id != null)
@@ -285,29 +249,17 @@ public class FlowsObject extends JooqPojo implements Serializable {
         }
         else if (!this.revision.equals(other.revision))
             return false;
-        if (this.fulltext == null) {
-            if (other.fulltext != null)
+        if (this.value == null) {
+            if (other.value != null)
                 return false;
         }
-        else if (!this.fulltext.equals(other.fulltext))
+        else if (!this.value.equals(other.value))
             return false;
         if (this.sourceCode == null) {
             if (other.sourceCode != null)
                 return false;
         }
         else if (!this.sourceCode.equals(other.sourceCode))
-            return false;
-        if (this.tenantId == null) {
-            if (other.tenantId != null)
-                return false;
-        }
-        else if (!this.tenantId.equals(other.tenantId))
-            return false;
-        if (this.updated == null) {
-            if (other.updated != null)
-                return false;
-        }
-        else if (!this.updated.equals(other.updated))
             return false;
         if (this.draft == null) {
             if (other.draft != null)
@@ -321,6 +273,18 @@ public class FlowsObject extends JooqPojo implements Serializable {
         }
         else if (!this.disabled.equals(other.disabled))
             return false;
+        if (this.deleted == null) {
+            if (other.deleted != null)
+                return false;
+        }
+        else if (!this.deleted.equals(other.deleted))
+            return false;
+        if (this.updatedAt == null) {
+            if (other.updatedAt != null)
+                return false;
+        }
+        else if (!this.updatedAt.equals(other.updatedAt))
+            return false;
         return true;
     }
 
@@ -329,16 +293,15 @@ public class FlowsObject extends JooqPojo implements Serializable {
         final int prime = 31;
         int result = 1;
         result = prime * result + ((this.key == null) ? 0 : this.key.hashCode());
-        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
-        result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
+        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
         result = prime * result + ((this.id == null) ? 0 : this.id.hashCode());
         result = prime * result + ((this.revision == null) ? 0 : this.revision.hashCode());
-        result = prime * result + ((this.fulltext == null) ? 0 : this.fulltext.hashCode());
+        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
         result = prime * result + ((this.sourceCode == null) ? 0 : this.sourceCode.hashCode());
-        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
-        result = prime * result + ((this.updated == null) ? 0 : this.updated.hashCode());
         result = prime * result + ((this.draft == null) ? 0 : this.draft.hashCode());
         result = prime * result + ((this.disabled == null) ? 0 : this.disabled.hashCode());
+        result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
+        result = prime * result + ((this.updatedAt == null) ? 0 : this.updatedAt.hashCode());
         return result;
     }
 
@@ -365,16 +328,15 @@ public class FlowsObject extends JooqPojo implements Serializable {
     public LinkedHashMap<String, Object> toMap() {
         LinkedHashMap<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("key", key);
-        map.put("value", value);
-        map.put("deleted", deleted);
+        map.put("tenant_id", tenantId);
         map.put("id", id);
         map.put("revision", revision);
-        map.put("fulltext", fulltext);
+        map.put("value", value);
         map.put("source_code", sourceCode);
-        map.put("tenant_id", tenantId);
-        map.put("updated", updated);
         map.put("draft", draft);
         map.put("disabled", disabled);
+        map.put("deleted", deleted);
+        map.put("updated_at", updatedAt);
         return map;
     }
 

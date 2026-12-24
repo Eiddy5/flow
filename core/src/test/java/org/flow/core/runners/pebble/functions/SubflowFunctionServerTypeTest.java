@@ -1,5 +1,7 @@
 package org.flow.core.runners.pebble.functions;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.runners.pebble.Extension;
@@ -34,7 +36,10 @@ class SubflowFunctionServerTypeTest {
      */
     @Test
     void shouldSkipSubflowFunctionWhenFlowDatasourceMissing() {
-        try (ApplicationContext withoutDatasource = ApplicationContext.builder().deduceEnvironment(false).start()) {
+        try (ApplicationContext withoutDatasource = ApplicationContext.builder()
+            .properties(Map.of("pulsar.consumer.enabled", false))
+            .deduceEnvironment(false)
+            .start()) {
             assertThat(withoutDatasource.containsBean(SubflowFunction.class)).isFalse();
             assertThatCode(() -> assertThat(withoutDatasource.getBean(Extension.class).getFunctions())
                 .doesNotContainKey(SubflowFunction.NAME))

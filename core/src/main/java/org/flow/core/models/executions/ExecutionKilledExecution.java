@@ -2,7 +2,6 @@ package org.flow.core.models.executions;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import org.flow.core.async.AsyncOperation;
 import org.flow.core.models.TenantInterface;
 import org.flow.core.runners.WorkerTask;
 
@@ -16,7 +15,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode
 @ToString
 @NoArgsConstructor
-public class ExecutionKilledExecution extends ExecutionKilled implements TenantInterface, AsyncOperation {
+public class ExecutionKilledExecution extends ExecutionKilled implements TenantInterface {
     @NotNull
     @JsonInclude
     @Builder.Default
@@ -55,7 +54,6 @@ public class ExecutionKilledExecution extends ExecutionKilled implements TenantI
         return this.executionId;
     }
 
-    @Override
     public String operationId() {
         return this.operationId;
     }

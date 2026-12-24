@@ -20,8 +20,6 @@ import org.flow.core.runners.WorkerTask;
 import org.flow.core.runners.WorkerTaskResult;
 import org.flow.core.runners.WorkerTrigger;
 import org.flow.core.utils.ListUtils;
-import org.flow.core.worker.WorkerGroups;
-import org.flow.core.worker.WorkerQueues;
 
 import io.micrometer.core.instrument.*;
 import io.micrometer.core.instrument.binder.MeterBinder;
@@ -372,7 +370,7 @@ public class MetricRegistry {
             ),
             TAG_FLOW_ID, workerTask.getTaskRun().getFlowId()
         );
-        baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
+        baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, normalizeDefaultTag(workerGroupId));
         return workerTask.getTaskRun().getTenantId() == null ? baseTags : ArrayUtils.addAll(baseTags, TAG_TENANT_ID, workerTask.getTaskRun().getTenantId());
     }
 
@@ -392,26 +390,29 @@ public class MetricRegistry {
             ),
             TAG_FLOW_ID, workerTrigger.triggerId().getFlowId()
         );
-        baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
+        baseTags = ArrayUtils.addAll(baseTags, TAG_WORKER_GROUP, normalizeDefaultTag(workerGroupId));
         return workerTrigger.triggerId().getTenantId() == null ? baseTags : ArrayUtils.addAll(baseTags, TAG_TENANT_ID, workerTrigger.triggerId().getTenantId());
     }
 
     public String[] workerGroupTags(String workerGroupId, String... tags) {
-        return ArrayUtils.addAll(tags, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
+        return ArrayUtils.addAll(tags, TAG_WORKER_GROUP, normalizeDefaultTag(workerGroupId));
     }
 
     public String[] workerQueueTags(String workerQueueId, String... tags) {
-        return ArrayUtils.addAll(tags, TAG_WORKER_QUEUE, WorkerQueues.normalize(workerQueueId));
+        return ArrayUtils.addAll(tags, TAG_WORKER_QUEUE, normalizeDefaultTag(workerQueueId));
     }
 
     /**
      * Returns tags carrying both worker_queue and worker_group labels for per-worker
-     * dispatcher metrics. Empty/null values are normalized to the
-     * {@link WorkerGroups#DEFAULT_ID} / {@link WorkerQueues#DEFAULT_ID} sentinel ({@code "default"}).
+     * dispatcher metrics. Empty/null values are normalized to {@code "default"}.
      */
     public String[] workerGroupAndQueueTags(String workerGroupId, String workerQueueId, String... tags) {
-        String[] withQueue = ArrayUtils.addAll(tags, TAG_WORKER_QUEUE, WorkerQueues.normalize(workerQueueId));
-        return ArrayUtils.addAll(withQueue, TAG_WORKER_GROUP, WorkerGroups.normalize(workerGroupId));
+        String[] withQueue = ArrayUtils.addAll(tags, TAG_WORKER_QUEUE, normalizeDefaultTag(workerQueueId));
+        return ArrayUtils.addAll(withQueue, TAG_WORKER_GROUP, normalizeDefaultTag(workerGroupId));
+    }
+
+    private static String normalizeDefaultTag(String value) {
+        return (value == null || value.isEmpty()) ? "default" : value;
     }
 
     /**

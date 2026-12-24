@@ -21,12 +21,11 @@ import org.flow.core.models.conditions.ConditionContext;
 import org.flow.core.models.flows.State;
 import org.flow.core.models.triggers.*;
 import org.flow.core.runners.RunContext;
-import org.flow.core.scheduler.SchedulerClock;
 import org.flow.core.utils.TruthUtils;
 import org.flow.core.validations.ScheduleValidation;
 import org.flow.core.validations.TimezoneId;
 
-import org.hibernate.validator.constraints.time.DurationMin;
+import org.flow.core.validations.DurationMin;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -239,7 +238,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
         description = "If the scheduled execution didn't start after this delay (e.g. due to infrastructure issues), the execution will be skipped."
     )
     @PluginProperty
-    @DurationMin(millis = 1, message = "must be a positive duration")
+    @DurationMin(min = "PT0.001S", message = "must be a positive duration")
     private Duration lateMaximumDelay;
 
     @Getter(AccessLevel.NONE)
@@ -289,12 +288,12 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
             // is after the end, then we calculate again the nextDate
             // based on now()
             if (backfill != null && nextDate != null && nextDate.isAfter(backfill.getEnd())) {
-                nextDate = computeNextEvaluationDate(executionTime, convertDateTime(SchedulerClock.now())).orElse(null);
+                nextDate = computeNextEvaluationDate(executionTime, convertDateTime(ZonedDateTime.now())).orElse(null);
             }
         }
         // no previous present & no backfill or recover missed schedules, just provide now
         else {
-            nextDate = computeNextEvaluationDate(executionTime, convertDateTime(SchedulerClock.now())).orElse(null);
+            nextDate = computeNextEvaluationDate(executionTime, convertDateTime(ZonedDateTime.now())).orElse(null);
         }
 
         // if max delay reached, we calculate a new date except if we are doing a backfill
@@ -319,7 +318,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
     public ZonedDateTime nextEvaluationDate() {
         // it didn't take into account the schedule condition, but as they are taken into account inside eval() it's OK.
         ExecutionTime executionTime = this.executionTime();
-        return computeNextEvaluationDate(executionTime, convertDateTime(SchedulerClock.now())).orElse(convertDateTime(SchedulerClock.now()));
+        return computeNextEvaluationDate(executionTime, convertDateTime(ZonedDateTime.now())).orElse(convertDateTime(ZonedDateTime.now()));
     }
 
     @Override
@@ -330,7 +329,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
                 Optional<ZonedDateTime> previous = this.findPreviousDateMatchingConditions(
                     executionTime,
                     conditionContext,
-                    SchedulerClock.now()
+                    ZonedDateTime.now()
                 );
 
                 if (previous.isPresent()) {
@@ -341,7 +340,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
                     .warn("Unable to evaluate the `when` condition for the next evaluation date for trigger '{}', condition will not be evaluated", this.getId());
             }
         }
-        return computePreviousEvaluationDate(executionTime, convertDateTime(SchedulerClock.now())).orElse(convertDateTime(SchedulerClock.now()));
+        return computePreviousEvaluationDate(executionTime, convertDateTime(ZonedDateTime.now())).orElse(convertDateTime(ZonedDateTime.now()));
     }
 
     @Override
@@ -373,7 +372,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
 
         // we are in the future don't allow
         // No use case, just here for prevention but it should never happen
-        if (next.compareTo(SchedulerClock.now().plus(Duration.ofSeconds(1))) > 0) {
+        if (next.compareTo(ZonedDateTime.now().plus(Duration.ofSeconds(1))) > 0) {
             if (log.isTraceEnabled()) {
                 log.trace("Schedule is in the future, execution skipped, this behavior should never happen.");
             }
@@ -501,7 +500,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
      */
     @VisibleForTesting
     Optional<ZonedDateTime> findNextDateMatchingConditions(ExecutionTime executionTime, ConditionContext conditionContext, ZonedDateTime fromDate) throws InternalException {
-        int upperYearBound = SchedulerClock.now().getYear() + 10;
+        int upperYearBound = ZonedDateTime.now().getYear() + 10;
 
         for (int iteration = 0; fromDate.getYear() < upperYearBound && iteration < MAX_WHEN_CONDITION_ITERATIONS; iteration++) {
             Optional<ZonedDateTime> candidate = executionTime.nextExecution(fromDate);
@@ -531,7 +530,7 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
      */
     @VisibleForTesting
     Optional<ZonedDateTime> findPreviousDateMatchingConditions(ExecutionTime executionTime, ConditionContext conditionContext, ZonedDateTime fromDate) throws InternalException {
-        int lowerYearBound = SchedulerClock.now().getYear() - 10;
+        int lowerYearBound = ZonedDateTime.now().getYear() - 10;
 
         for (int iteration = 0; fromDate.getYear() > lowerYearBound && iteration < MAX_WHEN_CONDITION_ITERATIONS; iteration++) {
             Optional<ZonedDateTime> candidate = executionTime.lastExecution(fromDate);
@@ -580,10 +579,10 @@ public class Schedule extends AbstractTrigger implements Schedulable, TriggerOut
         }
 
         while (
-            (output.getDate().getYear() < SchedulerClock.now().getYear() + 10) &&
-                (output.getDate().getYear() > SchedulerClock.now().getYear() - 10)
+            (output.getDate().getYear() < ZonedDateTime.now().getYear() + 10) &&
+                (output.getDate().getYear() > ZonedDateTime.now().getYear() - 10)
         ) {
-            if (output.getDate().plus(this.lateMaximumDelay).compareTo(SchedulerClock.now()) < 0) {
+            if (output.getDate().plus(this.lateMaximumDelay).compareTo(ZonedDateTime.now()) < 0) {
                 output = this.scheduleDates(executionTime, output.getNext()).orElse(null);
                 if (output == null) {
                     return null;

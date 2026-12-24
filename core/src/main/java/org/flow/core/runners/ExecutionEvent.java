@@ -4,9 +4,8 @@ import java.time.Instant;
 
 import org.flow.core.models.HasUID;
 import org.flow.core.models.executions.Execution;
-import org.flow.core.queues.event.DispatchEvent;
 
-public record ExecutionEvent(String tenantId, String flowId, String executionId, Instant eventDate, ExecutionEventType eventType) implements HasUID, DispatchEvent {
+public record ExecutionEvent(String tenantId, String flowId, String executionId, Instant eventDate, ExecutionEventType eventType) implements HasUID {
     public ExecutionEvent(Execution execution, ExecutionEventType eventType) {
         this(execution.getTenantId(), execution.getFlowId(), execution.getId(), Instant.now(), eventType);
     }
@@ -16,7 +15,6 @@ public record ExecutionEvent(String tenantId, String flowId, String executionId,
         return executionId;
     }
 
-    @Override
     public String key() {
         return executionId;
     }

@@ -22,7 +22,6 @@ import org.flow.core.models.SoftDeletable;
 import org.flow.core.models.TenantInterface;
 import org.flow.core.models.flows.quota.Quota;
 import org.flow.core.models.tasks.WorkerSelector;
-import org.flow.core.queues.event.BroadcastEvent;
 import org.flow.core.runners.ReusableInputsExpander;
 import org.flow.core.serializers.JacksonMapper;
 
@@ -32,7 +31,7 @@ import io.micronaut.core.annotation.Nullable;
  * The base interface for FLow.
  */
 @JsonDeserialize(as = GenericFlow.class)
-public interface FlowInterface extends FlowId, SoftDeletable<FlowInterface>, TenantInterface, HasUID, HasSource, BroadcastEvent {
+public interface FlowInterface extends FlowId, SoftDeletable<FlowInterface>, TenantInterface, HasUID, HasSource {
 
     Pattern YAML_REVISION_MATCHER = Pattern.compile("(?m)^revision: \\d+\n?");
 
@@ -123,7 +122,6 @@ public interface FlowInterface extends FlowId, SoftDeletable<FlowInterface>, Ten
         return FlowId.uid(this);
     }
 
-    @Override
     default String key() {
         return uid();
     }

@@ -18,7 +18,6 @@ import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.VoidOutput;
 import org.flow.core.models.triggers.*;
 import org.flow.core.runners.RunContext;
-import org.flow.core.scheduler.SchedulerClock;
 import org.flow.core.serializers.JacksonMapper;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -94,7 +93,7 @@ public class ScheduleOnDates extends AbstractTrigger implements Schedulable, Tri
 
     @Override
     public ZonedDateTime nextEvaluationDate(ConditionContext conditionContext, Optional<? extends TriggerContext> triggerContext) {
-        ZonedDateTime now = SchedulerClock.now();
+        ZonedDateTime now = ZonedDateTime.now();
         return triggerContext
             .map(ctx -> ctx.getBackfill() != null ? ctx.getBackfill().getCurrentDate() : ctx.getDate())
             .map(this::withTimeZone)
@@ -113,7 +112,7 @@ public class ScheduleOnDates extends AbstractTrigger implements Schedulable, Tri
     @Override
     public ZonedDateTime nextEvaluationDate() {
         // TODO this may be the next date from now?
-        return SchedulerClock.now();
+        return ZonedDateTime.now();
     }
 
     @Override

@@ -25,12 +25,12 @@
 | **变更** | 集合循环保留重复元素；条件轮询退出优先 | `CTL-12`, `CTL-20`, `CMB-22` | 移除列表隐式 `.distinct()`；条件轮询最后一轮退出条件求值优先于超限失败，超限失败走自身 `errors`/`finally` |
 | **变更** | 全新统一时间与 ID 协议 | 全部 `<ID>` | 全面采用 `bigint` UTC 毫秒时间戳（`long`/`Long`）+ `StringUtil.newId()` + `record` 静态 `from(...)` 工厂 |
 | **变更** | 验证器彻底零污染（对标 `pass-auth`） | `DEF-03`/`05`, `RUN-06`/`07`, `CTL-24` | 移除 `hibernate-validator` 与 24 个全局 `@Singleton` 校验 Bean；字段级保留标准 Jakarta 注解（兼容 Schema 导出），结构/标量/`Property<T>` 解包与外部插件兜底全部收口至纯 Java `FlowValidationService` + `FlowNodeValidator` SPI |
-| **变更** | `paas-runtime` 零跨仓纯净依赖 | `TRG-01`/`02`, `REC-01`~`05` | Pulsar 复用 `paas-pulsar` 并在 `flow` 侧用原生 `PulsarClient` 实现同步 ACK；Temporal 仅引纯净 `io.temporal:temporal-sdk`（零 Redisson），自动复用宿主 `paas-temporal` Bean |
+| **变更** | `runtime` 零跨仓纯净依赖 | `TRG-01`/`02`, `REC-01`~`05` | Pulsar 复用 `paas-pulsar` 并在 `flow` 侧用原生 `PulsarClient` 实现同步 ACK；Temporal 仅引纯净 `io.temporal:temporal-sdk`（零 Redisson），自动复用宿主 `paas-temporal` Bean |
 | **废弃** | 数据库历史日志查询与宿主文件存储验收 | Non-Goals | 延续 ADR 0142/0141，日志走 slf4j，默认 `NoopStorage`，排除文件存储场景 |
 
 ### 1.2 限界上下文、写聚合归属与模块收敛
 
-系统划分为 **2 个核心业务边界 + 1 个 PaaS 传输防腐层**，项目注册子模块由现行 11 个收敛为 **7 个职责纯粹模块**：
+系统划分为 **2 个核心业务边界 + 1 个 PaaS 传输防腐层**，项目注册子模块由现行 11 个收敛为 **7 个职责纯粹模块组**（按 Gradle 子模块计为 7 个生产/可选模块 + 1 个离线隔离 `tooling`，共 8 个子模块）：
 
 | 目标模块 | 限界上下文 / 职责边界 | 写聚合归属 | 变化说明 |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@
 | `gen` | 基于 `jooq-paas` 的 4 表生成对象（`Table`/`Field`/`Record`/`JooqPojo`）及离线 codegen | 无 | 按 4 张核心表重跑 `generate-jooq.sh`，移除 8 张退役表生成物 |
 | `jdbc` | `datasources.flow`、`@FlowDatasourceEnabled`、`JooqDSLContextWrapper` | 无 | 删除强制关闭 `pulsar.consumer.enabled=false` 的历史兜底 |
 | `core` | 领域模型、无锁状态机（`FlowAdvanceEngine`）、节点执行器（`FlowTaskRunner`）、启动协调器（`ExecutionStartCoordinator`）、公开门面（`FlowService`/`ExecutionService`/`FlowWebhookService`/`FlowCatalogService`/`FlowValidationService`）、端口接口（`FlowTransportPort`/`FlowTimerPort`）、宿主 SPI 与 4 表 `jooq-paas` 仓储 | `FlowDefinition`（`flows`）、`Execution`（`executions` + `task_outputs`）、`TriggerBinding`（`triggers`） | 吸收重构后的编排状态机与单任务执行逻辑；彻底删除 `FlowEngine`/`ServiceRegistry`/`ServiceLivenessManager` |
-| `paas-runtime` | **外部基础设施防腐层（Adapter）**：实现 `FlowTransportPort`（复用 `paas-pulsar`，基于 `PulsarClient` 实现同步强一致 ACK、`ackTimeout` 与停机等待）与 `FlowTimerPort`（仅依赖纯净 `io.temporal:temporal-sdk`，自动 `@Inject` 复用宿主 `paas-temporal` 的 `WorkflowClient`/`ScheduleClient`/`WorkerFactory` Bean，缺失时按 `temporal.uri` 自动兜底创建） | 无 | 新增极薄适配模块，零 Redisson/Redis 依赖、无需跨仓改 `paas`、不含业务编排语义 |
+| `runtime` | **外部基础设施防腐层（Adapter）**：实现 `FlowTransportPort`（复用 `paas-pulsar`，基于 `PulsarClient` 实现同步强一致 ACK、`ackTimeout` 与停机等待）与 `FlowTimerPort`（仅依赖纯净 `io.temporal:temporal-sdk`，自动 `@Inject` 复用宿主 `paas-temporal` 的 `WorkflowClient`/`ScheduleClient` Bean，并在内部托管 Flow 专属私有 `WorkerFactory`，缺失时按 `temporal.uri` 自动兜底创建） | 无 | 新增极薄适配模块，零 Redisson/Redis 依赖、无需跨仓改 `paas`、不含业务编排语义 |
 | `http` | 复用宿主 PaaS Web 暴露插件目录、Schema、静态预校验与执行轨迹查询 | 无 | 可配开关 `flow.http.plugins.enabled` |
 | `script` / `tooling` | 可选脚本基类 / 离线 Schema 导出 | 无 | 保持可选与离线隔离 |
 
@@ -704,7 +704,7 @@ erDiagram
 
 - **退役模块（4 个）**：`queue/`、`scheduler/`、`executor/`（服务外壳并入 `core`）、`worker/`（执行外壳并入 `core`）。
 - **退役核心类**：`FlowEngine`、`FlowEngineAutoStarter`、`ServiceRegistry`、`ServiceLivenessManager`、`DefaultServiceLivenessCoordinator`、`VNodeController`、`QueuePoller`、`JdbcQueueCleaner`、`ModelValidator`（私有 Hibernate 封装）及原 24 个全局 `@Singleton` `ConstraintValidator` Bean。
-- **退役依赖**：`org.hibernate.validator:hibernate-validator`（同时加入 `verifyRuntimeIsolation` 禁止名单）；`paas-runtime` 严禁引入 `org.redisson` 与 `org.paas:paas-temporal`（改为纯净 `io.temporal:temporal-sdk`）。
+- **退役依赖**：`org.hibernate.validator:hibernate-validator`（同时加入 `verifyRuntimeIsolation` 禁止名单）；`runtime` 严禁引入 `org.redisson` 与 `org.paas:paas-temporal`（改为纯净 `io.temporal:temporal-sdk`）。
 - **退役数据表（8 张）**：`queues`、`service_instance`、`worker_job_running`、`executordelayed`、`locks`、`settings`、`execution_outputs`（并入 `executions.outputs`）、`multipleconditions`（并入 `triggers`）。
 - **拟新增/修订 ADR**：新建基线 ADR 0145，明确取代或修订 ADR 0120（JDBC 队列 → `paas-pulsar`）、ADR 0136/0137/0144（12 表 → 4 表 + `bigint` 毫秒时间）、ADR 0139（私有 Hibernate 校验 → 彻底移除 Hibernate + `FlowValidationService` 零污染校验）、ADR 0141（单 PG 启动 → PG + Pulsar + Temporal 三件套运行前提）、ADR 0143（3 运行服务角色 → 0 自建服务）。
 
@@ -741,13 +741,13 @@ erDiagram
 ### 5.3 PaaS 双通道细化约束与安全护栏
 
 1. **Pulsar 3 Topic 职责与隔离（0 跨仓改 `paas`）**：
-   - 发送端复用 `paas-pulsar` 的 `PulsarFactory` / `Pulsar<T>`（`sendWithKey`、`sendAtTime`、`JacksonSchema`、自动 `${app}_` 前缀与 OTel Trace 注入）；消费端在 `paas-runtime` 内直接注入 `paas-pulsar` 已装配的 `org.apache.pulsar.client.api.PulsarClient` 创建消费者，自行实现同步 `consumer.acknowledge(message)`、`ackTimeout`、`receiverQueueSize` 与 `ShutdownEvent` 优雅停机等待，**无需跨仓修改和发布 `paas`**；
+   - 发送端复用 `paas-pulsar` 的 `PulsarFactory` / `Pulsar<T>`（`sendWithKey`、`sendAtTime`、`JacksonSchema`、自动 `${app}_` 前缀与 OTel Trace 注入）；消费端在 `runtime` 内直接注入 `paas-pulsar` 已装配的 `org.apache.pulsar.client.api.PulsarClient` 创建消费者，自行实现同步 `consumer.acknowledge(message)`、`ackTimeout`、`receiverQueueSize` 与 `ShutdownEvent` 优雅停机等待，**无需跨仓修改和发布 `paas`**；
    - `flow_advance`（`Key_Shared`，Key = `tenantId:executionId`，强一致同步 ACK）：仅承载实例级推进事件，永久毒丸错落失败并 ACK 防队头阻塞；
    - `flow_task`（`Shared`，Key = `tenantId:taskRunId:attempt`，强一致同步 ACK）：硬性要求 **`ackTimeout >= maxAllowedTaskTimeout + 60s`**，业务超时由 `FlowTaskRunner` 内部定时器先于 `ackTimeout` 触发中断并上报 `FAILED`（`ERR-03`），杜绝正常长任务被误重投双跑；
    - `flow_control`（每 Pod 独立 `Exclusive`，停机自动删订阅）：承载零平时流量的 `KILL` 广播与 `awaitingCaller == true` 的 `EXECUTION_TERMINATED` 同步回调唤醒；`FlowTaskRunner` 严格执行「先登记本机在途表 → 查 `killedExecutionCache` → 查 DB 预检」防漏杀竞态；
    - `CRON_SYNC` 与高耗时外部 Temporal 同步通过独立订阅或专用低频消费协程隔离，绝不阻塞 `flow_advance` 热路径。
 2. **Temporal 计时与触发映射（纯净 `io.temporal:temporal-sdk` + 自动复用宿主 `paas-temporal` Bean）**：
-   - `paas-runtime` 仅依赖纯净 `io.temporal:temporal-sdk`（不引入带 Redisson 与 `temporal_schedule` 表的 `paas-temporal`）；在已装 `paas-temporal` 的宿主（如 `cses`）中自动 `@Inject` 复用 `TemporalFactory` 创建的 `WorkflowClient`、`ScheduleClient`、`WorkerFactory`（共享连接、OTel 拦截器与线程池参数）；在无宿主 Bean 的环境或独立压测容器中由 `@Requires(missingBeans = ...)` 按 `temporal.uri` 自动创建兜底 Bean，并通过 `ShutdownEvent` 优雅关闭 Flow 自身注册的 Worker；
+   - `runtime` 仅依赖纯净 `io.temporal:temporal-sdk`（不引入带 Redisson 与 `temporal_schedule` 表的 `paas-temporal`）；在已装 `paas-temporal` 的宿主（如 `cses`）中自动 `@Inject` 复用 `TemporalFactory` 创建的 `WorkflowClient`、`ScheduleClient`（共享连接、OTel 拦截器与参数）并在内部托管 Flow 专属私有 `WorkerFactory`；在无宿主 Bean 的环境或独立压测容器中由 `@Requires(missingBeans = ...)` 按 `temporal.uri` 自动创建兜底 Bean，并通过 `ShutdownEvent` 优雅关闭 Flow 自身注册的 Worker；
    - ≤ 30s 短退避重试走 Pulsar `sendAtTime`；> 30s 长延迟 / `Sleep` / `Pause(pauseDuration)` / 延迟 `Subflow` 走通用 `FlowDelayWorkflow`（`workflowId = flow-delay:{tenantId}:{execId}:{taskRunId}:{delayId}`，不暴露 `xmin`）；
    - `Schedule`（Cron）经 `ScheduleClient` 管理（`flow-cron:{tenantId}:{flowId}:{triggerId}`）；
    - `ScheduleOnDates`（`TRG-02`）按每个未来时间点映射独立 `FlowDelayWorkflow`（`flow-date:{tenantId}:{flowId}:{triggerId}:{epochMs}`），流程更新/禁用/删除时按 diff 取消失效时间点。
@@ -766,8 +766,8 @@ erDiagram
 | **2. 纯 CAS 行内 `pending_actions` + `recent_event_ids`（4 表方案）** | 全框架极致 4 表，既彻底根治单槽覆盖丢动作，又省掉 `execution_pending_actions` 表维护 | 独立 `execution_pending_actions` 暂存表（5 表）或全量 Outbox 扫表 | 有下游派发的步骤对 `executions` 为 2 次短 CAS UPDATE（落盘 + 销账），略微增加写次数与大扇出瞬间 `xmin` 重试率（靠 `Key_Shared` + `fillfactor=75` HOT Update 消化） |
 | **3. 流程级并发限流采用部分索引 + `pg_advisory_xact_lock`** | 省掉计数表，以真实活跃实例数为单一事实源，物理消灭 `active_count` 计数漂移与永久占槽；普通无限流流程 0 锁开销 | 独立 `flow_concurrency_state` 计数表 | 同一限流流程极高并发创建/终态瞬间在同一 `(tenantId, flowId)` 上短串行排队（事务 <2ms，满足限流业务吞吐诉求） |
 | **4. 公开控制入口同步 CAS 落库过渡态** | 100% 满足全部同步拒绝契约（`INT-02`/`03`/`18`/`21`/`25`/`RUN-16`），彻底消灭刚建即杀查无记录（`INT-05`） | 纯异步发 Pulsar 后台吞错 | 同步 HTTP 入口多一次毫秒级 DB 无锁读 + CAS 写，且依赖极低频空部分索引兜底 C2 窗口 |
-| **5. 统一采用 `bigint` UTC 毫秒与 `StringUtil.newId()`** | 全面对齐项目 `development.md` 与 `jooq.md` 规范，消灭上游 Kestra 与宿主工程的类型割裂 | 继续保留上游 `timestamptz`/`Instant` 例外 | 需一次性重构原生模型时间/ID 字段与重新生成 `gen`（无存量生产历史数据迁移包袱） |
-| **6. `paas-runtime` 依赖纯净 `temporal-sdk` 自动复用宿主 Bean（0 跨仓改 `paas`）** | `paas-temporal` 当前强绑 `redisson-micronaut`（Redis）与 `ScheduleRepository`（`temporal_schedule` 表），无法干净排除；仅引 `temporal-sdk` 既无缝复用 `cses` 宿主的 `WorkflowClient`/`ScheduleClient`/`WorkerFactory` Bean，又保持 `flow` 零 Redis 依赖与零跨仓发版阻塞 | 直接引入 `org.paas:paas-temporal` 或先拆分改造 `paas` 仓库 | 独立部署未配 `paas-temporal` 时需由 `flow` 侧兜底工厂按 `temporal.uri` 创建标准客户端 Bean（仅约 50 行代码） |
+| **5. 统一采用 `bigint` UTC 毫秒与 `StringUtil.newId()`** | 全面对齐项目 [DEVELOPMENT.md](../DEVELOPMENT.md) 与全局 `development-java` 规范，消灭上游 Kestra 与宿主工程的类型割裂 | 继续保留上游 `timestamptz`/`Instant` 例外 | 需一次性重构原生模型时间/ID 字段与重新生成 `gen`（无存量生产历史数据迁移包袱） |
+| **6. `runtime` 依赖纯净 `temporal-sdk` 自动复用宿主 Bean（0 跨仓改 `paas`）** | `paas-temporal` 当前强绑 `redisson-micronaut`（Redis）与 `ScheduleRepository`（`temporal_schedule` 表），无法干净排除；仅引 `temporal-sdk` 既无缝复用 `cses` 宿主的 `WorkflowClient`/`ScheduleClient` Bean 并在内部托管 Flow 专属私有 `WorkerFactory`，又保持 `flow` 零 Redis 依赖与零跨仓发版阻塞 | 直接引入 `org.paas:paas-temporal` 或先拆分改造 `paas` 仓库 | 独立部署未配 `paas-temporal` 时需由 `flow` 侧兜底工厂按 `temporal.uri` 创建标准客户端 Bean（仅约 50 行代码） |
 | **7. 对标 `pass-auth` 彻底移除 `hibernate-validator` 与 24 个全局校验 Bean** | 从物理上根除 `ValidationProvider` SPI 冲突与 Micronaut/Hibernate 混用导致的参数退化，同时保留字段级标准 Jakarta 注解兼容 `tooling` Schema 导出与插件开发者习惯 | 保留 `hibernate-validator` 私有封装（ADR 0139 强化版） | 需在 `FlowValidationService` 内维护约百行级轻量反射工具以支持 `Property<T>` 解包与未 `@Introspected` 外部插件的 11 个标准 Jakarta 注解检查 |
 
 ---
@@ -795,7 +795,7 @@ erDiagram
 
 | 阶段 | 核心交付范围 | 强制门禁验收 |
 | --- | --- | --- |
-| **Phase 0：基线协议、4 表 DDL/Gen 与依赖清理** | ① 发布 ADR 0145 确立新架构基线；② 编写 4 表 `tables.sql`（`bigint` 毫秒 + `tenant_id` 复合主键 + 部分索引 + `fillfactor=75`）并重跑 `generate-jooq.sh`；③ 新增 `paas-runtime` 模块骨架（`paas-pulsar` + 纯净 `temporal-sdk`），移除 `hibernate-validator` 并更新 `verifyRuntimeIsolation`（拉黑 `hibernate-validator` 与 `org.redisson`，放行 `io.temporal`） | G0 编译 + `gen` 元数据校验 + 运行隔离全绿 |
+| **Phase 0：基线协议、4 表 DDL/Gen 与依赖清理** | ① 发布 ADR 0145 确立新架构基线；② 编写 4 表 `tables.sql`（`bigint` 毫秒 + `tenant_id` 复合主键 + 部分索引 + `fillfactor=75`）并重跑 `generate-jooq.sh`；③ 新增 `runtime` 模块骨架（`paas-pulsar` + 纯净 `temporal-sdk`），移除 `hibernate-validator` 并更新 `verifyRuntimeIsolation`（拉黑 `hibernate-validator` 与 `org.redisson`，放行 `io.temporal`） | G0 编译 + `gen` 元数据校验 + 运行隔离全绿 |
 | **Phase 1：无锁状态机核心重写 + 纯 CAS 骨架 + 零污染校验管线** | ① 实现 `ExecutionCasRepository`（`xmin::text` CAS + `pending_actions`/`recent_event_ids` + 并发顾问锁）与 `TaskOutputRepository`（带 `attempt`）；② 落地对标 `pass-auth` 的纯 Java `FlowValidationService`（移除 24 个 `@Singleton` 全局校验 Bean，保留标准字段注解 + `Property<T>` 解包 + 外部插件兜底）并强化 `ValidatorIsolationTest`；③ 从根重写 `FlowAdvanceEngine`（覆盖 `CTL-*`/`CMB-*`/`ERR-*`/`INT-*` 全部已暴露 P0 缺陷）与 `ExecutionStartCoordinator`（输入校验 + 前检 + 并发限流）；④ 落地 `FlowTaskRunner` 与同步 `FlowService`/`ExecutionService` | 内存替身全量状态机单测 + `ValidatorIsolationTest` + 真实 PG 端到端通过核心用例 + **C1~C8 故障注入 100% 续跑** |
-| **Phase 2：`paas-runtime` 双通道落地 + 外部回调 + 删除 4 个退役模块** | ① 在 `paas-runtime` 落地 Pulsar 3 消费者（内置同步 ACK、`ackTimeout` 与停机等待）与 Temporal `FlowDelayWorkflow`/`ScheduleClient`/`ScheduleOnDates`（无缝复用宿主 Bean + 缺失兜底）；② 落地同企业强隔离上游触发与 `triggers(WINDOW)`；③ 落地 `FlowWebhookService` + `flow_control` 跨 Pod 同步回调唤醒；④ 删除 `queue/`、`scheduler/`、`executor/`、`worker/` 4 个退役模块与旧多服务外壳 | 域 H（`TRG-01`~`08`）与域 I2（`REC-01`~`05`）全绿，零死代码与零兼容残骸 |
+| **Phase 2：`runtime` 双通道落地 + 外部回调 + 删除 4 个退役模块** | ① 在 `runtime` 落地 Pulsar 3 消费者（内置同步 ACK、`ackTimeout` 与停机等待）与 Temporal `FlowDelayWorkflow`/`ScheduleClient`/`ScheduleOnDates`（无缝复用宿主 Bean + 缺失兜底）；② 落地同企业强隔离上游触发与 `triggers(WINDOW)`；③ 落地 `FlowWebhookService` + `flow_control` 跨 Pod 同步回调唤醒；④ 删除 `queue/`、`scheduler/`、`executor/`、`worker/` 4 个退役模块与旧多服务外壳 | 域 H（`TRG-01`~`08`）与域 I2（`REC-01`~`05`）全绿，零死代码与零兼容残骸 |
 | **Phase 3：编程模型下沉、性能优化与全场景真实压测** | ① 落地 `FlowNodeContext`、`FlowNodeException`、`FlowSessionResolver`、`FlowNodeValidator` SPI、`FlowCatalogService`、`findNodeTraces`；② 落地 `FlowDefinition` 有界 LRU 缓存、`task_outputs` 按引用精准读与控制流单周期内存折叠；③ 在 Docker 真实 PG + Pulsar + Temporal 环境下跑完 155 条全场景回归与 G3（`P-01`~`P-06`）高并发压力测试 | G0 + G1 + G2 全量 155 条规格绿灯；G3 压测首步 P95 ≤ 150ms、步间 P95 ≤ 80ms、PG 死锁 = 0、DLQ = 0 |

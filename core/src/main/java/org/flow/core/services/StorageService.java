@@ -228,8 +228,8 @@ public abstract class StorageService {
     }
 
     /** Streams binary ION records and writes each output file as a single binary ION stream. */
-    private static final class IonSplitStrategy implements SplitStrategy {
-        private final MappingIterator<Object> iterator;
+    private static class IonSplitStrategy implements SplitStrategy {
+        private MappingIterator<Object> iterator;
 
         private IonSplitStrategy(InputStream inputStream) throws IOException {
             this.iterator = ION_MAPPER.readerFor(OBJECT_TYPE).readValues(ION_MAPPER.createParser(inputStream));
@@ -273,9 +273,9 @@ public abstract class StorageService {
     }
 
     /** Streams text rows and writes each output file as {@code row + separator} lines. */
-    private static final class TextSplitStrategy implements SplitStrategy {
-        private final BufferedReader reader;
-        private final String separator;
+    private static class TextSplitStrategy implements SplitStrategy {
+        private BufferedReader reader;
+        private String separator;
 
         private TextSplitStrategy(InputStream inputStream, String separator) {
             this.reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8), FileSerde.BUFFER_SIZE);

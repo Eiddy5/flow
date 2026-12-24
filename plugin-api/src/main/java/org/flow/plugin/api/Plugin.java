@@ -32,7 +32,7 @@ public interface Plugin {
      * @param plugin The plugin type.
      * @return {@code true} if the plugin is internal.
      */
-    static Set<String> getAliases(final Class<?> plugin) {
+    static Set<String> getAliases(Class<?> plugin) {
         org.flow.plugin.api.annotations.Plugin annotation = plugin.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         return Optional.ofNullable(annotation)
             .map(org.flow.plugin.api.annotations.Plugin::aliases)
@@ -47,7 +47,7 @@ public interface Plugin {
      * @param plugin The plugin type.
      * @return {@code true} if the plugin is internal.
      */
-    static boolean isInternal(final Class<?> plugin) {
+    static boolean isInternal(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot check if a plugin is internal from null");
         org.flow.plugin.api.annotations.Plugin annotation = plugin.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         return Optional.ofNullable(annotation)
@@ -65,7 +65,7 @@ public interface Plugin {
      * @return 当插件标注了 {@code @Plugin(exposed = true)} 时返回 {@code true}，否则返回 {@code false}
      * @throws NullPointerException 当 {@code plugin} 为 {@code null} 时抛出
      */
-    static boolean isExposed(final Class<?> plugin) {
+    static boolean isExposed(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot check if a plugin is exposed from null");
         org.flow.plugin.api.annotations.Plugin annotation = plugin.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         return Optional.ofNullable(annotation)
@@ -83,7 +83,7 @@ public interface Plugin {
      * @return 去空白、去重且保持声明顺序的不可变标签列表；未标注注解或无有效标签时返回空列表
      * @throws NullPointerException 当 {@code plugin} 为 {@code null} 时抛出
      */
-    static List<String> getTags(final Class<?> plugin) {
+    static List<String> getTags(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot get plugin tags from null");
         org.flow.plugin.api.annotations.Plugin annotation = plugin.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         if (annotation == null || annotation.tags().length == 0) {
@@ -103,7 +103,7 @@ public interface Plugin {
      * @param plugin The plugin type.
      * @return {@code true} if the plugin is deprecated.
      */
-    static boolean isDeprecated(final Class<?> plugin) {
+    static boolean isDeprecated(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot check if a plugin is deprecated from null");
         Deprecated annotation = plugin.getAnnotation(Deprecated.class);
         return annotation != null;
@@ -115,7 +115,7 @@ public interface Plugin {
      * @param plugin The plugin class.
      * @return {@code true} if the plugin is annotated with {@link Plugin} and its priority is PRIMARY.
      */
-    static boolean isPrimary(final Class<?> plugin) {
+    static boolean isPrimary(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot check priority on null class");
         org.flow.plugin.api.annotations.Plugin annotation = plugin.getAnnotation(org.flow.plugin.api.annotations.Plugin.class);
         return Optional.ofNullable(annotation)
@@ -129,7 +129,7 @@ public interface Plugin {
      * @param plugin The plugin type.
      * @return an optional string id.
      */
-    static Optional<String> getId(final Class<?> plugin) {
+    static Optional<String> getId(Class<?> plugin) {
         Objects.requireNonNull(plugin, "Cannot get plugin id from null");
         Id annotation = plugin.getAnnotation(Id.class);
         return Optional.ofNullable(annotation).map(Id::value).map(String::toLowerCase);

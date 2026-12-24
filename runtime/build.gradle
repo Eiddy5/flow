@@ -1,0 +1,44 @@
+dependencies {
+    api project(':core')
+    implementation project(':jdbc')
+    implementation project(':gen')
+
+    api(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    api platform(libs.paas.bom)
+
+    annotationProcessor(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    annotationProcessor libs.micronaut.inject.java
+    annotationProcessor libs.micronaut.validation.processor
+
+    implementation libs.micronaut.context
+    implementation libs.micronaut.inject.core
+
+    // 复用 paas-pulsar 客户端装配，排除非必需的 admin-original/HTTP Server/Redisson 传递项。
+    implementation(libs.paas.pulsar) {
+        exclude group: 'io.micronaut', module: 'micronaut-http-server-netty'
+        exclude group: 'org.apache.pulsar', module: 'pulsar-client-admin-original'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+
+    // 仅引入纯净 Temporal SDK，零 Redisson 依赖，运行期自动复用宿主 paas-temporal Bean 或按 temporal.uri 兜底创建。
+    implementation libs.temporal.sdk
+
+    testAnnotationProcessor(platform(libs.micronaut.platform)) {
+        exclude group: 'org.paas'
+        exclude group: 'org.paas.nlp'
+        exclude group: 'org.paas.service'
+        exclude group: 'org.redisson', module: 'redisson-micronaut-50'
+    }
+    testAnnotationProcessor libs.micronaut.inject.java
+    testImplementation libs.micronaut.test.junit5
+}

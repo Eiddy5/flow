@@ -4,7 +4,6 @@
 package org.flow.gen.flow.tables;
 
 
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -29,7 +28,6 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -62,14 +60,9 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
     public final TableField<ExecutionsRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
-     * The column <code>executions.value</code>.
+     * The column <code>executions.tenant_id</code>.
      */
-    public final TableField<ExecutionsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
-
-    /**
-     * The column <code>executions.deleted</code>.
-     */
-    public final TableField<ExecutionsRecord, Boolean> DELETED = createField(DSL.name("deleted"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<ExecutionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>executions.id</code>.
@@ -82,70 +75,84 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
     public final TableField<ExecutionsRecord, String> FLOW_ID = createField(DSL.name("flow_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
 
     /**
+     * The column <code>executions.flow_revision</code>.
+     */
+    public final TableField<ExecutionsRecord, Integer> FLOW_REVISION = createField(DSL.name("flow_revision"), SQLDataType.INTEGER.nullable(false), this, "");
+
+    /**
+     * The column <code>executions.kind</code>.
+     */
+    public final TableField<ExecutionsRecord, String> KIND = createField(DSL.name("kind"), SQLDataType.VARCHAR(32).nullable(false).defaultValue(DSL.field(DSL.raw("'NORMAL'::character varying"), SQLDataType.VARCHAR)), this, "");
+
+    /**
      * The column <code>executions.state_current</code>.
      */
     public final TableField<ExecutionsRecord, String> STATE_CURRENT = createField(DSL.name("state_current"), SQLDataType.VARCHAR(32).nullable(false), this, "");
 
     /**
+     * The column <code>executions.parent_execution_id</code>.
+     */
+    public final TableField<ExecutionsRecord, String> PARENT_EXECUTION_ID = createField(DSL.name("parent_execution_id"), SQLDataType.VARCHAR(150), this, "");
+
+    /**
+     * The column <code>executions.original_execution_id</code>.
+     */
+    public final TableField<ExecutionsRecord, String> ORIGINAL_EXECUTION_ID = createField(DSL.name("original_execution_id"), SQLDataType.VARCHAR(150), this, "");
+
+    /**
+     * The column <code>executions.parent_task_run_id</code>.
+     */
+    public final TableField<ExecutionsRecord, String> PARENT_TASK_RUN_ID = createField(DSL.name("parent_task_run_id"), SQLDataType.VARCHAR(150), this, "");
+
+    /**
+     * The column <code>executions.queued_seq</code>.
+     */
+    public final TableField<ExecutionsRecord, Long> QUEUED_SEQ = createField(DSL.name("queued_seq"), SQLDataType.BIGINT, this, "");
+
+    /**
+     * The column <code>executions.awaiting_caller</code>.
+     */
+    public final TableField<ExecutionsRecord, Boolean> AWAITING_CALLER = createField(DSL.name("awaiting_caller"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>executions.pending_actions</code>.
+     */
+    public final TableField<ExecutionsRecord, JSONB> PENDING_ACTIONS = createField(DSL.name("pending_actions"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("jsonb_build_object()"), SQLDataType.JSONB)), this, "");
+
+    /**
+     * The column <code>executions.recent_event_ids</code>.
+     */
+    public final TableField<ExecutionsRecord, JSONB> RECENT_EVENT_IDS = createField(DSL.name("recent_event_ids"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("jsonb_build_array()"), SQLDataType.JSONB)), this, "");
+
+    /**
+     * The column <code>executions.value</code>.
+     */
+    public final TableField<ExecutionsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
+
+    /**
+     * The column <code>executions.outputs</code>.
+     */
+    public final TableField<ExecutionsRecord, JSONB> OUTPUTS = createField(DSL.name("outputs"), SQLDataType.JSONB, this, "");
+
+    /**
      * The column <code>executions.start_date</code>.
      */
-    public final TableField<ExecutionsRecord, OffsetDateTime> START_DATE = createField(DSL.name("start_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
+    public final TableField<ExecutionsRecord, Long> START_DATE = createField(DSL.name("start_date"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>executions.end_date</code>.
      */
-    public final TableField<ExecutionsRecord, OffsetDateTime> END_DATE = createField(DSL.name("end_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
+    public final TableField<ExecutionsRecord, Long> END_DATE = createField(DSL.name("end_date"), SQLDataType.BIGINT, this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>executions.updated_at</code>.
      */
-    @Deprecated
-    public final TableField<ExecutionsRecord, Object> FULLTEXT = createField(DSL.name("fulltext"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tsvector\""), this, "");
+    public final TableField<ExecutionsRecord, Long> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
-     * The column <code>executions.tenant_id</code>.
+     * The column <code>executions.deleted</code>.
      */
-    public final TableField<ExecutionsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
-
-    /**
-     * The column <code>executions.trigger_execution_id</code>.
-     */
-    public final TableField<ExecutionsRecord, String> TRIGGER_EXECUTION_ID = createField(DSL.name("trigger_execution_id"), SQLDataType.VARCHAR(150), this, "");
-
-    /**
-     * The column <code>executions.kind</code>.
-     */
-    public final TableField<ExecutionsRecord, String> KIND = createField(DSL.name("kind"), SQLDataType.VARCHAR(32), this, "");
-
-    /**
-     * The column <code>executions.trigger_id</code>.
-     */
-    public final TableField<ExecutionsRecord, String> TRIGGER_ID = createField(DSL.name("trigger_id"), SQLDataType.VARCHAR(256), this, "");
-
-    /**
-     * The column <code>executions.parent_id</code>.
-     */
-    public final TableField<ExecutionsRecord, String> PARENT_ID = createField(DSL.name("parent_id"), SQLDataType.VARCHAR(100), this, "");
-
-    /**
-     * The column <code>executions.loop_run_index</code>.
-     */
-    public final TableField<ExecutionsRecord, Integer> LOOP_RUN_INDEX = createField(DSL.name("loop_run_index"), SQLDataType.INTEGER, this, "");
-
-    /**
-     * The column <code>executions.loop_run_task_id</code>.
-     */
-    public final TableField<ExecutionsRecord, String> LOOP_RUN_TASK_ID = createField(DSL.name("loop_run_task_id"), SQLDataType.VARCHAR(256), this, "");
-
-    /**
-     * The column <code>executions.state_duration</code>.
-     */
-    public final TableField<ExecutionsRecord, Long> STATE_DURATION = createField(DSL.name("state_duration"), SQLDataType.BIGINT, this, "");
+    public final TableField<ExecutionsRecord, Boolean> DELETED = createField(DSL.name("deleted"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
     private ExecutionsTable(Name alias, Table<ExecutionsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -178,7 +185,7 @@ public class ExecutionsTable extends TableImpl<ExecutionsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.EXECUTIONS_END_DATE, Indexes.EXECUTIONS_FULLTEXT, Indexes.EXECUTIONS_PARENT_ID, Indexes.EXECUTIONS_START_DATE, Indexes.EXECUTIONS_STATE_CURRENT, Indexes.EXECUTIONS_STATE_DURATION, Indexes.EXECUTIONS_TENANT__FLOW_ID, Indexes.EXECUTIONS_TRIGGER_EXECUTION_ID, Indexes.IDX_EXECUTIONS_TRIGGER_ID);
+        return Arrays.asList(Indexes.IDX_EXECUTIONS_ACTIVE_FOR_FLOW, Indexes.IDX_EXECUTIONS_END_DATE, Indexes.IDX_EXECUTIONS_PARENT, Indexes.IDX_EXECUTIONS_PENDING_ACTIONS, Indexes.IDX_EXECUTIONS_QUEUED_FOR_FLOW, Indexes.IDX_EXECUTIONS_TENANT_FLOW_START, Indexes.UQ_EXECUTIONS_TENANT_ID);
     }
 
     @Override

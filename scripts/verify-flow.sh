@@ -5,11 +5,28 @@ set -euo pipefail
 flow_check_root="$(cd "$(dirname "$0")/.." && pwd)"
 flow_check_container_id=""
 flow_check_plugins="$(mktemp -d "${TMPDIR:-/tmp}/flow-check-plugins.XXXXXX")"
-flow_check_tasks=(:core:test --tests 'org.flow.core.runners.FlowEngineTest'
-    --tests 'org.flow.core.runners.ParallelWaitConvergenceEndToEndTest'
-    --tests 'org.flow.core.jdbc.postgres.PostgresSettingRepositoryTest'
-    --tests 'org.flow.core.jdbc.postgres.PostgresSortMetadataTest'
-    --tests 'org.flow.core.jdbc.postgres.PostgresSchemaTest')
+flow_check_tasks=(
+    :plugin-api:test
+    :gen:test
+    :jdbc:test
+    :core:test
+    --tests 'org.flow.core.jdbc.postgres.PostgresSchemaTest'
+    --tests 'org.flow.core.runtime.persistence.FlowFourTablePersistenceTest'
+    --tests 'org.flow.core.models.validations.ValidatorIsolationTest'
+    --tests 'org.flow.core.validations.FlowValidationServiceTest'
+    --tests 'org.flow.core.runtime.engine.FlowAdvanceEngineTest'
+    --tests 'org.flow.core.runtime.runner.FlowTaskRunnerTest'
+    --tests 'org.flow.core.services.FlowServiceTest'
+    --tests 'org.flow.core.services.ExecutionServiceTest'
+    --tests 'org.flow.core.services.FlowWebhookServiceTest'
+    --tests 'org.flow.core.scenarios.FlowDefinitionAndSecurityScenarioTest'
+    --tests 'org.flow.core.scenarios.FlowStartCheckAndConcurrencyScenarioTest'
+    --tests 'org.flow.core.scenarios.FlowCrashRecoveryAndCasScenarioTest'
+    --tests 'org.flow.core.scenarios.FlowControlAndCombinationScenarioTest'
+    --tests 'org.flow.core.scenarios.FlowInterventionErrorAndTriggerScenarioTest'
+    :runtime:test
+    :http:test
+)
 if [[ "${1:-}" == "--full-regression" ]]; then
     # 完整回归也只连接本脚本创建的独立数据库。
     flow_check_tasks=(test --continue)

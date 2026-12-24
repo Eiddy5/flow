@@ -36,7 +36,7 @@ import org.flow.core.utils.ListUtils;
 import org.flow.core.validations.WorkingDirectoryTaskValidation;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.hibernate.validator.constraints.time.DurationMin;
+import org.flow.core.validations.DurationMin;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -413,7 +413,7 @@ public class WorkingDirectory extends Sequential implements InputFilesInterface,
     @NoArgsConstructor
     public static class Cache {
         @Schema(title = "Cache TTL (Time To Live), after this duration the cache will be deleted.")
-        private Property<@DurationMin(millis = 1, message = "must be a positive duration") Duration> ttl;
+        private Property<@DurationMin(min = "PT0.001S", message = "must be a positive duration") Duration> ttl;
 
         @Schema(
             title = "List of file [glob](https://en.wikipedia.org/wiki/Glob_(programming)) patterns to include in the cache",

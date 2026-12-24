@@ -6,12 +6,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.flow.core.exceptions.ValidationErrorException;
 import org.flow.plugin.api.annotations.Example;
 import org.flow.plugin.api.annotations.Plugin;
-import org.flow.core.models.flows.FlowWithSource;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.RunnableTask;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.repositories.FlowRepositoryInterface;
-import org.flow.core.runners.DefaultRunContext;
 import org.flow.core.runners.RunContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -66,44 +63,9 @@ public class PurgeFlows extends Task implements RunnableTask<PurgeFlows.Output> 
 
     @Override
     public Output run(RunContext runContext) throws Exception {
-        AtomicLong count = new AtomicLong();
-        Version renderedBehavior = runContext.render(behavior).as(Version.class).orElseThrow();
-        String tenantId = runContext.flowInfo().tenantId();
-        FlowRepositoryInterface flowRepository = ((DefaultRunContext) runContext).services().additionalService(FlowRepositoryInterface.class);
-        String renderedFlowId = runContext.render(this.flowId).as(String.class).orElse(null);
-
-        List<FlowWithSource> flows = findFlows(flowRepository, tenantId, renderedFlowId);
-        runContext.logger().info("purging old revisions from {} flows", flows.size());
-
-        for (FlowWithSource flow : flows) {
-            List<Integer> revisions = renderedBehavior.revisionsToPurge(tenantId, flow.getId(), flowRepository).stream()
-                .map(FlowWithSource::getRevision)
-                .toList();
-            if (!revisions.isEmpty()) {
-                flowRepository.deleteRevisions(tenantId, flow.getId(), revisions);
-                count.addAndGet(revisions.size());
-            }
-        }
-
-        runContext.logger().info("purged {} flow revisions", count.get());
-
-        return Output.builder()
-            .size(count.get())
-            .build();
-    }
-
-    private List<FlowWithSource> findFlows(
-        FlowRepositoryInterface flowRepository,
-        String tenantId,
-        String renderedFlowId
-    ) {
-        if (renderedFlowId != null) {
-            return flowRepository.findByIdWithSource(tenantId, renderedFlowId)
-                .map(List::of)
-                .orElseGet(List::of);
-        }
-
-        return flowRepository.findAllWithSource(tenantId);
+        throw new UnsupportedOperationException(
+            "PurgeFlows is retired in v3; flow revision retention is managed by database archival policy"
+        );
     }
 
     @Builder

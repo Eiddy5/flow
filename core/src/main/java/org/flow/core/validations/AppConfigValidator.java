@@ -13,23 +13,33 @@ import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Enforces validation rules upon the application configuration.
+ * 应用启动配置校验器，用于在容器初始化阶段检查关键配置项的合法性。
  */
 @Slf4j
 @Context
 public class AppConfigValidator {
     private static final String FLOW_URL_KEY = "flow.url";
 
-    private final Environment environment;
+    private Environment environment;
 
+    /**
+     * 使用 Micronaut 环境配置构造应用配置校验器。
+     *
+     * @param environment 当前应用运行的配置环境，不能为 {@code null}
+     */
     @Inject
     public AppConfigValidator(Environment environment) {
         this.environment = environment;
     }
 
+    /**
+     * 在容器启动完成后执行配置校验；若存在任意非法配置项则记录错误日志并抛出 {@link AppConfigException}。
+     *
+     * @throws AppConfigException 当存在至少一项配置校验失败时抛出
+     */
     @PostConstruct
     void validate() {
-        final List<ConfigValidationResult> results = validateConfiguration(environment);
+        List<ConfigValidationResult> results = validateConfiguration(environment);
 
         results.stream()
             .filter(result -> !result.valid())
@@ -41,27 +51,29 @@ public class AppConfigValidator {
     }
 
     /**
-     * Validates the application-wide configuration and returns the outcome of each check.
+     * 对应用级配置执行无副作用校验并返回每项配置检查的结果列表。
      *
-     * <p>
-     * This method is side-effect free (it neither logs nor throws) so the same checks can be
-     * reused for on-demand validation.
-     *
-     * @param environment the configuration environment to validate
-     * @return the outcome of each check, never {@code null}
+     * @param environment 待校验的配置环境，不能为 {@code null}
+     * @return 每项配置检查结果组成的不可变列表，永不为 {@code null}
      */
-    public static List<ConfigValidationResult> validateConfiguration(final Environment environment) {
+    public static List<ConfigValidationResult> validateConfiguration(Environment environment) {
         return List.of(
             validateFlowUrl(environment)
         );
     }
 
-    private static ConfigValidationResult validateFlowUrl(final Environment environment) {
+    /**
+     * 校验 {@code flow.url} 配置项是否为合法的 HTTP 或 HTTPS 地址；未配置该键时直接通过。
+     *
+     * @param environment 待校验的配置环境，不能为 {@code null}
+     * @return {@code flow.url} 的校验结果
+     */
+    private static ConfigValidationResult validateFlowUrl(Environment environment) {
         if (!environment.containsProperty(FLOW_URL_KEY)) {
             return ConfigValidationResult.valid(FLOW_URL_KEY);
         }
-        final String rawUrl = environment.getProperty(FLOW_URL_KEY, String.class).orElseThrow();
-        final URL url;
+        String rawUrl = environment.getProperty(FLOW_URL_KEY, String.class).orElseThrow();
+        URL url;
 
         try {
             url = URI.create(rawUrl).toURL();
@@ -82,10 +94,18 @@ public class AppConfigValidator {
         return ConfigValidationResult.valid(FLOW_URL_KEY);
     }
 
+    /**
+     * 应用配置非法异常。
+     */
     public static class AppConfigException extends RuntimeException {
         @Serial
         private static final long serialVersionUID = 1L;
 
+        /**
+         * 使用错误消息构造配置异常实例。
+         *
+         * @param errorMessage 描述配置错误原因的文本
+         */
         public AppConfigException(String errorMessage) {
             super(errorMessage);
         }

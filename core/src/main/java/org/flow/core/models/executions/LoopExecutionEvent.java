@@ -3,7 +3,6 @@ package org.flow.core.models.executions;
 import java.util.Map;
 
 import org.flow.core.models.flows.State;
-import org.flow.core.queues.event.DispatchEvent;
 
 import jakarta.annotation.Nullable;
 
@@ -17,9 +16,8 @@ public record LoopExecutionEvent(
     LoopRun loopRun,
     String executionId,
     State.Type state,
-    @Nullable Map<String, Object> outputs) implements DispatchEvent {
+    @Nullable Map<String, Object> outputs) {
 
-    @Override
     public String key() {
         return executionId;
     }

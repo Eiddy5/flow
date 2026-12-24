@@ -34,155 +34,129 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
     }
 
     /**
-     * Setter for <code>flows.value</code>.
-     */
-    public void setValue(JSONB value) {
-        set(1, value);
-    }
-
-    /**
-     * Getter for <code>flows.value</code>.
-     */
-    public JSONB getValue() {
-        return (JSONB) get(1);
-    }
-
-    /**
-     * Setter for <code>flows.deleted</code>.
-     */
-    public void setDeleted(Boolean value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>flows.deleted</code>.
-     */
-    public Boolean getDeleted() {
-        return (Boolean) get(2);
-    }
-
-    /**
-     * Setter for <code>flows.id</code>.
-     */
-    public void setId(String value) {
-        set(3, value);
-    }
-
-    /**
-     * Getter for <code>flows.id</code>.
-     */
-    public String getId() {
-        return (String) get(3);
-    }
-
-    /**
-     * Setter for <code>flows.revision</code>.
-     */
-    public void setRevision(Integer value) {
-        set(4, value);
-    }
-
-    /**
-     * Getter for <code>flows.revision</code>.
-     */
-    public Integer getRevision() {
-        return (Integer) get(4);
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public void setFulltext(Object value) {
-        set(5, value);
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public Object getFulltext() {
-        return get(5);
-    }
-
-    /**
-     * Setter for <code>flows.source_code</code>.
-     */
-    public void setSourceCode(String value) {
-        set(6, value);
-    }
-
-    /**
-     * Getter for <code>flows.source_code</code>.
-     */
-    public String getSourceCode() {
-        return (String) get(6);
-    }
-
-    /**
      * Setter for <code>flows.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(7, value);
+        set(1, value);
     }
 
     /**
      * Getter for <code>flows.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(7);
+        return (String) get(1);
     }
 
     /**
-     * Setter for <code>flows.updated</code>.
+     * Setter for <code>flows.id</code>.
      */
-    public void setUpdated(String value) {
-        set(8, value);
+    public void setId(String value) {
+        set(2, value);
     }
 
     /**
-     * Getter for <code>flows.updated</code>.
+     * Getter for <code>flows.id</code>.
      */
-    public String getUpdated() {
-        return (String) get(8);
+    public String getId() {
+        return (String) get(2);
+    }
+
+    /**
+     * Setter for <code>flows.revision</code>.
+     */
+    public void setRevision(Integer value) {
+        set(3, value);
+    }
+
+    /**
+     * Getter for <code>flows.revision</code>.
+     */
+    public Integer getRevision() {
+        return (Integer) get(3);
+    }
+
+    /**
+     * Setter for <code>flows.value</code>.
+     */
+    public void setValue(JSONB value) {
+        set(4, value);
+    }
+
+    /**
+     * Getter for <code>flows.value</code>.
+     */
+    public JSONB getValue() {
+        return (JSONB) get(4);
+    }
+
+    /**
+     * Setter for <code>flows.source_code</code>.
+     */
+    public void setSourceCode(String value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>flows.source_code</code>.
+     */
+    public String getSourceCode() {
+        return (String) get(5);
     }
 
     /**
      * Setter for <code>flows.draft</code>.
      */
     public void setDraft(Boolean value) {
-        set(9, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>flows.draft</code>.
      */
     public Boolean getDraft() {
-        return (Boolean) get(9);
+        return (Boolean) get(6);
     }
 
     /**
      * Setter for <code>flows.disabled</code>.
      */
     public void setDisabled(Boolean value) {
-        set(10, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>flows.disabled</code>.
      */
     public Boolean getDisabled() {
-        return (Boolean) get(10);
+        return (Boolean) get(7);
+    }
+
+    /**
+     * Setter for <code>flows.deleted</code>.
+     */
+    public void setDeleted(Boolean value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>flows.deleted</code>.
+     */
+    public Boolean getDeleted() {
+        return (Boolean) get(8);
+    }
+
+    /**
+     * Setter for <code>flows.updated_at</code>.
+     */
+    public void setUpdatedAt(Long value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>flows.updated_at</code>.
+     */
+    public Long getUpdatedAt() {
+        return (Long) get(9);
     }
 
     // -------------------------------------------------------------------------
@@ -208,20 +182,19 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
     /**
      * Create a detached, initialised FlowsRecord
      */
-    public FlowsRecord(String key, JSONB value, Boolean deleted, String id, Integer revision, Object fulltext, String sourceCode, String tenantId, String updated, Boolean draft, Boolean disabled) {
+    public FlowsRecord(String key, String tenantId, String id, Integer revision, JSONB value, String sourceCode, Boolean draft, Boolean disabled, Boolean deleted, Long updatedAt) {
         super(FlowsTable.FLOWS);
 
         setKey(key);
-        setValue(value);
-        setDeleted(deleted);
+        setTenantId(tenantId);
         setId(id);
         setRevision(revision);
-        setFulltext(fulltext);
+        setValue(value);
         setSourceCode(sourceCode);
-        setTenantId(tenantId);
-        setUpdated(updated);
         setDraft(draft);
         setDisabled(disabled);
+        setDeleted(deleted);
+        setUpdatedAt(updatedAt);
     }
 
 
@@ -234,32 +207,30 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
 
         if (value != null) {
             setKey(value.key);
-            setValue(value.value);
-            setDeleted(value.deleted);
+            setTenantId(value.tenantId);
             setId(value.id);
             setRevision(value.revision);
-            setFulltext(value.fulltext);
+            setValue(value.value);
             setSourceCode(value.sourceCode);
-            setTenantId(value.tenantId);
-            setUpdated(value.updated);
             setDraft(value.draft);
             setDisabled(value.disabled);
+            setDeleted(value.deleted);
+            setUpdatedAt(value.updatedAt);
         }
     }
 
     public FlowsObject asObject() {
         FlowsObject object = new FlowsObject();
         object.key = getKey();
-        object.value = getValue();
-        object.deleted = getDeleted();
+        object.tenantId = getTenantId();
         object.id = getId();
         object.revision = getRevision();
-        object.fulltext = getFulltext();
+        object.value = getValue();
         object.sourceCode = getSourceCode();
-        object.tenantId = getTenantId();
-        object.updated = getUpdated();
         object.draft = getDraft();
         object.disabled = getDisabled();
+        object.deleted = getDeleted();
+        object.updatedAt = getUpdatedAt();
         return object;
     }
 
@@ -271,16 +242,15 @@ public class FlowsRecord extends UpdatableRecordImpl<FlowsRecord> {
     public FlowsObject toPojo() {
         FlowsObject pojo = new FlowsObject();
         pojo.key = getKey();
-        pojo.value = getValue();
-        pojo.deleted = getDeleted();
+        pojo.tenantId = getTenantId();
         pojo.id = getId();
         pojo.revision = getRevision();
-        pojo.fulltext = getFulltext();
+        pojo.value = getValue();
         pojo.sourceCode = getSourceCode();
-        pojo.tenantId = getTenantId();
-        pojo.updated = getUpdated();
         pojo.draft = getDraft();
         pojo.disabled = getDisabled();
+        pojo.deleted = getDeleted();
+        pojo.updatedAt = getUpdatedAt();
         return pojo;
     }
 }

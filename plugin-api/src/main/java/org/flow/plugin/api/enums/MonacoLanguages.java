@@ -85,16 +85,31 @@ public enum MonacoLanguages {
     XML("xml"),
     YAML("yaml");
 
-    private final String value;
+    private String value;
 
+    /**
+     * 构造 Monaco 编辑器语言枚举项。
+     *
+     * @param value 语言标识符；不能为 {@code null}
+     */
     MonacoLanguages(String value) {
         this.value = value;
     }
 
+    /**
+     * 返回当前枚举项对应的 Monaco 语言标识符。
+     *
+     * @return 语言标识符字符串
+     */
     public String value() {
         return this.value;
     }
 
+    /**
+     * 返回当前枚举项对应的 Monaco 语言标识符。
+     *
+     * @return 语言标识符字符串
+     */
     @Override
     public String toString() {
         return this.value;

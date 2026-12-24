@@ -4,7 +4,6 @@
 package org.flow.gen.flow.tables;
 
 
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -29,7 +28,6 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -59,12 +57,12 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
     /**
      * The column <code>triggers.key</code>.
      */
-    public final TableField<TriggersRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(250).nullable(false), this, "");
+    public final TableField<TriggersRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(500).nullable(false), this, "");
 
     /**
-     * The column <code>triggers.value</code>.
+     * The column <code>triggers.tenant_id</code>.
      */
-    public final TableField<TriggersRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
+    public final TableField<TriggersRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>triggers.flow_id</code>.
@@ -77,70 +75,44 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
     public final TableField<TriggersRecord, String> TRIGGER_ID = createField(DSL.name("trigger_id"), SQLDataType.VARCHAR(256).nullable(false), this, "");
 
     /**
-     * The column <code>triggers.execution_id</code>.
+     * The column <code>triggers.record_type</code>.
      */
-    public final TableField<TriggersRecord, String> EXECUTION_ID = createField(DSL.name("execution_id"), SQLDataType.VARCHAR(150), this, "");
+    public final TableField<TriggersRecord, String> RECORD_TYPE = createField(DSL.name("record_type"), SQLDataType.VARCHAR(32).nullable(false), this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>triggers.window_key</code>.
      */
-    @Deprecated
-    public final TableField<TriggersRecord, Object> FULLTEXT = createField(DSL.name("fulltext"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tsvector\""), this, "");
+    public final TableField<TriggersRecord, String> WINDOW_KEY = createField(DSL.name("window_key"), SQLDataType.VARCHAR(256).nullable(false).defaultValue(DSL.field(DSL.raw("'_'::character varying"), SQLDataType.VARCHAR)), this, "");
 
     /**
-     * The column <code>triggers.tenant_id</code>.
+     * The column <code>triggers.temporal_schedule_id</code>.
      */
-    public final TableField<TriggersRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
-
-    /**
-     * The column <code>triggers.worker_id</code>.
-     */
-    public final TableField<TriggersRecord, String> WORKER_ID = createField(DSL.name("worker_id"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<TriggersRecord, String> TEMPORAL_SCHEDULE_ID = createField(DSL.name("temporal_schedule_id"), SQLDataType.VARCHAR(300), this, "");
 
     /**
      * The column <code>triggers.disabled</code>.
      */
-    public final TableField<TriggersRecord, Boolean> DISABLED = createField(DSL.name("disabled"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<TriggersRecord, Boolean> DISABLED = createField(DSL.name("disabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
     /**
-     * The column <code>triggers.vnode</code>.
+     * The column <code>triggers.last_triggered_at</code>.
      */
-    public final TableField<TriggersRecord, Integer> VNODE = createField(DSL.name("vnode"), SQLDataType.INTEGER, this, "");
+    public final TableField<TriggersRecord, Long> LAST_TRIGGERED_AT = createField(DSL.name("last_triggered_at"), SQLDataType.BIGINT, this, "");
 
     /**
-     * The column <code>triggers.locked</code>.
+     * The column <code>triggers.window_expire_at</code>.
      */
-    public final TableField<TriggersRecord, Boolean> LOCKED = createField(DSL.name("locked"), SQLDataType.BOOLEAN, this, "");
+    public final TableField<TriggersRecord, Long> WINDOW_EXPIRE_AT = createField(DSL.name("window_expire_at"), SQLDataType.BIGINT, this, "");
 
     /**
-     * The column <code>triggers.next_evaluation_epoch</code>.
+     * The column <code>triggers.value</code>.
      */
-    public final TableField<TriggersRecord, Long> NEXT_EVALUATION_EPOCH = createField(DSL.name("next_evaluation_epoch"), SQLDataType.BIGINT, this, "");
+    public final TableField<TriggersRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
 
     /**
-     * The column <code>triggers.next_evaluation_date</code>.
+     * The column <code>triggers.updated_at</code>.
      */
-    public final TableField<TriggersRecord, OffsetDateTime> NEXT_EVALUATION_DATE = createField(DSL.name("next_evaluation_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
-
-    /**
-     * The column <code>triggers.last_triggered_date</code>.
-     */
-    public final TableField<TriggersRecord, OffsetDateTime> LAST_TRIGGERED_DATE = createField(DSL.name("last_triggered_date"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
-
-    /**
-     * The column <code>triggers.type</code>.
-     */
-    public final TableField<TriggersRecord, String> TYPE = createField(DSL.name("type"), SQLDataType.VARCHAR(250), this, "");
-
-    /**
-     * The column <code>triggers.source_disabled</code>.
-     */
-    public final TableField<TriggersRecord, Boolean> SOURCE_DISABLED = createField(DSL.name("source_disabled"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<TriggersRecord, Long> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.BIGINT.nullable(false), this, "");
 
     private TriggersTable(Name alias, Table<TriggersRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -173,7 +145,7 @@ public class TriggersTable extends TableImpl<TriggersRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_TRIGGER_NEXT_EVALUATION_DATE, Indexes.IDX_TRIGGER_SCHEDULER, Indexes.TRIGGERS__TENANT, Indexes.TRIGGERS__TENANT__FLOW_ID, Indexes.TRIGGERS_EXECUTION_ID);
+        return Arrays.asList(Indexes.IDX_TRIGGERS_CONFIG_ACTIVE, Indexes.IDX_TRIGGERS_WINDOW_EXPIRE, Indexes.UQ_TRIGGERS_IDENTITY);
     }
 
     @Override

@@ -28,7 +28,7 @@ import org.flow.core.utils.TruthUtils;
 import org.flow.core.utils.TypeConverter;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.hibernate.validator.constraints.time.DurationMin;
+import org.flow.core.validations.DurationMin;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -258,13 +258,13 @@ public class LoopUntil extends AbstractBranch<LoopUntil.Output> {
             title = "Maximum duration of the task",
             description = "If not set, defines an unlimited maximum duration of iterations."
         )
-        private Property<@DurationMin(millis = 1, message = "must be a positive duration") Duration> maxDuration;
+        private Property<@DurationMin(min = "PT0.001S", message = "must be a positive duration") Duration> maxDuration;
 
         @Schema(
             title = "Interval between each iteration"
         )
         @NotNull
         @Builder.Default
-        private Property<@DurationMin(millis = 1, message = "must be a positive duration") Duration> interval = Property.ofValue(Duration.ofMinutes(1));
+        private Property<@DurationMin(min = "PT0.001S", message = "must be a positive duration") Duration> interval = Property.ofValue(Duration.ofMinutes(1));
     }
 }

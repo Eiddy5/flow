@@ -26,7 +26,6 @@ import org.flow.plugin.api.Plugin;
 import org.flow.core.models.executions.AbstractMetricEntry;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.property.Property;
-import org.flow.core.models.validations.ModelValidator;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.tasks.common.EncryptedString;
 import org.flow.core.models.triggers.AbstractTrigger;
@@ -36,11 +35,10 @@ import org.flow.core.storages.StorageInterface;
 import org.flow.core.utils.ListUtils;
 import org.flow.core.utils.MapUtils;
 import org.flow.core.utils.VersionProvider;
+import org.flow.core.validations.FlowValidationService;
 
 import io.micronaut.context.ApplicationContext;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.Validator;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import lombok.With;
@@ -67,7 +65,7 @@ public class DefaultRunContext extends RunContext {
     private AssetManagerFactory assetManagerFactory;
     private Optional<String> secretKey;
     private WorkingDir workingDir;
-    private Validator validator;
+    private FlowValidationService validationService;
     private LocalPath localPath;
 
     private Map<String, Object> variables;
@@ -204,7 +202,7 @@ public class DefaultRunContext extends RunContext {
             this.meterRegistry = applicationContext.getBean(MetricRegistry.class);
             this.version = applicationContext.getBean(VersionProvider.class);
             this.secretKey = applicationContext.getBean(EncryptionConfig.class).asOptional();
-            this.validator = applicationContext.getBean(ModelValidator.class).getValidator();
+            this.validationService = applicationContext.getBean(FlowValidationService.class);
             this.localPath = applicationContext.getBean(LocalPathFactory.class).createLocalPath(this);
             this.assetManagerFactory = applicationContext.getBean(AssetManagerFactory.class);
         }
@@ -387,7 +385,7 @@ public class DefaultRunContext extends RunContext {
     }
 
     /**
-     * 使用 Flow 内部私有校验器校验任务或插件对象；当存在校验违规时抛出 {@link ConstraintViolationException}。
+     * 使用纯 Java {@link FlowValidationService} 校验任务或插件对象；当存在校验违规时抛出 {@link ConstraintViolationException}。
      *
      * @param bean 待校验的对象实例，不能为 {@code null}
      * @param <T> 待校验对象类型
@@ -396,11 +394,10 @@ public class DefaultRunContext extends RunContext {
     @Override
     public <T> void validate(T bean) {
         // It can be null in unit test as init() is not always called there
-        Validator theValidator = validator != null ? validator : applicationContext.getBean(ModelValidator.class).getValidator();
-        Set<ConstraintViolation<T>> violations = theValidator.validate(bean);
-        if (!violations.isEmpty()) {
-            throw new ConstraintViolationException(violations);
-        }
+        FlowValidationService service = validationService != null
+            ? validationService
+            : applicationContext.getBean(FlowValidationService.class);
+        service.validate(bean);
     }
 
     /**

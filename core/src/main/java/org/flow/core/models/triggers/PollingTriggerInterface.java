@@ -8,7 +8,6 @@ import java.util.Optional;
 import org.flow.core.exceptions.InvalidTriggerConfigurationException;
 import org.flow.plugin.api.annotations.PluginProperty;
 import org.flow.core.models.conditions.ConditionContext;
-import org.flow.core.scheduler.SchedulerClock;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -57,7 +56,7 @@ public interface PollingTriggerInterface extends WorkerTriggerInterface {
         Duration interval = this.getInterval();
 
         try {
-            return SchedulerClock.now().plus(interval);
+            return ZonedDateTime.now().plus(interval);
         } catch (DateTimeException | ArithmeticException e) {
             throw new InvalidTriggerConfigurationException("Trigger interval duration too large '" + interval + "'", e);
         }

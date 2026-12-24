@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.failsafe.RetryPolicyBuilder;
 import org.flow.core.validations.DurationMax;
 
-import org.hibernate.validator.constraints.time.DurationMin;
+import org.flow.core.validations.DurationMin;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +30,7 @@ public class Constant extends AbstractRetry {
 
     @NotNull
     @DurationMax
-    @DurationMin(millis = 1, message = "must be a positive duration")
+    @DurationMin(min = "PT0.001S", message = "must be a positive duration")
     private Duration interval;
 
     @Override

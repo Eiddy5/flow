@@ -6,7 +6,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import org.flow.core.models.property.Property;
-import org.flow.core.models.validations.ModelValidator;
+import org.flow.core.validations.FlowValidationService;
 
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class PropertyValueExtractorTest {
 
     @Inject
-    private ModelValidator modelValidator;
+    private FlowValidationService flowValidationService;
 
     /**
      * 验证 Flow 私有模型校验器能解包 {@link Property} 中的整数值并执行约束校验。
@@ -27,11 +27,11 @@ public class PropertyValueExtractorTest {
     @Test
     public void should_extract_and_validate_integer_value() {
         DynamicPropertyDto dto = new DynamicPropertyDto(Property.ofValue(20), Property.ofValue("Test"));
-        Set<ConstraintViolation<DynamicPropertyDto>> violations = modelValidator.validateViolations(dto);
+        Set<ConstraintViolation<DynamicPropertyDto>> violations = flowValidationService.validateViolations(dto);
         assertTrue(violations.isEmpty());
 
         dto = new DynamicPropertyDto(Property.ofValue(5), Property.ofValue("Test"));
-        violations = modelValidator.validateViolations(dto);
+        violations = flowValidationService.validateViolations(dto);
         assertThat(violations.size()).isEqualTo(1);
         ConstraintViolation<DynamicPropertyDto> violation = violations.stream().findFirst().get();
         assertThat(violation.getMessage()).isEqualTo("must be greater than or equal to 10");
@@ -47,14 +47,14 @@ public class PropertyValueExtractorTest {
         DynamicPropertyDto blank = new DynamicPropertyDto(
             Property.ofValue(20), Property.ofValue("Test"), Property.ofValue(List.of(new NestedDto(" ")))
         );
-        Set<ConstraintViolation<DynamicPropertyDto>> violations = modelValidator.validateViolations(blank);
+        Set<ConstraintViolation<DynamicPropertyDto>> violations = flowValidationService.validateViolations(blank);
         assertThat(violations).isNotEmpty();
         assertThat(violations.stream().findFirst().get().getPropertyPath().toString()).contains("list").contains("id");
 
         DynamicPropertyDto valid = new DynamicPropertyDto(
             Property.ofValue(20), Property.ofValue("Test"), Property.ofValue(List.of(new NestedDto("ok")))
         );
-        assertThat(modelValidator.validateViolations(valid)).isEmpty();
+        assertThat(flowValidationService.validateViolations(valid)).isEmpty();
     }
 
     /**
@@ -66,7 +66,7 @@ public class PropertyValueExtractorTest {
             Property.ofValue(20), Property.ofValue("Test"), Property.ofExpression("{{ x }}")
         );
 
-        assertThat(modelValidator.validateViolations(dto)).isEmpty();
+        assertThat(flowValidationService.validateViolations(dto)).isEmpty();
     }
 
 }

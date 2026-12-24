@@ -25,20 +25,17 @@ allprojects {
     group = 'org.flow'
     apply plugin: 'java-library'
     dependencies {
-        // Consume third-party BOMs directly; versions live in the shared catalog.
+        // Consume third-party BOM directly; versions live in the shared catalog.
         api platform(rootProject.libs.jackson.bom)
-        api platform(rootProject.libs.jetty.bom)
         ['annotationProcessor', 'testAnnotationProcessor'].each { configuration ->
             add(configuration, enforcedPlatform(rootProject.libs.jackson.bom))
-            add(configuration, enforcedPlatform(rootProject.libs.jetty.bom))
         }
 
         constraints {
-            // Preserve the versions previously fixed for these transitive dependencies.
+            // Preserve the versions pinned for transitive dependencies (e.g. avro-protobuf, temporal-sdk, jooq).
             api rootProject.libs.commons.compress
             api rootProject.libs.gson
             api rootProject.libs.jooq
-            api rootProject.libs.plexus.utils
             api rootProject.libs.jakarta.annotation.api
             annotationProcessor rootProject.libs.jakarta.annotation.api
             annotationProcessor rootProject.libs.slf4j.api
@@ -50,40 +47,13 @@ allprojects {
         annotationProcessor rootProject.libs.lombok
         compileOnly rootProject.libs.lombok
 
-        // logs
+        // logs (SLF4J API only in main; concrete logback binding only for tests or core)
         implementation rootProject.libs.slf4j.api
-        implementation rootProject.libs.logback.classic
-        implementation rootProject.libs.janino
-        implementation rootProject.libs.log4j.to.slf4j
-        implementation rootProject.libs.jul.to.slf4j
-        implementation rootProject.libs.jcl.over.slf4j
-        implementation rootProject.libs.jansi
 
-        // OTEL
-        implementation rootProject.libs.opentelemetry.exporter.otlp
-
-        // jackson
+        // jackson core shared across modules
         implementation rootProject.libs.jackson.core
         implementation rootProject.libs.jackson.databind
         implementation rootProject.libs.jackson.annotations
-        implementation rootProject.libs.jackson.dataformat.yaml
-        implementation rootProject.libs.jackson.module.parameter.names
-        implementation rootProject.libs.jackson.datatype.guava
-        implementation rootProject.libs.jackson.datatype.jsr310
-        implementation rootProject.libs.java.uuid.generator
-
-        // flow
-        implementation rootProject.libs.friendly.id
-        implementation (rootProject.libs.jackson.jq) {
-            exclude group: 'com.fasterxml.jackson.core'
-        }
-
-        // exposed utils
-        api rootProject.libs.guava
-        api rootProject.libs.commons.io
-        api rootProject.libs.commons.lang3
-        api rootProject.libs.swagger.annotations
-        api rootProject.libs.jsr305 // brings @CheckReturnValue and already in path in core
     }
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
@@ -99,14 +69,11 @@ allprojects {
     }
 }
 // Each PostgreSQL module test uses the same test-only initializer and an isolated schema.
-configure([project(':core'), project(':executor'), project(':queue'), project(':scheduler'), project(':worker')]) {
+configure([project(':core'), project(':runtime')]) {
     sourceSets.test.java.srcDir rootProject.file('core/src/testSupport/java')
 }
 
 ext.testHeapSizes = [
-    'executor'         : '768m',
-    'scheduler'        : '768m',
-    'worker'           : '768m',
     'core'             : '2560m',
 ]
 
@@ -134,14 +101,15 @@ allprojects {
 
         // hamcrest
         testImplementation rootProject.libs.hamcrest.core
-        testImplementation rootProject.libs.hamcrest.library
-        testImplementation rootProject.libs.hamcrest.date
 
-        //assertj
-        testImplementation rootProject.libs.assertj.core.managed
+        // assertj
+        testImplementation rootProject.libs.assertj.core
 
         // awaitility
         testImplementation rootProject.libs.awaitility
+
+        // test logging implementation
+        testRuntimeOnly rootProject.libs.logback.classic
 
     }
 
@@ -285,14 +253,11 @@ allprojects {
     }
 }
 
-// 根 Java Library 聚合原生运行模块与可选 HTTP 插件查询适配。
+// 根 Java Library 聚合原生运行模块、PaaS 运行适配与可选 HTTP 插件查询适配。
 dependencies {
     api project(':core')
     implementation project(':jdbc')
-    runtimeOnly project(':queue')
-    implementation project(':executor')
-    implementation project(':worker')
-    runtimeOnly project(':scheduler')
+    implementation project(':runtime')
     runtimeOnly project(':script')
     runtimeOnly project(':http')
 }
@@ -304,24 +269,36 @@ tasks.register('verifyRuntimeIsolation') {
         def generatedObjectLibraries = ['paas-common', 'paas-json', 'paas-sql', 'paas-exception', 'paas-pulsar', 'paas-session']
         def pulsarClientLibraries = ['bouncy-castle-bc', 'pulsar-client-admin-api', 'pulsar-client-api',
                                     'pulsar-client-original', 'pulsar-common']
-        def forbidden = configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll { artifact ->
-            def id = artifact.moduleVersion.id
-            (id.group.startsWith('org.paas') && !(id.group == 'org.paas' && id.name in generatedObjectLibraries)) ||
-                (id.group == 'org.jooq' && !(id.name in ['jooq', 'jooq-paas'])) ||
-                ((id.group.contains('pulsar') || id.name.contains('pulsar')) &&
-                    !(id.group == 'org.paas' && id.name == 'paas-pulsar') &&
-                    !(id.group == 'org.apache.pulsar' && id.name in pulsarClientLibraries)) ||
-                id.group == 'org.redisson' || id.group.startsWith('org.pass') || id.group.startsWith('io.kestra') || id.group in ['io.grpc', 'io.micronaut.grpc', 'com.h2database', 'com.mysql', 'mysql', 'org.mariadb.jdbc'] || id.group == 'com.github.docker-java' ||
-                (id.group == 'io.micronaut' && id.name == 'micronaut-http-server-netty') ||
-                (id.group == 'io.micronaut.beanvalidation' && id.name == 'micronaut-hibernate-validator') ||
-                (id.group == 'org.cses.flow' && ['core', 'scheduler', 'flow', 'embedded'].contains(id.name)) ||
-                (id.group == 'org.flow.fixture') ||
-                (id.group == 'org.flow' && ['embedded', 'tooling', 'processor', 'tests', 'storage-local', 'indexer', 'cli', 'webserver', 'jdbc-h2', 'jdbc-mysql', 'jdbc-postgres', 'queue-jdbc', 'runner-memory', 'repository-memory'].contains(id.name))
+        def temporalClientLibraries = ['temporal-sdk', 'temporal-serviceclient']
+        def temporalGrpcLibraries = ['grpc-api', 'grpc-context', 'grpc-core', 'grpc-inprocess',
+                                     'grpc-netty-shaded', 'grpc-protobuf', 'grpc-protobuf-lite',
+                                     'grpc-services', 'grpc-stub', 'grpc-util']
+        def checkIsolation = { String label, Configuration config ->
+            def forbidden = config.resolvedConfiguration.resolvedArtifacts.findAll { artifact ->
+                def id = artifact.moduleVersion.id
+                (id.group.startsWith('org.paas') && !(id.group == 'org.paas' && id.name in generatedObjectLibraries)) ||
+                    (id.group == 'org.jooq' && !(id.name in ['jooq', 'jooq-paas'])) ||
+                    ((id.group.contains('pulsar') || id.name.contains('pulsar')) &&
+                        !(id.group == 'org.paas' && id.name == 'paas-pulsar') &&
+                        !(id.group == 'org.apache.pulsar' && id.name in pulsarClientLibraries)) ||
+                    (id.group == 'io.temporal' && !(id.name in temporalClientLibraries)) ||
+                    (id.group == 'io.grpc' && !(id.name in temporalGrpcLibraries)) ||
+                    id.group == 'org.redisson' || id.group.startsWith('org.pass') || id.group.startsWith('io.kestra') ||
+                    id.group in ['io.micronaut.grpc', 'com.h2database', 'com.mysql', 'mysql', 'org.mariadb.jdbc', 'com.github.docker-java'] ||
+                    (id.group == 'io.micronaut' && id.name == 'micronaut-http-server-netty') ||
+                    (id.group == 'io.micronaut.beanvalidation' && id.name == 'micronaut-hibernate-validator') ||
+                    (id.group == 'org.hibernate.validator' && id.name == 'hibernate-validator') ||
+                    (id.group == 'org.cses.flow' && ['core', 'scheduler', 'flow', 'embedded'].contains(id.name)) ||
+                    (id.group == 'org.flow.fixture') ||
+                    (id.group == 'org.flow' && ['queue', 'executor', 'worker', 'scheduler', 'embedded', 'tooling', 'processor', 'tests', 'storage-local', 'indexer', 'cli', 'webserver', 'jdbc-h2', 'jdbc-mysql', 'jdbc-postgres', 'queue-jdbc', 'runner-memory', 'repository-memory'].contains(id.name))
+            }
+            if (!forbidden.isEmpty()) {
+                throw new GradleException("${label}包含禁止的依赖：${forbidden*.moduleVersion*.id}")
+            }
         }
-        if (!forbidden.isEmpty()) {
-            throw new GradleException("项目运行时包含禁止的依赖：${forbidden*.moduleVersion*.id}")
-        }
-        logger.lifecycle('项目运行时依赖隔离检查通过')
+        checkIsolation('项目运行时', configurations.runtimeClasspath)
+        checkIsolation('runtime 运行时', project(':runtime').configurations.runtimeClasspath)
+        logger.lifecycle('项目运行时及 runtime 依赖隔离检查通过')
     }
 }
 

@@ -8,6 +8,7 @@ import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Raises HikariCP's default maximum pool size (10) to a value better suited to the JDBC queue,
@@ -27,8 +28,9 @@ public class DatasourcePoolSizeDefaulter implements BeanCreatedEventListener<Dat
     private final Environment environment;
 
     /**
-     * Retains the environment used to distinguish explicit pool settings from defaults.
-     * @param environment application configuration, must not be null
+     * 保存应用环境配置引用，用于判断宿主是否显式配置了连接池上限。
+     *
+     * @param environment 应用配置环境；不能为 {@code null}
      */
     @Inject
     public DatasourcePoolSizeDefaulter(Environment environment) {
@@ -36,12 +38,13 @@ public class DatasourcePoolSizeDefaulter implements BeanCreatedEventListener<Dat
     }
 
     /**
-     * Applies queue-oriented defaults only to the flow pool, preserving explicit settings.
-     * @param event datasource configuration being created
-     * @return the same configuration, with defaults applied when appropriate
+     * 仅为具名 {@code flow} 数据源补充默认连接池上限和最小空闲连接数，保留宿主显式配置并忽略其他数据源。
+     *
+     * @param event 数据源配置创建事件；不能为 {@code null}
+     * @return 处理后的同一个数据源配置实例
      */
     @Override
-    public DatasourceConfiguration onCreated(BeanCreatedEvent<DatasourceConfiguration> event) {
+    public @NonNull DatasourceConfiguration onCreated(BeanCreatedEvent<DatasourceConfiguration> event) {
         DatasourceConfiguration configuration = event.getBean();
         if (!"flow".equals(configuration.getName())) {
             return configuration;

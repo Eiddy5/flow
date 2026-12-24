@@ -26,10 +26,6 @@ dependencies {
     implementation project(':gen')
     implementation libs.micronaut.data.tx.jdbc
     implementation libs.micronaut.jdbc
-    testRuntimeOnly project(':queue')
-    testRuntimeOnly project(':executor')
-    testRuntimeOnly project(':scheduler')
-    testRuntimeOnly project(':worker')
 
     // Only the host Session contract; no HTTP server or Redis infrastructure.
     api(libs.paas.session) { transitive = false }
@@ -43,12 +39,17 @@ dependencies {
 
     // serializers
     implementation libs.jackson.dataformat.ion
+    implementation libs.jackson.dataformat.yaml
+    implementation libs.jackson.datatype.guava
+    implementation libs.jackson.datatype.jdk8
+    implementation libs.jackson.datatype.jsr310
+    implementation libs.jackson.module.parameter.names
 
     // reactor
     api libs.reactor.core
 
-    // awaitility
-    api libs.awaitility
+    // awaitility (used by internal Await helper)
+    implementation libs.awaitility
 
     // Micronaut APIs exposed by native services; adapters remain implementation details.
     api(platform(libs.micronaut.platform)) {
@@ -57,20 +58,16 @@ dependencies {
         exclude group: 'org.paas.service'
         exclude group: 'org.redisson', module: 'redisson-micronaut-50'
     }
-    api platform(libs.micrometer.bom)
-    api platform(libs.netty.bom)
     api libs.micronaut.context
     api libs.micronaut.data.model
     api libs.micronaut.http
     implementation libs.micronaut.validation.runtime
-    implementation libs.hibernate.validator
     implementation libs.micronaut.jackson.databind
     implementation libs.micronaut.retry
     implementation libs.micronaut.micrometer.core
     implementation libs.micrometer.core
-    runtimeOnly libs.micronaut.micrometer.registry.prometheus
-    runtimeOnly libs.micronaut.tracing.opentelemetry
-    runtimeOnly libs.micronaut.reactor
+    implementation libs.opentelemetry.api
+    implementation libs.logback.classic
     annotationProcessor(platform(libs.micronaut.platform)) {
         exclude group: 'org.paas'
         exclude group: 'org.paas.nlp'
@@ -80,23 +77,25 @@ dependencies {
     annotationProcessor libs.micronaut.inject.java
     annotationProcessor libs.micronaut.validation.processor
 
+    // exposed utils
+    api libs.guava
+    api libs.commons.io
+    api libs.commons.lang3
+
     // utils
     implementation libs.pebble
-    implementation libs.logback.ecs.encoder
     implementation libs.jollyday.core
     implementation libs.jollyday.jaxb
     implementation libs.gitignore.reader
     implementation libs.failsafe
     implementation libs.caffeine
     implementation libs.ksuid
+    implementation libs.friendly.id
+    implementation libs.java.uuid.generator
+    implementation (libs.jackson.jq) {
+        exclude group: 'com.fasterxml.jackson.core'
+    }
     api libs.httpclient5
-
-    // plugins
-    implementation libs.maven.resolver.impl
-    implementation libs.maven.resolver.supplier.mvn3
-    implementation libs.maven.resolver.connector.basic
-    implementation libs.maven.resolver.transport.file
-    implementation libs.maven.resolver.transport.apache
 
     // scheduler
     implementation libs.cron.utils
@@ -117,9 +116,8 @@ dependencies {
     // Json schema validator
     implementation libs.json.schema.validator
 
-    // micrometer
+    // micrometer observation
     implementation libs.micronaut.micrometer.observation
-    implementation libs.micrometer.java21
 
     // test
     testAnnotationProcessor(platform(libs.micronaut.platform)) {
@@ -131,7 +129,6 @@ dependencies {
     testAnnotationProcessor libs.micronaut.inject.java
     testAnnotationProcessor libs.micronaut.validation.processor
     testImplementation libs.micronaut.test.junit5
-    testImplementation libs.assertj.core.pinned
 
 
 }

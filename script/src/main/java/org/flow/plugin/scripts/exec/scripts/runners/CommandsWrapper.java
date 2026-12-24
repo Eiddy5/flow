@@ -228,7 +228,7 @@ public class CommandsWrapper implements TaskCommands {
 
             return scriptOutputBuilder.build();
         } catch (TaskException e) {
-            var output = scriptOutputBuilder.exitCode(e.getExitCode())
+            ScriptOutput output = scriptOutputBuilder.exitCode(e.getExitCode())
                 .stdOutLineCount(e.getStdOutCount())
                 .stdErrLineCount(e.getStdErrCount())
                 .vars(e.getLogConsumer() != null ? e.getLogConsumer().getOutputs() : null)

@@ -4,23 +4,15 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import org.flow.core.validations.validator.Rfc1123LabelValidator;
-
-import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 
 import static java.lang.annotation.ElementType.*;
 
 /**
- * Constrains a string to a RFC 1123 hostname label: lowercase alphanumerics
- * and hyphens, must start and end with an alphanumeric, max 64 characters.
- *
- * <p>
- * Used as a single source of truth for label-like identifiers such as
- * Worker Queue ids, Worker Group ids, and routing tags.
+ * 约束字符串必须为合法的 RFC 1123 主机名标签：仅包含小写字母、数字和连字符，
+ * 首尾必须为字母或数字，最大长度 64 个字符。
  */
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = Rfc1123LabelValidator.class)
 @Target({ METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE })
 public @interface Rfc1123Label {
     String message() default "must be an RFC 1123 label (lowercase alphanumerics and hyphens, "

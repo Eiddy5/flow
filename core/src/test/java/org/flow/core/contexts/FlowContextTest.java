@@ -1,5 +1,7 @@
 package org.flow.core.contexts;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import io.micronaut.context.ApplicationContext;
@@ -24,7 +26,10 @@ class FlowContextTest {
      */
     @Test
     void shouldKeepHostApplicationContextRunningOnShutdown() {
-        try (ApplicationContext hostContext = ApplicationContext.builder().deduceEnvironment(false).start()) {
+        try (ApplicationContext hostContext = ApplicationContext.builder()
+            .properties(Map.of("pulsar.consumer.enabled", false))
+            .deduceEnvironment(false)
+            .start()) {
             FlowContext embedded = hostContext.getBean(FlowContext.class);
             embedded.shutdown();
             assertThat(hostContext.isRunning()).isTrue();

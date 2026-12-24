@@ -24,7 +24,6 @@ import org.flow.core.models.flows.Flow;
 import org.flow.core.models.flows.FlowInterface;
 import org.flow.core.models.flows.State;
 import org.flow.core.models.tasks.ResolvedTask;
-import org.flow.core.queues.event.DispatchEvent;
 import org.flow.core.runners.RunContextLogger;
 import org.flow.core.serializers.ListOrMapOfLabelDeserializer;
 import org.flow.core.serializers.ListOrMapOfLabelSerializer;
@@ -52,7 +51,7 @@ import lombok.extern.slf4j.Slf4j;
 @AllArgsConstructor
 @ToString
 @EqualsAndHashCode
-public class Execution implements SoftDeletable<Execution>, TenantInterface, HasUID, DispatchEvent {
+public class Execution implements SoftDeletable<Execution>, TenantInterface, HasUID {
     public static final String STATE_START_DATE_FIELD = "state.startDate";
     public static final String STATE_END_DATE_FIELD = "state.endDate";
 
@@ -200,7 +199,6 @@ public class Execution implements SoftDeletable<Execution>, TenantInterface, Has
         return execution;
     }
 
-    @Override
     public String key() {
         return id;
     }

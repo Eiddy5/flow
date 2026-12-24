@@ -30,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 @Singleton
 @Slf4j
 public class StoragePurgeService {
-    private final StorageInterface storageInterface;
+    private StorageInterface storageInterface;
 
     @Inject
     public StoragePurgeService(StorageInterface storageInterface) {
@@ -129,9 +129,9 @@ public class StoragePurgeService {
     public record StoragePurgeResult(int scannedCount, int purgedCount, int deletedFilesCount) {
     }
 
-    private static final class Aggregator {
+    private static class Aggregator {
         int scanned;
         int deletedFiles;
-        final Set<String> purgedExecutions = new LinkedHashSet<>();
+        Set<String> purgedExecutions = new LinkedHashSet<>();
     }
 }

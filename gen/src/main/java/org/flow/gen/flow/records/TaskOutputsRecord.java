@@ -6,6 +6,7 @@ package org.flow.gen.flow.records;
 
 import org.flow.gen.flow.pojos.TaskOutputsObject;
 import org.flow.gen.flow.tables.TaskOutputsTable;
+import org.jooq.JSONB;
 import org.jooq.Record1;
 import org.jooq.impl.UpdatableRecordImpl;
 
@@ -33,73 +34,129 @@ public class TaskOutputsRecord extends UpdatableRecordImpl<TaskOutputsRecord> {
     }
 
     /**
-     * Setter for <code>task_outputs.task_run_id</code>.
-     */
-    public void setTaskRunId(String value) {
-        set(1, value);
-    }
-
-    /**
-     * Getter for <code>task_outputs.task_run_id</code>.
-     */
-    public String getTaskRunId() {
-        return (String) get(1);
-    }
-
-    /**
      * Setter for <code>task_outputs.tenant_id</code>.
      */
     public void setTenantId(String value) {
-        set(2, value);
+        set(1, value);
     }
 
     /**
      * Getter for <code>task_outputs.tenant_id</code>.
      */
     public String getTenantId() {
-        return (String) get(2);
+        return (String) get(1);
     }
 
     /**
      * Setter for <code>task_outputs.execution_id</code>.
      */
     public void setExecutionId(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>task_outputs.execution_id</code>.
      */
     public String getExecutionId() {
+        return (String) get(2);
+    }
+
+    /**
+     * Setter for <code>task_outputs.task_id</code>.
+     */
+    public void setTaskId(String value) {
+        set(3, value);
+    }
+
+    /**
+     * Getter for <code>task_outputs.task_id</code>.
+     */
+    public String getTaskId() {
         return (String) get(3);
+    }
+
+    /**
+     * Setter for <code>task_outputs.task_run_id</code>.
+     */
+    public void setTaskRunId(String value) {
+        set(4, value);
+    }
+
+    /**
+     * Getter for <code>task_outputs.task_run_id</code>.
+     */
+    public String getTaskRunId() {
+        return (String) get(4);
+    }
+
+    /**
+     * Setter for <code>task_outputs.attempt</code>.
+     */
+    public void setAttempt(Integer value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>task_outputs.attempt</code>.
+     */
+    public Integer getAttempt() {
+        return (Integer) get(5);
+    }
+
+    /**
+     * Setter for <code>task_outputs.outcome_state</code>.
+     */
+    public void setOutcomeState(String value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>task_outputs.outcome_state</code>.
+     */
+    public String getOutcomeState() {
+        return (String) get(6);
     }
 
     /**
      * Setter for <code>task_outputs.value</code>.
      */
-    public void setValue(byte[] value) {
-        set(4, value);
+    public void setValue(JSONB value) {
+        set(7, value);
     }
 
     /**
      * Getter for <code>task_outputs.value</code>.
      */
-    public byte[] getValue() {
-        return (byte[]) get(4);
+    public JSONB getValue() {
+        return (JSONB) get(7);
     }
 
     /**
-     * Setter for <code>task_outputs.uri</code>.
+     * Setter for <code>task_outputs.error_message</code>.
      */
-    public void setUri(String value) {
-        set(5, value);
+    public void setErrorMessage(String value) {
+        set(8, value);
     }
 
     /**
-     * Getter for <code>task_outputs.uri</code>.
+     * Getter for <code>task_outputs.error_message</code>.
      */
-    public String getUri() {
-        return (String) get(5);
+    public String getErrorMessage() {
+        return (String) get(8);
+    }
+
+    /**
+     * Setter for <code>task_outputs.created_at</code>.
+     */
+    public void setCreatedAt(Long value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>task_outputs.created_at</code>.
+     */
+    public Long getCreatedAt() {
+        return (Long) get(9);
     }
 
     // -------------------------------------------------------------------------
@@ -125,15 +182,19 @@ public class TaskOutputsRecord extends UpdatableRecordImpl<TaskOutputsRecord> {
     /**
      * Create a detached, initialised TaskOutputsRecord
      */
-    public TaskOutputsRecord(String key, String taskRunId, String tenantId, String executionId, byte[] value, String uri) {
+    public TaskOutputsRecord(String key, String tenantId, String executionId, String taskId, String taskRunId, Integer attempt, String outcomeState, JSONB value, String errorMessage, Long createdAt) {
         super(TaskOutputsTable.TASK_OUTPUTS);
 
         setKey(key);
-        setTaskRunId(taskRunId);
         setTenantId(tenantId);
         setExecutionId(executionId);
+        setTaskId(taskId);
+        setTaskRunId(taskRunId);
+        setAttempt(attempt);
+        setOutcomeState(outcomeState);
         setValue(value);
-        setUri(uri);
+        setErrorMessage(errorMessage);
+        setCreatedAt(createdAt);
     }
 
 
@@ -146,22 +207,30 @@ public class TaskOutputsRecord extends UpdatableRecordImpl<TaskOutputsRecord> {
 
         if (value != null) {
             setKey(value.key);
-            setTaskRunId(value.taskRunId);
             setTenantId(value.tenantId);
             setExecutionId(value.executionId);
+            setTaskId(value.taskId);
+            setTaskRunId(value.taskRunId);
+            setAttempt(value.attempt);
+            setOutcomeState(value.outcomeState);
             setValue(value.value);
-            setUri(value.uri);
+            setErrorMessage(value.errorMessage);
+            setCreatedAt(value.createdAt);
         }
     }
 
     public TaskOutputsObject asObject() {
         TaskOutputsObject object = new TaskOutputsObject();
         object.key = getKey();
-        object.taskRunId = getTaskRunId();
         object.tenantId = getTenantId();
         object.executionId = getExecutionId();
+        object.taskId = getTaskId();
+        object.taskRunId = getTaskRunId();
+        object.attempt = getAttempt();
+        object.outcomeState = getOutcomeState();
         object.value = getValue();
-        object.uri = getUri();
+        object.errorMessage = getErrorMessage();
+        object.createdAt = getCreatedAt();
         return object;
     }
 
@@ -173,11 +242,15 @@ public class TaskOutputsRecord extends UpdatableRecordImpl<TaskOutputsRecord> {
     public TaskOutputsObject toPojo() {
         TaskOutputsObject pojo = new TaskOutputsObject();
         pojo.key = getKey();
-        pojo.taskRunId = getTaskRunId();
         pojo.tenantId = getTenantId();
         pojo.executionId = getExecutionId();
+        pojo.taskId = getTaskId();
+        pojo.taskRunId = getTaskRunId();
+        pojo.attempt = getAttempt();
+        pojo.outcomeState = getOutcomeState();
         pojo.value = getValue();
-        pojo.uri = getUri();
+        pojo.errorMessage = getErrorMessage();
+        pojo.createdAt = getCreatedAt();
         return pojo;
     }
 }

@@ -11,6 +11,9 @@ import java.util.Optional;
 import org.flow.core.models.property.Property;
 import org.apache.commons.lang3.tuple.Pair;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.flow.core.exceptions.IllegalVariableEvaluationException;
@@ -28,6 +31,7 @@ import org.flow.core.models.property.URIFetcher;
 import org.flow.core.models.tasks.ResolvedTask;
 import org.flow.core.runners.FlowableUtils;
 import org.flow.core.runners.RunContext;
+import org.flow.core.runners.InputAndOutput;
 import org.flow.core.serializers.JacksonMapper;
 import org.flow.core.utils.Either;
 import org.flow.core.utils.GraphUtils;
@@ -203,6 +207,9 @@ public class Loop extends AbstractBranch<Loop.Output> {
     public static final String OUTPUTS_OUTPUT = "outputs";
 
     private static final ObjectMapper ION_MAPPER = JacksonMapper.ofIon();
+    private static final ObjectMapper JSON_MAPPER = JacksonMapper.ofJson(true);
+    private static final TypeReference<List<Object>> LIST_TYPE_REFERENCE = new TypeReference<>() {
+    };
 
     @NotNull
     @PluginProperty(dynamic = true)
@@ -334,11 +341,11 @@ public class Loop extends AbstractBranch<Loop.Output> {
      * Used by the Executor to compute a loop iteration's output.
      */
     public Map<String, Object> computeIterationOutput(RunContext runContext, Execution execution) throws IllegalVariableEvaluationException, IOException {
-        var inputAndOutput = runContext.inputAndOutput();
+        InputAndOutput inputAndOutput = runContext.inputAndOutput();
         Map<String, Object> iterationOutputs = inputAndOutput.renderOutputs(this.getOutputs());
         iterationOutputs = inputAndOutput.typedOutputs(this.getOutputs(), execution, iterationOutputs);
 
-        var finalOutputMode = this.getFetchType() == FetchType.AUTO ? guessOutputMode(runContext) : this.getFetchType();
+        FetchType finalOutputMode = this.getFetchType() == FetchType.AUTO ? guessOutputMode(runContext) : this.getFetchType();
         if (finalOutputMode == FetchType.STORE) {
             // store the output and replace it by a URI
             byte[] content = ION_MAPPER.writeValueAsBytes(iterationOutputs);
@@ -352,7 +359,7 @@ public class Loop extends AbstractBranch<Loop.Output> {
 
     private FetchType guessOutputMode(RunContext runContext) throws IllegalVariableEvaluationException {
         if (values instanceof String str) {
-            var rendered = runContext.render(str);
+            String rendered = runContext.render(str);
             return URIFetcher.supports(rendered) ? FetchType.STORE : FetchType.FETCH;
         }
         return FetchType.FETCH;
@@ -416,24 +423,144 @@ public class Loop extends AbstractBranch<Loop.Output> {
      */
     public UriInit initFromUri(RunContext runContext, String valuesUri) throws IOException, IllegalVariableEvaluationException {
         int rawLimit = this.concurrencyLimit == 0 ? Integer.MAX_VALUE : this.concurrencyLimit;
-        var init = FlowableUtils.readAndCountLoopValuesFromUri(runContext, valuesUri, rawLimit);
+        FlowableUtils.LoopInitialValuesFromUri init = FlowableUtils.readAndCountLoopValuesFromUri(runContext, valuesUri, rawLimit);
         int size = init.totalCount();
         int limit = Math.min(this.concurrencyLimit == 0 ? size : this.concurrencyLimit, size);
         return new UriInit(size, limit, init.values(), init.nextOffset());
     }
 
     /**
-     * Computes initialization data for in-memory Loop values (list or map mode).
-     * Resolves all values eagerly and applies the concurrency limit.
+     * 计算内存集合（列表或键值映射）循环初始化数据；严格保留列表中的重复元素与原始顺序，不做隐式去重。
      *
-     * @param runContext the run context
-     * @return a {@link ValuesInit} holding totalCount, active limit, and resolved values
+     * @param runContext 当前运行上下文；不能为 {@code null}
+     * @return 包含总轮次数、并发上限与解析后元素集合的 {@link ValuesInit}
+     * @throws IllegalVariableEvaluationException 当集合渲染失败、类型不受支持或包含 {@code null} 元素时抛出
      */
     public ValuesInit initFromValues(RunContext runContext) throws IllegalVariableEvaluationException {
-        var either = FlowableUtils.resolveValues(runContext, this.values);
+        Either<List<String>, List<Pair<String, String>>> either = resolveValuesPreservingDuplicates(runContext, this.values);
         int size = either.isLeft() ? either.getLeft().size() : either.getRight().size();
         int limit = this.concurrencyLimit == 0 ? size : Math.min(this.concurrencyLimit, size);
         return new ValuesInit(size, limit, either);
+    }
+
+    /**
+     * 解析集合循环的 {@code values}（支持 JSON 数组/对象字符串、List 或 Map），
+     * 严格保留列表重复元素与原始遍历顺序。
+     *
+     * @param runContext 当前运行上下文；不能为 {@code null}
+     * @param rawValues 待解析的集合定义对象；不能为 {@code null}
+     * @return 列表形式返回左值 {@code List<String>}，映射形式返回右值 {@code List<Pair<String, String>>}
+     * @throws IllegalVariableEvaluationException 当值无法解析为列表或映射，或包含 {@code null} 元素时抛出
+     */
+    @SuppressWarnings("unchecked")
+    public static Either<List<String>, List<Pair<String, String>>> resolveValuesPreservingDuplicates(
+        RunContext runContext,
+        Object rawValues
+    ) throws IllegalVariableEvaluationException {
+        if (rawValues instanceof String stringValue) {
+            String rendered = runContext.render(stringValue);
+            try {
+                JsonNode valuesNode = JSON_MAPPER.readTree(rendered);
+                if (valuesNode.isArray()) {
+                    List<Object> rawList = JSON_MAPPER.convertValue(valuesNode, LIST_TYPE_REFERENCE);
+                    List<String> resolved = new java.util.ArrayList<>(rawList.size());
+                    for (Object element : rawList) {
+                        if (element == null) {
+                            throw new IllegalVariableEvaluationException("Found a null value inside the iteration values=" + serializeValue(rawValues));
+                        }
+                        if (element instanceof String s) {
+                            resolved.add(s);
+                        } else {
+                            resolved.add(serializeValue(element));
+                        }
+                    }
+                    return Either.left(List.copyOf(resolved));
+                }
+                if (valuesNode.isObject()) {
+                    Map<String, Object> mapValues = JSON_MAPPER.convertValue(valuesNode, JacksonMapper.MAP_TYPE_REFERENCE);
+                    List<Pair<String, String>> resolved = new java.util.ArrayList<>(mapValues.size());
+                    for (Map.Entry<String, Object> entry : mapValues.entrySet()) {
+                        resolved.add(Pair.of(entry.getKey(), renderLoopElement(runContext, rawValues, entry.getValue())));
+                    }
+                    return Either.right(List.copyOf(resolved));
+                }
+                throw new IllegalVariableEvaluationException(
+                    "The `values` must be a list, a map, or an expression that renders to one, but got: '" + rendered + "'."
+                );
+            } catch (JsonProcessingException e) {
+                throw new IllegalVariableEvaluationException(
+                    "The `values` must be a list, a map, or an expression that renders to one, but got: '" + rendered + "'.",
+                    e
+                );
+            }
+        }
+        if (rawValues instanceof List<?> listValue) {
+            List<String> resolved = new java.util.ArrayList<>(listValue.size());
+            for (Object element : listValue) {
+                resolved.add(renderLoopElement(runContext, rawValues, element));
+            }
+            return Either.left(List.copyOf(resolved));
+        }
+        if (rawValues instanceof Map<?, ?> mapValue) {
+            Map<String, Object> typedMap = (Map<String, Object>) mapValue;
+            List<Pair<String, String>> resolved = new java.util.ArrayList<>(typedMap.size());
+            for (Map.Entry<String, Object> entry : typedMap.entrySet()) {
+                resolved.add(Pair.of(entry.getKey(), renderLoopElement(runContext, rawValues, entry.getValue())));
+            }
+            return Either.right(List.copyOf(resolved));
+        }
+        throw new IllegalVariableEvaluationException("Unknown value type: " + (rawValues == null ? "null" : rawValues.getClass()));
+    }
+
+    /**
+     * 将循环集合中的单个元素渲染并归一化为字符串表示。
+     *
+     * @param runContext 当前运行上下文
+     * @param rawValues 原始集合（用于构造错误信息）
+     * @param element 单个元素值
+     * @return 渲染后的字符串值
+     * @throws IllegalVariableEvaluationException 当元素为 {@code null} 或渲染失败时抛出
+     */
+    @SuppressWarnings("unchecked")
+    private static String renderLoopElement(
+        RunContext runContext,
+        Object rawValues,
+        Object element
+    ) throws IllegalVariableEvaluationException {
+        if (element == null) {
+            throw new IllegalVariableEvaluationException("Found a null value inside the iteration values=" + serializeValue(rawValues));
+        }
+        if (element instanceof String stringObj) {
+            return runContext.render(stringObj);
+        }
+        if (element instanceof Number number) {
+            return runContext.render(number.toString());
+        }
+        if (element instanceof Boolean boolValue) {
+            return String.valueOf(boolValue);
+        }
+        if (element instanceof Map<?, ?> mapObj) {
+            return serializeValue(runContext.render((Map<String, Object>) mapObj));
+        }
+        if (element instanceof List<?> listObj) {
+            return serializeValue(listObj);
+        }
+        throw new IllegalVariableEvaluationException("Unknown value element type: " + element.getClass());
+    }
+
+    /**
+     * 将对象序列化为 JSON 字符串。
+     *
+     * @param value 待序列化对象
+     * @return JSON 字符串
+     * @throws IllegalVariableEvaluationException 当序列化失败时抛出
+     */
+    private static String serializeValue(Object value) throws IllegalVariableEvaluationException {
+        try {
+            return JSON_MAPPER.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalVariableEvaluationException(e);
+        }
     }
 
     /** Holds initialization data computed from a URI-backed ION file. */

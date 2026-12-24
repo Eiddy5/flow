@@ -18,7 +18,7 @@ import org.flow.core.models.tasks.ExecutableTask;
 import org.flow.core.models.tasks.FlowableTask;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.triggers.AbstractTrigger;
-import org.flow.core.scheduler.model.TriggerState;
+import org.flow.core.runtime.model.TriggerRecord;
 import org.flow.plugin.core.flow.Dag;
 
 public class GraphUtils {
@@ -26,11 +26,11 @@ public class GraphUtils {
         return GraphUtils.flowGraph(flow, execution, null);
     }
 
-    public static FlowGraph flowGraph(Flow flow, Execution execution, List<TriggerState> triggers) throws IllegalVariableEvaluationException {
+    public static FlowGraph flowGraph(Flow flow, Execution execution, List<TriggerRecord> triggers) throws IllegalVariableEvaluationException {
         return FlowGraph.of(GraphUtils.of(flow, execution, triggers));
     }
 
-    public static GraphCluster of(GraphCluster graph, Flow flow, Execution execution, List<TriggerState> triggers) throws IllegalVariableEvaluationException {
+    public static GraphCluster of(GraphCluster graph, Flow flow, Execution execution, List<TriggerRecord> triggers) throws IllegalVariableEvaluationException {
         if (graph == null) {
             graph = new GraphCluster();
         }
@@ -57,21 +57,21 @@ public class GraphUtils {
         return GraphUtils.of(flow, execution, null);
     }
 
-    public static GraphCluster of(Flow flow, Execution execution, List<TriggerState> triggers) throws IllegalVariableEvaluationException {
+    public static GraphCluster of(Flow flow, Execution execution, List<TriggerRecord> triggers) throws IllegalVariableEvaluationException {
         return GraphUtils.of(new GraphCluster(), flow, execution, triggers);
     }
 
-    public static GraphCluster triggers(GraphCluster graph, List<AbstractTrigger> triggersDeclarations, List<TriggerState> triggers) throws IllegalVariableEvaluationException {
+    public static GraphCluster triggers(GraphCluster graph, List<AbstractTrigger> triggersDeclarations, List<TriggerRecord> triggers) throws IllegalVariableEvaluationException {
         GraphCluster triggerCluster = new GraphCluster("Triggers");
 
         graph.addNode(triggerCluster);
 
-        Map<String, TriggerState> triggersById = Optional.ofNullable(triggers)
+        Map<String, TriggerRecord> triggersById = Optional.ofNullable(triggers)
             .map(Collection::stream)
             .map(
                 s -> s.collect(
                     Collectors.toMap(
-                        TriggerState::getTriggerId,
+                        TriggerRecord::triggerId,
                         Function.identity(),
                         (a, b) -> a
                     )

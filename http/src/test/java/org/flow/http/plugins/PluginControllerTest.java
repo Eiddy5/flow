@@ -46,6 +46,7 @@ import static org.mockito.Mockito.mock;
 @Property(name = "micronaut.server.host", value = "127.0.0.1")
 @Property(name = "micronaut.server.port", value = "-1")
 @Property(name = "paas.session.enabled", value = "false")
+@Property(name = "pulsar.consumer.enabled", value = "false")
 class PluginControllerTest {
     private static final String ROUTE = "/flow/plugins";
     private static final String LOG_TYPE = Log.class.getName();
@@ -196,6 +197,7 @@ class PluginControllerTest {
         }
         try (ApplicationContext disabled = ApplicationContext.run(Map.of(
             "paas.session.enabled", false,
+            "pulsar.consumer.enabled", false,
             "flow.http.plugins.enabled", false
         ))) {
             assertFalse(disabled.containsBean(PluginController.class));

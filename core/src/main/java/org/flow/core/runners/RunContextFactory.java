@@ -24,8 +24,7 @@ import org.flow.core.models.property.PropertyContext;
 import org.flow.core.models.tasks.Task;
 import org.flow.core.models.triggers.AbstractTrigger;
 import org.flow.core.plugins.PluginConfigurations;
-import org.flow.core.services.ExecutionOutputService;
-import org.flow.core.services.TaskOutputService;
+import org.flow.core.runtime.engine.support.EngineStateStore;
 import org.flow.core.storages.InternalStorage;
 import org.flow.core.storages.StorageContext;
 import org.flow.core.storages.StorageInterface;
@@ -74,14 +73,6 @@ public class RunContextFactory {
     @Inject
     protected AssetManagerFactory assetManagerFactory;
 
-    // Late injection: both read a repository, which a worker does not have, and a worker only ever
-    // builds a run context from variables — never from an execution.
-    @Inject
-    protected Provider<TaskOutputService> taskOutputServiceProvider;
-
-    @Inject
-    protected Provider<ExecutionOutputService> executionOutputServiceProvider;
-
     @Inject
     protected Provider<RunContextInitializer> runContextInitializerProvider;
 
@@ -111,8 +102,8 @@ public class RunContextFactory {
             newRunVariablesBuilder()
                 .withFlow(flow)
                 .withExecution(execution)
-                .withOutputs(taskOutputServiceProvider.get().computeOutputs(execution))
-                .withExecutionOutputs(executionOutputs(flow, execution))
+                .withOutputs(computeInlineOutputs(execution))
+                .withExecutionOutputs(Collections.emptyMap())
         );
         Map<String, Object> variables = runVariablesBuilder.build(runContextLogger, PropertyContext.create(variableRenderer));
 
@@ -143,8 +134,8 @@ public class RunContextFactory {
             .withFlow(flow)
             .withTask(task)
             .withExecution(execution)
-            .withOutputs(taskOutputServiceProvider.get().computeOutputs(execution))
-            .withExecutionOutputs(executionOutputs(flow, execution))
+            .withOutputs(computeInlineOutputs(execution))
+            .withExecutionOutputs(Collections.emptyMap())
             .withTaskRun(taskRun);
         Map<String, Object> variables = runVariablesBuilder.build(runContextLogger, PropertyContext.create(variableRenderer));
 
@@ -232,24 +223,17 @@ public class RunContextFactory {
     }
 
     /**
-     * Loads the flow-level outputs of an execution. For a loop sub-execution, the outputs of the parent execution are
-     * used as the parent is the execution exposed inside the run variables.
+     * 从执行快照的引擎内联状态中读取可见步骤输出（不依赖已退役旧仓储服务）。
      *
-     * @return the execution outputs or null if no outputs are defined in the flow or already computed in the execution
+     * @param execution 当前执行实例
+     * @return 按步骤标识索引的输出映射
      */
-    private Map<String, Object> executionOutputs(FlowInterface flow, Execution execution) {
-        // fast path for no outputs defined in the flow
-        if (flow != null && ListUtils.isEmpty(flow.getOutputs())) {
-            return null;
+    private static Map<String, Object> computeInlineOutputs(Execution execution) {
+        if (execution == null) {
+            return Collections.emptyMap();
         }
-
-        Execution realExecution = execution != null && execution.getLoopRun() != null ? execution.getLoopRun().parent() : execution;
-
-        try {
-            return executionOutputServiceProvider.get().getOutputs(realExecution);
-        } catch (InternalException e) {
-            throw new FlowRuntimeException(e);
-        }
+        Map<String, Map<String, Object>> inlineOutputs = EngineStateStore.load(execution).inlineOutputs();
+        return inlineOutputs.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(inlineOutputs);
     }
 
 

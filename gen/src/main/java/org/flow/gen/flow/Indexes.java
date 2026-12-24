@@ -5,15 +5,9 @@ package org.flow.gen.flow;
 
 
 import org.flow.gen.flow.tables.ExecutionsTable;
-import org.flow.gen.flow.tables.ExecutordelayedTable;
 import org.flow.gen.flow.tables.FlowsTable;
-import org.flow.gen.flow.tables.LocksTable;
-import org.flow.gen.flow.tables.MultipleconditionsTable;
-import org.flow.gen.flow.tables.QueuesTable;
-import org.flow.gen.flow.tables.ServiceInstanceTable;
 import org.flow.gen.flow.tables.TaskOutputsTable;
 import org.flow.gen.flow.tables.TriggersTable;
-import org.flow.gen.flow.tables.WorkerJobRunningTable;
 import org.jooq.Index;
 import org.jooq.OrderField;
 import org.jooq.impl.DSL;
@@ -30,33 +24,19 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
-    public static final Index EXECUTIONS_END_DATE = Internal.createIndex(DSL.name("executions_end_date"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.END_DATE }, false);
-    public static final Index EXECUTIONS_FULLTEXT = Internal.createIndex(DSL.name("executions_fulltext"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.FULLTEXT }, false);
-    public static final Index EXECUTIONS_PARENT_ID = Internal.createIndex(DSL.name("executions_parent_id"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.PARENT_ID }, false);
-    public static final Index EXECUTIONS_START_DATE = Internal.createIndex(DSL.name("executions_start_date"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.START_DATE }, false);
-    public static final Index EXECUTIONS_STATE_CURRENT = Internal.createIndex(DSL.name("executions_state_current"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.STATE_CURRENT }, false);
-    public static final Index EXECUTIONS_STATE_DURATION = Internal.createIndex(DSL.name("executions_state_duration"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.STATE_DURATION }, false);
-    public static final Index EXECUTIONS_TENANT__FLOW_ID = Internal.createIndex(DSL.name("executions_tenant__flow_id"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.FLOW_ID }, false);
-    public static final Index EXECUTIONS_TRIGGER_EXECUTION_ID = Internal.createIndex(DSL.name("executions_trigger_execution_id"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.DELETED, ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.TRIGGER_EXECUTION_ID }, false);
-    public static final Index EXECUTORDELAYED_DATE = Internal.createIndex(DSL.name("executordelayed_date"), ExecutordelayedTable.EXECUTORDELAYED, new OrderField[] { ExecutordelayedTable.EXECUTORDELAYED.DATE }, false);
-    public static final Index FLOWS_DRAFT = Internal.createIndex(DSL.name("flows_draft"), FlowsTable.FLOWS, new OrderField[] { FlowsTable.FLOWS.DELETED, FlowsTable.FLOWS.DRAFT, FlowsTable.FLOWS.TENANT_ID, FlowsTable.FLOWS.ID, FlowsTable.FLOWS.REVISION }, false);
-    public static final Index FLOWS_FULLTEXT = Internal.createIndex(DSL.name("flows_fulltext"), FlowsTable.FLOWS, new OrderField[] { FlowsTable.FLOWS.FULLTEXT }, false);
-    public static final Index FLOWS_TENANT__ID__REVISION = Internal.createIndex(DSL.name("flows_tenant__id__revision"), FlowsTable.FLOWS, new OrderField[] { FlowsTable.FLOWS.DELETED, FlowsTable.FLOWS.TENANT_ID, FlowsTable.FLOWS.ID, FlowsTable.FLOWS.REVISION }, false);
-    public static final Index IDX_EXECUTIONS_TRIGGER_ID = Internal.createIndex(DSL.name("idx_executions_trigger_id"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TRIGGER_ID }, false);
-    public static final Index IDX_TRIGGER_NEXT_EVALUATION_DATE = Internal.createIndex(DSL.name("idx_trigger_next_evaluation_date"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.NEXT_EVALUATION_DATE }, false);
-    public static final Index IDX_TRIGGER_SCHEDULER = Internal.createIndex(DSL.name("idx_trigger_scheduler"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.VNODE, TriggersTable.TRIGGERS.NEXT_EVALUATION_EPOCH, TriggersTable.TRIGGERS.LOCKED }, false);
-    public static final Index IX_SERVICE_ID = Internal.createIndex(DSL.name("ix_service_id"), ServiceInstanceTable.SERVICE_INSTANCE, new OrderField[] { ServiceInstanceTable.SERVICE_INSTANCE.SERVICE_ID }, true);
-    public static final Index IX_SERVICE_INSTANCE_STATE = Internal.createIndex(DSL.name("ix_service_instance_state"), ServiceInstanceTable.SERVICE_INSTANCE, new OrderField[] { ServiceInstanceTable.SERVICE_INSTANCE.STATE }, false);
-    public static final Index IX_SERVICE_INSTANCE_TYPE_CREATED_AT_UPDATED_AT = Internal.createIndex(DSL.name("ix_service_instance_type_created_at_updated_at"), ServiceInstanceTable.SERVICE_INSTANCE, new OrderField[] { ServiceInstanceTable.SERVICE_INSTANCE.SERVICE_TYPE, ServiceInstanceTable.SERVICE_INSTANCE.CREATED_AT, ServiceInstanceTable.SERVICE_INSTANCE.UPDATED_AT }, false);
-    public static final Index LOCKS__CATEFORY_ID = Internal.createIndex(DSL.name("locks__catefory_id"), LocksTable.LOCKS, new OrderField[] { LocksTable.LOCKS.CATEGORY, LocksTable.LOCKS.ID }, false);
-    public static final Index MULTIPLECONDITIONS_START_DATE__END_DATE = Internal.createIndex(DSL.name("multipleconditions_start_date__end_date"), MultipleconditionsTable.MULTIPLECONDITIONS, new OrderField[] { MultipleconditionsTable.MULTIPLECONDITIONS.TENANT_ID, MultipleconditionsTable.MULTIPLECONDITIONS.START_DATE, MultipleconditionsTable.MULTIPLECONDITIONS.END_DATE }, false);
-    public static final Index MULTIPLECONDITIONS_TENANT__FLOW_ID__CONDITION_ID = Internal.createIndex(DSL.name("multipleconditions_tenant__flow_id__condition_id"), MultipleconditionsTable.MULTIPLECONDITIONS, new OrderField[] { MultipleconditionsTable.MULTIPLECONDITIONS.TENANT_ID, MultipleconditionsTable.MULTIPLECONDITIONS.FLOW_ID, MultipleconditionsTable.MULTIPLECONDITIONS.CONDITION_ID }, false);
-    public static final Index QUEUES_TYPE__CREATED = Internal.createIndex(DSL.name("queues_type__created"), QueuesTable.QUEUES, new OrderField[] { QueuesTable.QUEUES.TYPE, QueuesTable.QUEUES.CREATED }, false);
-    public static final Index QUEUES_TYPE__KEY__OFFSET = Internal.createIndex(DSL.name("queues_type__key__offset"), QueuesTable.QUEUES, new OrderField[] { QueuesTable.QUEUES.TYPE, QueuesTable.QUEUES.ROUTING_KEY, QueuesTable.QUEUES.OFFSET }, false);
-    public static final Index SERVICE_INSTANCE_FULLTEXT = Internal.createIndex(DSL.name("service_instance_fulltext"), ServiceInstanceTable.SERVICE_INSTANCE, new OrderField[] { ServiceInstanceTable.SERVICE_INSTANCE.FULLTEXT }, false);
-    public static final Index TASK_OUTPUTS_EXECUTION_ID = Internal.createIndex(DSL.name("task_outputs_execution_id"), TaskOutputsTable.TASK_OUTPUTS, new OrderField[] { TaskOutputsTable.TASK_OUTPUTS.EXECUTION_ID }, false);
-    public static final Index TRIGGERS__TENANT = Internal.createIndex(DSL.name("triggers__tenant"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.TENANT_ID }, false);
-    public static final Index TRIGGERS__TENANT__FLOW_ID = Internal.createIndex(DSL.name("triggers__tenant__flow_id"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.TENANT_ID, TriggersTable.TRIGGERS.FLOW_ID }, false);
-    public static final Index TRIGGERS_EXECUTION_ID = Internal.createIndex(DSL.name("triggers_execution_id"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.EXECUTION_ID }, false);
-    public static final Index WORKER_JOB_RUNNING_WORKER_UID = Internal.createIndex(DSL.name("worker_job_running_worker_uid"), WorkerJobRunningTable.WORKER_JOB_RUNNING, new OrderField[] { WorkerJobRunningTable.WORKER_JOB_RUNNING.WORKER_UID }, false);
+    public static final Index IDX_EXECUTIONS_ACTIVE_FOR_FLOW = Internal.createIndex(DSL.name("idx_executions_active_for_flow"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.FLOW_ID }, false);
+    public static final Index IDX_EXECUTIONS_END_DATE = Internal.createIndex(DSL.name("idx_executions_end_date"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.END_DATE }, false);
+    public static final Index IDX_EXECUTIONS_PARENT = Internal.createIndex(DSL.name("idx_executions_parent"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.PARENT_EXECUTION_ID }, false);
+    public static final Index IDX_EXECUTIONS_PENDING_ACTIONS = Internal.createIndex(DSL.name("idx_executions_pending_actions"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.UPDATED_AT }, false);
+    public static final Index IDX_EXECUTIONS_QUEUED_FOR_FLOW = Internal.createIndex(DSL.name("idx_executions_queued_for_flow"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.FLOW_ID, ExecutionsTable.EXECUTIONS.QUEUED_SEQ }, false);
+    public static final Index IDX_EXECUTIONS_TENANT_FLOW_START = Internal.createIndex(DSL.name("idx_executions_tenant_flow_start"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.FLOW_ID, ExecutionsTable.EXECUTIONS.START_DATE.desc() }, false);
+    public static final Index IDX_FLOWS_LATEST_PUBLISHED = Internal.createIndex(DSL.name("idx_flows_latest_published"), FlowsTable.FLOWS, new OrderField[] { FlowsTable.FLOWS.TENANT_ID, FlowsTable.FLOWS.ID, FlowsTable.FLOWS.REVISION.desc() }, false);
+    public static final Index IDX_TASK_OUTPUTS_EXEC = Internal.createIndex(DSL.name("idx_task_outputs_exec"), TaskOutputsTable.TASK_OUTPUTS, new OrderField[] { TaskOutputsTable.TASK_OUTPUTS.TENANT_ID, TaskOutputsTable.TASK_OUTPUTS.EXECUTION_ID }, false);
+    public static final Index IDX_TASK_OUTPUTS_EXEC_TASK_ATTEMPT = Internal.createIndex(DSL.name("idx_task_outputs_exec_task_attempt"), TaskOutputsTable.TASK_OUTPUTS, new OrderField[] { TaskOutputsTable.TASK_OUTPUTS.TENANT_ID, TaskOutputsTable.TASK_OUTPUTS.EXECUTION_ID, TaskOutputsTable.TASK_OUTPUTS.TASK_ID, TaskOutputsTable.TASK_OUTPUTS.ATTEMPT.desc() }, false);
+    public static final Index IDX_TRIGGERS_CONFIG_ACTIVE = Internal.createIndex(DSL.name("idx_triggers_config_active"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.TENANT_ID, TriggersTable.TRIGGERS.RECORD_TYPE, TriggersTable.TRIGGERS.DISABLED }, false);
+    public static final Index IDX_TRIGGERS_WINDOW_EXPIRE = Internal.createIndex(DSL.name("idx_triggers_window_expire"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.WINDOW_EXPIRE_AT }, false);
+    public static final Index UQ_EXECUTIONS_TENANT_ID = Internal.createIndex(DSL.name("uq_executions_tenant_id"), ExecutionsTable.EXECUTIONS, new OrderField[] { ExecutionsTable.EXECUTIONS.TENANT_ID, ExecutionsTable.EXECUTIONS.ID }, true);
+    public static final Index UQ_FLOWS_TENANT_ID_REVISION = Internal.createIndex(DSL.name("uq_flows_tenant_id_revision"), FlowsTable.FLOWS, new OrderField[] { FlowsTable.FLOWS.TENANT_ID, FlowsTable.FLOWS.ID, FlowsTable.FLOWS.REVISION }, true);
+    public static final Index UQ_TASK_OUTPUTS_RECEIPT = Internal.createIndex(DSL.name("uq_task_outputs_receipt"), TaskOutputsTable.TASK_OUTPUTS, new OrderField[] { TaskOutputsTable.TASK_OUTPUTS.TENANT_ID, TaskOutputsTable.TASK_OUTPUTS.TASK_RUN_ID, TaskOutputsTable.TASK_OUTPUTS.ATTEMPT }, true);
+    public static final Index UQ_TRIGGERS_IDENTITY = Internal.createIndex(DSL.name("uq_triggers_identity"), TriggersTable.TRIGGERS, new OrderField[] { TriggersTable.TRIGGERS.TENANT_ID, TriggersTable.TRIGGERS.FLOW_ID, TriggersTable.TRIGGERS.TRIGGER_ID, TriggersTable.TRIGGERS.RECORD_TYPE, TriggersTable.TRIGGERS.WINDOW_KEY }, true);
 }

@@ -15,10 +15,7 @@ import org.flow.core.models.flows.*;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.ExecutableTask;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.repositories.ExecutionRepositoryInterface;
 import org.flow.core.runners.configuration.ExecutionDepthConfiguration;
-import org.flow.core.services.ExecutionService;
-import org.flow.core.services.TaskOutputService;
 import org.flow.core.trace.propagation.ExecutionTextMapSetter;
 import org.flow.core.utils.ListUtils;
 import org.flow.core.utils.MapUtils;
@@ -89,87 +86,6 @@ public final class ExecutableUtils {
             currentTask.getType(),
             throwCallable(() ->
             {
-                // If we are in a flow that is restarted, we search for existing run of the task to restart them
-                if (
-                    currentExecution.getLabels() != null && currentExecution.getLabels().contains(new Label(Label.RESTARTED, "true"))
-                        && currentTask.getRestartBehavior() == ExecutableTask.RestartBehavior.RETRY_FAILED
-                ) {
-                    ExecutionRepositoryInterface executionRepository = ((DefaultRunContext) runContext).services().additionalService(ExecutionRepositoryInterface.class);
-                    TaskOutputService taskOutputService = ((DefaultRunContext) runContext).services().additionalService(TaskOutputService.class);
-
-                    Map<String, Object> previousOutputs = taskOutputService.getOutputs(currentTaskRun);
-
-                    Optional<Execution> existingSubflowExecution = Optional.empty();
-                    if (!MapUtils.isEmpty(previousOutputs) && previousOutputs.containsKey("executionId")) {
-                        // we know which execution to restart; this should be the case for Subflow tasks
-                        existingSubflowExecution = executionRepository.findById(currentExecution.getTenantId(), (String) previousOutputs.get("executionId"));
-                    }
-
-                    if (existingSubflowExecution.isEmpty()) {
-                        List<Execution> childExecutions = executionRepository.findAllByTriggerExecutionId(currentExecution.getTenantId(), currentExecution.getId())
-                            .filter(
-                                e -> e.getFlowId().equals(currentTask.subflowId().flowId())
-                                    && e.getTrigger().getId().equals(currentTask.getId())
-                            )
-                            .filter(
-                                e -> Objects.equals(e.getTrigger().getVariables().get("taskRunId"), currentTaskRun.getId())
-                                    && Objects.equals(e.getTrigger().getVariables().get("taskRunValue"), currentTaskRun.getValue())
-                                    && Objects.equals(e.getTrigger().getVariables().get("taskRunIteration"), currentTaskRun.getIteration())
-                            )
-                            .collectList()
-                            .block();
-
-                        if (childExecutions != null && childExecutions.size() == 1) {
-                            // if there are more than one, we ignore the results and create a new one
-                            existingSubflowExecution = Optional.of(childExecutions.getFirst());
-                        }
-                    }
-
-                    if (existingSubflowExecution.isPresent()) {
-                        Execution subflowExecution = existingSubflowExecution.get();
-                        if (!subflowExecution.getState().isFailed()) {
-                            // don't restart it as it's terminated successfully
-                            return Optional.empty();
-                        }
-                        ExecutionService executionService = ((DefaultRunContext) runContext).services().additionalService(ExecutionService.class);
-                        try {
-                            Flow flow = flowMetaStore.findByExecutionForRuntime(subflowExecution).orElseThrow(() -> new FlowNotFoundException(subflowExecution));
-                            Execution restartedChild = executionService.restart(subflowExecution, flow, null);
-
-                            // In a loop context, the restarted child execution still has trigger variables
-                            // pointing to the old loop execution (from its original creation). Update them
-                            // to the current loop execution so SubflowExecutionEnd routes correctly and
-                            // does not re-process the old (already terminated) loop execution.
-                            if (restartedChild.getTrigger() != null && currentExecution.getLoopRun() != null) {
-                                Map<String, Object> existingVars = restartedChild.getTrigger().getVariables();
-                                Map<String, Object> updatedVars = existingVars != null ? new HashMap<>(existingVars) : new HashMap<>();
-                                updatedVars.put("executionId", currentExecution.getId());
-                                updatedVars.put("taskRunId", currentTaskRun.getId());
-                                restartedChild = restartedChild.withTrigger(
-                                    restartedChild.getTrigger().toBuilder()
-                                        .variables(updatedVars)
-                                        .build()
-                                );
-                            }
-
-                            // inject the traceparent into the new execution
-                            final Execution restarted = restartedChild;
-                            propagator.ifPresent(pg -> pg.inject(Context.current(), restarted, ExecutionTextMapSetter.INSTANCE));
-
-                            return Optional.of(
-                                SubflowExecution.builder()
-                                    .parentTask(currentTask)
-                                    .parentTaskRun(currentTaskRun.withState(State.Type.RUNNING))
-                                    .execution(restarted)
-                                    .outputs(previousOutputs)
-                                    .build()
-                            );
-                        } catch (Exception e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-                }
-
                 String subflowId = runContext.render(currentTask.subflowId().flowId());
                 Optional<Integer> subflowRevision = currentTask.subflowId().revision();
 

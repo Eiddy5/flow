@@ -14,26 +14,20 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import org.flow.core.exceptions.InternalException;
-import org.flow.core.queues.MessageTooBigException;
 import org.flow.core.http.HttpRequest;
 import org.flow.core.http.HttpResponse;
 import org.flow.plugin.api.annotations.Example;
 import org.flow.plugin.api.annotations.Plugin;
 import org.flow.plugin.api.annotations.PluginProperty;
-import org.flow.core.models.executions.Execution;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.triggers.TriggerOutput;
-import org.flow.core.runners.RunContext;
 import org.flow.core.serializers.JacksonMapper;
 import org.flow.core.validations.WebhookValidation;
 
-import io.micronaut.http.MediaType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 
 @SuperBuilder
@@ -221,182 +215,11 @@ public class Webhook extends AbstractWebhookTrigger implements TriggerOutput<Web
     private Property<Integer> responseCode;
 
     @Override
-    public Mono<HttpResponse<?>> evaluate(WebhookContext context) throws Exception {
-        // Reject path since not expected
-        if (context.path() != null || context.request().getUri().getPath().endsWith("/")) {
-            return Mono.just(HttpResponse.of(HttpResponse.Status.NOT_FOUND));
-        }
-
-        Optional<Execution> maybeExecution;
-        try {
-            maybeExecution = context.webhookService().newExecution(
-                context,
-                context.flow(),
-                this,
-                buildOutput(context, context.request().getBody(), context.storedBodyUri())
-            );
-        } catch (WebhookInputRenderException e) {
-            // The inputs could not be rendered: a real error, not a "conditions not met" outcome.
-            return Mono.just(HttpResponse.of(HttpResponse.Status.UNPROCESSABLE_ENTITY));
-        }
-
-        if (maybeExecution.isEmpty()) {
-            // Conditions are not met: no execution is created, return 204 as documented.
-            return Mono.just(HttpResponse.of(HttpResponse.Status.NO_CONTENT));
-        }
-
-        Execution execution = maybeExecution.get();
-
-        return context.webhookService().startExecution(execution)
-            .flatMap(__ ->
-            {
-                if (!this.wait) {
-                    try {
-                        return Mono.<HttpResponse<?>> just(HttpResponse.of(context.webhookService().executionResponse(execution)));
-                    } catch (InternalException e) {
-                        return Mono.error(e);
-                    }
-                }
-
-                return context
-                    .webhookService()
-                    .followExecution(execution, context.flow())
-                    .last()
-                    .flatMap(event ->
-                    {
-                        try {
-                            RunContext runContext = context.webhookService().runContext(context.flow(), event.getData());
-                            int responseCode = runContext.render(this.responseCode).as(Integer.class).orElse(event.getData().getState().isFailed() ? 500 : 200);
-
-                            HttpResponse<?> response = this.getReturnOutputs()
-                                ? buildOutputResponse(context.webhookService().executionOutputs(event.getData()), responseContentType, HttpResponse.Status.valueOf(responseCode))
-                                : HttpResponse.of(HttpResponse.Status.valueOf(responseCode), context.webhookService().executionResponse(event.getData()));
-                            return Mono.<HttpResponse<?>> just(response);
-                        } catch (Exception e) {
-                            return Mono.error(e);
-                        }
-                    });
-            })
-            .onErrorResume(e ->
-            {
-                // A body too large to enqueue is propagated so the ErrorController handler maps it to 413; any
-                // other error becomes a 500.
-                Throwable unwrapped = Exceptions.unwrap(e);
-                if (unwrapped instanceof MessageTooBigException) {
-                    return Mono.error(unwrapped);
-                }
-                return Mono.just(HttpResponse.of(HttpResponse.Status.INTERNAL_SERVER_ERROR));
-            });
+    public Mono<HttpResponse<?>> evaluate(WebhookContext context) {
+        return Mono.error(new UnsupportedOperationException(
+            "Webhook evaluation is handled synchronously by FlowWebhookService.handle(...)"
+        ));
     }
-
-    private HttpResponse<?> buildOutputResponse(Object body, String responseContentType, HttpResponse.Status responseCode) {
-        if (responseContentType != null && responseContentType.equals(MediaType.TEXT_PLAIN)) {
-            String responseBody;
-            if (body instanceof String s) {
-                responseBody = s;
-            } else {
-                try {
-                    responseBody = MAPPER.writeValueAsString(body);
-                } catch (Exception e) {
-                    responseBody = String.valueOf(body);
-                }
-            }
-
-            return HttpResponse.of(responseCode, responseBody, MediaType.TEXT_PLAIN_TYPE.toString());
-        }
-
-        // Default: application/json (or no responseContentType set)
-        return HttpResponse.of(responseCode, body, responseContentType);
-    }
-
-    /**
-     * Build the trigger output from the webhook request: its headers and query parameters, plus the body as
-     * {@code body} for a text body, as {@code body} base64-encoded for a binary one, and as {@code parts} and
-     * {@code formFields} for a {@code multipart/form-data} one.
-     * Bytes are base64-encoded because trigger variables carry text, not binary.
-     * <p>
-     * A body the trigger asked to store never reaches here: it carries no content but the URI it was stored
-     * under, which is exposed as {@code uri}.
-     *
-     * @param context       the webhook request context
-     * @param requestBody   the body of the webhook request, {@code null} if the request has none, or if it was
-     *                      stored rather than read
-     * @param storedBodyUri the URI the body was stored under, {@code null} unless the trigger stores it
-     * @return the trigger output
-     */
-    private static Output buildOutput(WebhookContext context, HttpRequest.RequestBody requestBody, URI storedBodyUri) {
-        var output = Output.builder()
-            .headers(context.request().getHeaders() != null ? context.request().getHeaders().map() : null)
-            .parameters(context.webhookService().parseParameters(context));
-
-        if (storedBodyUri != null) {
-            return output.uri(storedBodyUri.toString()).build();
-        }
-
-        switch (requestBody) {
-            case null -> { }
-            case HttpRequest.MultipartFormDataRequestBody multipart -> {
-                MultipartContent content = multipartContent(multipart);
-                output.parts(content.parts()).formFields(content.formFields());
-            }
-            case HttpRequest.ByteArrayRequestBody binary -> output.body(BASE64_ENCODER.encodeToString(binary.getContent()));
-            case HttpRequest.StringRequestBody text -> {
-                String body = text.getContent();
-
-                output.body(
-                    tryMap(body)
-                        .or(() -> tryArray(body))
-                        .orElse(body)
-                );
-            }
-            default -> output.body(requestBody.getContent());
-        }
-
-        return output.build();
-    }
-
-    private static MultipartContent multipartContent(HttpRequest.MultipartFormDataRequestBody multipart) {
-        Charset charset = multipart.getCharset() != null ? multipart.getCharset() : StandardCharsets.UTF_8;
-        List<Output.Part> parts = new ArrayList<>(multipart.getContent().size());
-        Map<String, List<String>> formFields = new HashMap<>();
-
-        multipart.getContent().forEach(part ->
-        {
-            switch (part) {
-                case HttpRequest.MultipartFormDataRequestBody.FilePart file -> parts.add(Output.Part.builder()
-                    .name(file.name())
-                    .filename(file.filename())
-                    .contentType(file.contentType())
-                    .size(file.size())
-                    .uri(file.uri().toString())
-                    .build());
-                case HttpRequest.MultipartFormDataRequestBody.FormFieldPart formField ->
-                    formFields.computeIfAbsent(formField.name(), name -> new ArrayList<>()).add(new String(formField.content(), charset));
-            }
-        });
-
-        return new MultipartContent(parts, formFields);
-    }
-
-    private static Optional<Object> tryMap(String body) {
-        try {
-            return Optional.of(MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
-            }));
-        } catch (Exception ignored) {
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<Object> tryArray(String body) {
-        try {
-            return Optional.of(MAPPER.readValue(body, new TypeReference<List<Object>>() {
-            }));
-        } catch (Exception ignored) {
-            return Optional.empty();
-        }
-    }
-
-    private record MultipartContent(List<Output.Part> parts, Map<String, List<String>> formFields) {}
 
     @Builder
     @ToString

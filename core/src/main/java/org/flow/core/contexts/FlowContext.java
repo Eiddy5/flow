@@ -127,22 +127,16 @@ public abstract class FlowContext {
         }
 
         /**
-         * 仅请求停止本容器内的 {@link org.flow.core.runners.FlowEngine}，绝不关闭宿主 {@link ApplicationContext}。
+         * 标记 Flow 上下文已收到停机请求，绝不关闭宿主 {@link ApplicationContext}。
          */
         @Override
         public void shutdown() {
             if (isShutdown.compareAndSet(false, true)) {
                 if (!applicationContext.isRunning()) {
-                    log.info("Flow engine - Shutdown skipped because application context is not running");
+                    log.info("Flow context - Shutdown skipped because application context is not running");
                     return;
                 }
-                Optional<org.flow.core.runners.FlowEngine> engine = applicationContext.findBean(org.flow.core.runners.FlowEngine.class);
-                if (engine.isPresent() && engine.get().hasStarted()) {
-                    engine.get().requestStop();
-                    log.info("Flow engine - Shutdown requested; host application context remains running");
-                } else {
-                    log.warn("Flow engine - Shutdown requested while FlowEngine is absent or not started; keeping host application context running");
-                }
+                log.info("Flow context - Shutdown acknowledged; host application context remains running");
             }
         }
 

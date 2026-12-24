@@ -3,7 +3,7 @@ package org.flow.core.models.flows.quota;
 import java.time.Duration;
 
 import lombok.EqualsAndHashCode;
-import org.hibernate.validator.constraints.time.DurationMin;
+import org.flow.core.validations.DurationMin;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -21,7 +21,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode
 public class Quota {
     @NotNull
-    @DurationMin(minutes = 1, message = "must be longer than or equal to 1 minute")
+    @DurationMin(min = "PT1M", message = "must be longer than or equal to 1 minute")
     private Duration duration;
 
     @NotNull

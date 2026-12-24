@@ -68,16 +68,20 @@ class JooqFlowGeneratorTest {
     }
 
     /**
-     * 校验生成器仅包含 12 张运行时表，不包含已退役的表和数据库枚举类型。
+     * 校验生成器仅包含 4 张核心运行时表，不包含已退役的表和数据库枚举类型。
      */
     @Test
     void includesOnlyRuntimeTablesAndExcludesRetiredObjects() {
-        var included = Pattern.compile(JooqFlowGenerator.configuration("public")
+        Pattern included = Pattern.compile(JooqFlowGenerator.configuration("public")
             .getGenerator().getDatabase().getIncludes());
-        for (String name : new String[]{"flows", "queues"}) {
+        for (String name : new String[]{"flows", "executions", "task_outputs", "triggers"}) {
             assertTrue(included.matcher(name).matches(), name);
         }
-        for (String name : new String[]{"state_type", "logs", "log_level", "dashboards", "mcp", "mcp_session", "flow_migration_history", "pgp_armor_headers"}) {
+        for (String name : new String[]{
+            "queues", "service_instance", "worker_job_running", "executordelayed",
+            "locks", "settings", "execution_outputs", "multipleconditions",
+            "state_type", "logs", "log_level", "dashboards"
+        }) {
             assertFalse(included.matcher(name).matches(), name);
         }
     }

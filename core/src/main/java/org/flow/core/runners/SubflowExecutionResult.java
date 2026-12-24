@@ -7,7 +7,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import org.flow.core.models.HasUID;
 import org.flow.core.models.executions.TaskRun;
 import org.flow.core.models.flows.State;
-import org.flow.core.queues.event.DispatchEvent;
 
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
@@ -16,7 +15,7 @@ import lombok.Data;
 
 @Data
 @Builder
-public class SubflowExecutionResult implements HasUID, DispatchEvent {
+public class SubflowExecutionResult implements HasUID {
     @NotNull
     private TaskRun parentTaskRun;
 
@@ -30,7 +29,6 @@ public class SubflowExecutionResult implements HasUID, DispatchEvent {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     private Map<String, Object> outputs;
 
-    @Override
     public String key() {
         return executionId;
     }

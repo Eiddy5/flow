@@ -15,6 +15,7 @@ import org.flow.gen.flow.records.TaskOutputsRecord;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.Index;
+import org.jooq.JSONB;
 import org.jooq.Name;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
@@ -56,17 +57,12 @@ public class TaskOutputsTable extends TableImpl<TaskOutputsRecord> {
     /**
      * The column <code>task_outputs.key</code>.
      */
-    public final TableField<TaskOutputsRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(250).nullable(false), this, "");
-
-    /**
-     * The column <code>task_outputs.task_run_id</code>.
-     */
-    public final TableField<TaskOutputsRecord, String> TASK_RUN_ID = createField(DSL.name("task_run_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
+    public final TableField<TaskOutputsRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(350).nullable(false), this, "");
 
     /**
      * The column <code>task_outputs.tenant_id</code>.
      */
-    public final TableField<TaskOutputsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
+    public final TableField<TaskOutputsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>task_outputs.execution_id</code>.
@@ -74,14 +70,39 @@ public class TaskOutputsTable extends TableImpl<TaskOutputsRecord> {
     public final TableField<TaskOutputsRecord, String> EXECUTION_ID = createField(DSL.name("execution_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
 
     /**
-     * The column <code>task_outputs.value</code>.
+     * The column <code>task_outputs.task_id</code>.
      */
-    public final TableField<TaskOutputsRecord, byte[]> VALUE = createField(DSL.name("value"), SQLDataType.BLOB, this, "");
+    public final TableField<TaskOutputsRecord, String> TASK_ID = createField(DSL.name("task_id"), SQLDataType.VARCHAR(256).nullable(false), this, "");
 
     /**
-     * The column <code>task_outputs.uri</code>.
+     * The column <code>task_outputs.task_run_id</code>.
      */
-    public final TableField<TaskOutputsRecord, String> URI = createField(DSL.name("uri"), SQLDataType.VARCHAR(250), this, "");
+    public final TableField<TaskOutputsRecord, String> TASK_RUN_ID = createField(DSL.name("task_run_id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
+
+    /**
+     * The column <code>task_outputs.attempt</code>.
+     */
+    public final TableField<TaskOutputsRecord, Integer> ATTEMPT = createField(DSL.name("attempt"), SQLDataType.INTEGER.nullable(false), this, "");
+
+    /**
+     * The column <code>task_outputs.outcome_state</code>.
+     */
+    public final TableField<TaskOutputsRecord, String> OUTCOME_STATE = createField(DSL.name("outcome_state"), SQLDataType.VARCHAR(32).nullable(false), this, "");
+
+    /**
+     * The column <code>task_outputs.value</code>.
+     */
+    public final TableField<TaskOutputsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB, this, "");
+
+    /**
+     * The column <code>task_outputs.error_message</code>.
+     */
+    public final TableField<TaskOutputsRecord, String> ERROR_MESSAGE = createField(DSL.name("error_message"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>task_outputs.created_at</code>.
+     */
+    public final TableField<TaskOutputsRecord, Long> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.BIGINT.nullable(false), this, "");
 
     private TaskOutputsTable(Name alias, Table<TaskOutputsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -114,7 +135,7 @@ public class TaskOutputsTable extends TableImpl<TaskOutputsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.TASK_OUTPUTS_EXECUTION_ID);
+        return Arrays.asList(Indexes.IDX_TASK_OUTPUTS_EXEC, Indexes.IDX_TASK_OUTPUTS_EXEC_TASK_ATTEMPT, Indexes.UQ_TASK_OUTPUTS_RECEIPT);
     }
 
     @Override

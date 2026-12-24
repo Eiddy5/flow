@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.data.annotation.Transient;
 
 import java.io.Serializable;
-import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 
 import org.flow.gen.flow.Tables;
@@ -28,81 +27,93 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     public static final long serialVersionUID = 1L;
 
     public String key;
-    public JSONB value;
-    public Boolean deleted;
+    public String tenantId;
     public String id;
     public String flowId;
-    public String stateCurrent;
-    public OffsetDateTime startDate;
-    public OffsetDateTime endDate;
-    public Object fulltext;
-    public String tenantId;
-    public String triggerExecutionId;
+    public Integer flowRevision;
     public String kind;
-    public String triggerId;
-    public String parentId;
-    public Integer loopRunIndex;
-    public String loopRunTaskId;
-    public Long stateDuration;
+    public String stateCurrent;
+    public String parentExecutionId;
+    public String originalExecutionId;
+    public String parentTaskRunId;
+    public Long queuedSeq;
+    public Boolean awaitingCaller;
+    public JSONB pendingActions;
+    public JSONB recentEventIds;
+    public JSONB value;
+    public JSONB outputs;
+    public Long startDate;
+    public Long endDate;
+    public Long updatedAt;
+    public Boolean deleted;
 
     public ExecutionsObject() {}
 
     public ExecutionsObject(ExecutionsObject value) {
         this.key = value.key;
-        this.value = value.value;
-        this.deleted = value.deleted;
+        this.tenantId = value.tenantId;
         this.id = value.id;
         this.flowId = value.flowId;
+        this.flowRevision = value.flowRevision;
+        this.kind = value.kind;
         this.stateCurrent = value.stateCurrent;
+        this.parentExecutionId = value.parentExecutionId;
+        this.originalExecutionId = value.originalExecutionId;
+        this.parentTaskRunId = value.parentTaskRunId;
+        this.queuedSeq = value.queuedSeq;
+        this.awaitingCaller = value.awaitingCaller;
+        this.pendingActions = value.pendingActions;
+        this.recentEventIds = value.recentEventIds;
+        this.value = value.value;
+        this.outputs = value.outputs;
         this.startDate = value.startDate;
         this.endDate = value.endDate;
-        this.fulltext = value.fulltext;
-        this.tenantId = value.tenantId;
-        this.triggerExecutionId = value.triggerExecutionId;
-        this.kind = value.kind;
-        this.triggerId = value.triggerId;
-        this.parentId = value.parentId;
-        this.loopRunIndex = value.loopRunIndex;
-        this.loopRunTaskId = value.loopRunTaskId;
-        this.stateDuration = value.stateDuration;
+        this.updatedAt = value.updatedAt;
+        this.deleted = value.deleted;
     }
 
     public ExecutionsObject(
         String key,
-        JSONB value,
-        Boolean deleted,
+        String tenantId,
         String id,
         String flowId,
-        String stateCurrent,
-        OffsetDateTime startDate,
-        OffsetDateTime endDate,
-        Object fulltext,
-        String tenantId,
-        String triggerExecutionId,
+        Integer flowRevision,
         String kind,
-        String triggerId,
-        String parentId,
-        Integer loopRunIndex,
-        String loopRunTaskId,
-        Long stateDuration
+        String stateCurrent,
+        String parentExecutionId,
+        String originalExecutionId,
+        String parentTaskRunId,
+        Long queuedSeq,
+        Boolean awaitingCaller,
+        JSONB pendingActions,
+        JSONB recentEventIds,
+        JSONB value,
+        JSONB outputs,
+        Long startDate,
+        Long endDate,
+        Long updatedAt,
+        Boolean deleted
     ) {
         this.key = key;
-        this.value = value;
-        this.deleted = deleted;
+        this.tenantId = tenantId;
         this.id = id;
         this.flowId = flowId;
+        this.flowRevision = flowRevision;
+        this.kind = kind;
         this.stateCurrent = stateCurrent;
+        this.parentExecutionId = parentExecutionId;
+        this.originalExecutionId = originalExecutionId;
+        this.parentTaskRunId = parentTaskRunId;
+        this.queuedSeq = queuedSeq;
+        this.awaitingCaller = awaitingCaller;
+        this.pendingActions = pendingActions;
+        this.recentEventIds = recentEventIds;
+        this.value = value;
+        this.outputs = outputs;
         this.startDate = startDate;
         this.endDate = endDate;
-        this.fulltext = fulltext;
-        this.tenantId = tenantId;
-        this.triggerExecutionId = triggerExecutionId;
-        this.kind = kind;
-        this.triggerId = triggerId;
-        this.parentId = parentId;
-        this.loopRunIndex = loopRunIndex;
-        this.loopRunTaskId = loopRunTaskId;
-        this.stateDuration = stateDuration;
+        this.updatedAt = updatedAt;
+        this.deleted = deleted;
     }
 
     /**
@@ -120,31 +131,17 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>executions.value</code>.
+     * Getter for <code>executions.tenant_id</code>.
      */
-    public JSONB getValue() {
-        return this.value;
+    public String getTenantId() {
+        return this.tenantId;
     }
 
     /**
-     * Setter for <code>executions.value</code>.
+     * Setter for <code>executions.tenant_id</code>.
      */
-    public void setValue(JSONB value) {
-        this.value = value;
-    }
-
-    /**
-     * Getter for <code>executions.deleted</code>.
-     */
-    public Boolean getDeleted() {
-        return this.deleted;
-    }
-
-    /**
-     * Setter for <code>executions.deleted</code>.
-     */
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 
     /**
@@ -176,99 +173,17 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>executions.state_current</code>.
+     * Getter for <code>executions.flow_revision</code>.
      */
-    public String getStateCurrent() {
-        return this.stateCurrent;
+    public Integer getFlowRevision() {
+        return this.flowRevision;
     }
 
     /**
-     * Setter for <code>executions.state_current</code>.
+     * Setter for <code>executions.flow_revision</code>.
      */
-    public void setStateCurrent(String stateCurrent) {
-        this.stateCurrent = stateCurrent;
-    }
-
-    /**
-     * Getter for <code>executions.start_date</code>.
-     */
-    public OffsetDateTime getStartDate() {
-        return this.startDate;
-    }
-
-    /**
-     * Setter for <code>executions.start_date</code>.
-     */
-    public void setStartDate(OffsetDateTime startDate) {
-        this.startDate = startDate;
-    }
-
-    /**
-     * Getter for <code>executions.end_date</code>.
-     */
-    public OffsetDateTime getEndDate() {
-        return this.endDate;
-    }
-
-    /**
-     * Setter for <code>executions.end_date</code>.
-     */
-    public void setEndDate(OffsetDateTime endDate) {
-        this.endDate = endDate;
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public Object getFulltext() {
-        return this.fulltext;
-    }
-
-    /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
-     */
-    @Deprecated
-    public void setFulltext(Object fulltext) {
-        this.fulltext = fulltext;
-    }
-
-    /**
-     * Getter for <code>executions.tenant_id</code>.
-     */
-    public String getTenantId() {
-        return this.tenantId;
-    }
-
-    /**
-     * Setter for <code>executions.tenant_id</code>.
-     */
-    public void setTenantId(String tenantId) {
-        this.tenantId = tenantId;
-    }
-
-    /**
-     * Getter for <code>executions.trigger_execution_id</code>.
-     */
-    public String getTriggerExecutionId() {
-        return this.triggerExecutionId;
-    }
-
-    /**
-     * Setter for <code>executions.trigger_execution_id</code>.
-     */
-    public void setTriggerExecutionId(String triggerExecutionId) {
-        this.triggerExecutionId = triggerExecutionId;
+    public void setFlowRevision(Integer flowRevision) {
+        this.flowRevision = flowRevision;
     }
 
     /**
@@ -286,73 +201,199 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     }
 
     /**
-     * Getter for <code>executions.trigger_id</code>.
+     * Getter for <code>executions.state_current</code>.
      */
-    public String getTriggerId() {
-        return this.triggerId;
+    public String getStateCurrent() {
+        return this.stateCurrent;
     }
 
     /**
-     * Setter for <code>executions.trigger_id</code>.
+     * Setter for <code>executions.state_current</code>.
      */
-    public void setTriggerId(String triggerId) {
-        this.triggerId = triggerId;
+    public void setStateCurrent(String stateCurrent) {
+        this.stateCurrent = stateCurrent;
     }
 
     /**
-     * Getter for <code>executions.parent_id</code>.
+     * Getter for <code>executions.parent_execution_id</code>.
      */
-    public String getParentId() {
-        return this.parentId;
+    public String getParentExecutionId() {
+        return this.parentExecutionId;
     }
 
     /**
-     * Setter for <code>executions.parent_id</code>.
+     * Setter for <code>executions.parent_execution_id</code>.
      */
-    public void setParentId(String parentId) {
-        this.parentId = parentId;
+    public void setParentExecutionId(String parentExecutionId) {
+        this.parentExecutionId = parentExecutionId;
     }
 
     /**
-     * Getter for <code>executions.loop_run_index</code>.
+     * Getter for <code>executions.original_execution_id</code>.
      */
-    public Integer getLoopRunIndex() {
-        return this.loopRunIndex;
+    public String getOriginalExecutionId() {
+        return this.originalExecutionId;
     }
 
     /**
-     * Setter for <code>executions.loop_run_index</code>.
+     * Setter for <code>executions.original_execution_id</code>.
      */
-    public void setLoopRunIndex(Integer loopRunIndex) {
-        this.loopRunIndex = loopRunIndex;
+    public void setOriginalExecutionId(String originalExecutionId) {
+        this.originalExecutionId = originalExecutionId;
     }
 
     /**
-     * Getter for <code>executions.loop_run_task_id</code>.
+     * Getter for <code>executions.parent_task_run_id</code>.
      */
-    public String getLoopRunTaskId() {
-        return this.loopRunTaskId;
+    public String getParentTaskRunId() {
+        return this.parentTaskRunId;
     }
 
     /**
-     * Setter for <code>executions.loop_run_task_id</code>.
+     * Setter for <code>executions.parent_task_run_id</code>.
      */
-    public void setLoopRunTaskId(String loopRunTaskId) {
-        this.loopRunTaskId = loopRunTaskId;
+    public void setParentTaskRunId(String parentTaskRunId) {
+        this.parentTaskRunId = parentTaskRunId;
     }
 
     /**
-     * Getter for <code>executions.state_duration</code>.
+     * Getter for <code>executions.queued_seq</code>.
      */
-    public Long getStateDuration() {
-        return this.stateDuration;
+    public Long getQueuedSeq() {
+        return this.queuedSeq;
     }
 
     /**
-     * Setter for <code>executions.state_duration</code>.
+     * Setter for <code>executions.queued_seq</code>.
      */
-    public void setStateDuration(Long stateDuration) {
-        this.stateDuration = stateDuration;
+    public void setQueuedSeq(Long queuedSeq) {
+        this.queuedSeq = queuedSeq;
+    }
+
+    /**
+     * Getter for <code>executions.awaiting_caller</code>.
+     */
+    public Boolean getAwaitingCaller() {
+        return this.awaitingCaller;
+    }
+
+    /**
+     * Setter for <code>executions.awaiting_caller</code>.
+     */
+    public void setAwaitingCaller(Boolean awaitingCaller) {
+        this.awaitingCaller = awaitingCaller;
+    }
+
+    /**
+     * Getter for <code>executions.pending_actions</code>.
+     */
+    public JSONB getPendingActions() {
+        return this.pendingActions;
+    }
+
+    /**
+     * Setter for <code>executions.pending_actions</code>.
+     */
+    public void setPendingActions(JSONB pendingActions) {
+        this.pendingActions = pendingActions;
+    }
+
+    /**
+     * Getter for <code>executions.recent_event_ids</code>.
+     */
+    public JSONB getRecentEventIds() {
+        return this.recentEventIds;
+    }
+
+    /**
+     * Setter for <code>executions.recent_event_ids</code>.
+     */
+    public void setRecentEventIds(JSONB recentEventIds) {
+        this.recentEventIds = recentEventIds;
+    }
+
+    /**
+     * Getter for <code>executions.value</code>.
+     */
+    public JSONB getValue() {
+        return this.value;
+    }
+
+    /**
+     * Setter for <code>executions.value</code>.
+     */
+    public void setValue(JSONB value) {
+        this.value = value;
+    }
+
+    /**
+     * Getter for <code>executions.outputs</code>.
+     */
+    public JSONB getOutputs() {
+        return this.outputs;
+    }
+
+    /**
+     * Setter for <code>executions.outputs</code>.
+     */
+    public void setOutputs(JSONB outputs) {
+        this.outputs = outputs;
+    }
+
+    /**
+     * Getter for <code>executions.start_date</code>.
+     */
+    public Long getStartDate() {
+        return this.startDate;
+    }
+
+    /**
+     * Setter for <code>executions.start_date</code>.
+     */
+    public void setStartDate(Long startDate) {
+        this.startDate = startDate;
+    }
+
+    /**
+     * Getter for <code>executions.end_date</code>.
+     */
+    public Long getEndDate() {
+        return this.endDate;
+    }
+
+    /**
+     * Setter for <code>executions.end_date</code>.
+     */
+    public void setEndDate(Long endDate) {
+        this.endDate = endDate;
+    }
+
+    /**
+     * Getter for <code>executions.updated_at</code>.
+     */
+    public Long getUpdatedAt() {
+        return this.updatedAt;
+    }
+
+    /**
+     * Setter for <code>executions.updated_at</code>.
+     */
+    public void setUpdatedAt(Long updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Getter for <code>executions.deleted</code>.
+     */
+    public Boolean getDeleted() {
+        return this.deleted;
+    }
+
+    /**
+     * Setter for <code>executions.deleted</code>.
+     */
+    public void setDeleted(Boolean deleted) {
+        this.deleted = deleted;
     }
 
     @Override
@@ -370,17 +411,11 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         }
         else if (!this.key.equals(other.key))
             return false;
-        if (this.value == null) {
-            if (other.value != null)
+        if (this.tenantId == null) {
+            if (other.tenantId != null)
                 return false;
         }
-        else if (!this.value.equals(other.value))
-            return false;
-        if (this.deleted == null) {
-            if (other.deleted != null)
-                return false;
-        }
-        else if (!this.deleted.equals(other.deleted))
+        else if (!this.tenantId.equals(other.tenantId))
             return false;
         if (this.id == null) {
             if (other.id != null)
@@ -394,11 +429,77 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         }
         else if (!this.flowId.equals(other.flowId))
             return false;
+        if (this.flowRevision == null) {
+            if (other.flowRevision != null)
+                return false;
+        }
+        else if (!this.flowRevision.equals(other.flowRevision))
+            return false;
+        if (this.kind == null) {
+            if (other.kind != null)
+                return false;
+        }
+        else if (!this.kind.equals(other.kind))
+            return false;
         if (this.stateCurrent == null) {
             if (other.stateCurrent != null)
                 return false;
         }
         else if (!this.stateCurrent.equals(other.stateCurrent))
+            return false;
+        if (this.parentExecutionId == null) {
+            if (other.parentExecutionId != null)
+                return false;
+        }
+        else if (!this.parentExecutionId.equals(other.parentExecutionId))
+            return false;
+        if (this.originalExecutionId == null) {
+            if (other.originalExecutionId != null)
+                return false;
+        }
+        else if (!this.originalExecutionId.equals(other.originalExecutionId))
+            return false;
+        if (this.parentTaskRunId == null) {
+            if (other.parentTaskRunId != null)
+                return false;
+        }
+        else if (!this.parentTaskRunId.equals(other.parentTaskRunId))
+            return false;
+        if (this.queuedSeq == null) {
+            if (other.queuedSeq != null)
+                return false;
+        }
+        else if (!this.queuedSeq.equals(other.queuedSeq))
+            return false;
+        if (this.awaitingCaller == null) {
+            if (other.awaitingCaller != null)
+                return false;
+        }
+        else if (!this.awaitingCaller.equals(other.awaitingCaller))
+            return false;
+        if (this.pendingActions == null) {
+            if (other.pendingActions != null)
+                return false;
+        }
+        else if (!this.pendingActions.equals(other.pendingActions))
+            return false;
+        if (this.recentEventIds == null) {
+            if (other.recentEventIds != null)
+                return false;
+        }
+        else if (!this.recentEventIds.equals(other.recentEventIds))
+            return false;
+        if (this.value == null) {
+            if (other.value != null)
+                return false;
+        }
+        else if (!this.value.equals(other.value))
+            return false;
+        if (this.outputs == null) {
+            if (other.outputs != null)
+                return false;
+        }
+        else if (!this.outputs.equals(other.outputs))
             return false;
         if (this.startDate == null) {
             if (other.startDate != null)
@@ -412,59 +513,17 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         }
         else if (!this.endDate.equals(other.endDate))
             return false;
-        if (this.fulltext == null) {
-            if (other.fulltext != null)
+        if (this.updatedAt == null) {
+            if (other.updatedAt != null)
                 return false;
         }
-        else if (!this.fulltext.equals(other.fulltext))
+        else if (!this.updatedAt.equals(other.updatedAt))
             return false;
-        if (this.tenantId == null) {
-            if (other.tenantId != null)
+        if (this.deleted == null) {
+            if (other.deleted != null)
                 return false;
         }
-        else if (!this.tenantId.equals(other.tenantId))
-            return false;
-        if (this.triggerExecutionId == null) {
-            if (other.triggerExecutionId != null)
-                return false;
-        }
-        else if (!this.triggerExecutionId.equals(other.triggerExecutionId))
-            return false;
-        if (this.kind == null) {
-            if (other.kind != null)
-                return false;
-        }
-        else if (!this.kind.equals(other.kind))
-            return false;
-        if (this.triggerId == null) {
-            if (other.triggerId != null)
-                return false;
-        }
-        else if (!this.triggerId.equals(other.triggerId))
-            return false;
-        if (this.parentId == null) {
-            if (other.parentId != null)
-                return false;
-        }
-        else if (!this.parentId.equals(other.parentId))
-            return false;
-        if (this.loopRunIndex == null) {
-            if (other.loopRunIndex != null)
-                return false;
-        }
-        else if (!this.loopRunIndex.equals(other.loopRunIndex))
-            return false;
-        if (this.loopRunTaskId == null) {
-            if (other.loopRunTaskId != null)
-                return false;
-        }
-        else if (!this.loopRunTaskId.equals(other.loopRunTaskId))
-            return false;
-        if (this.stateDuration == null) {
-            if (other.stateDuration != null)
-                return false;
-        }
-        else if (!this.stateDuration.equals(other.stateDuration))
+        else if (!this.deleted.equals(other.deleted))
             return false;
         return true;
     }
@@ -474,22 +533,25 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
         final int prime = 31;
         int result = 1;
         result = prime * result + ((this.key == null) ? 0 : this.key.hashCode());
-        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
-        result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
+        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
         result = prime * result + ((this.id == null) ? 0 : this.id.hashCode());
         result = prime * result + ((this.flowId == null) ? 0 : this.flowId.hashCode());
+        result = prime * result + ((this.flowRevision == null) ? 0 : this.flowRevision.hashCode());
+        result = prime * result + ((this.kind == null) ? 0 : this.kind.hashCode());
         result = prime * result + ((this.stateCurrent == null) ? 0 : this.stateCurrent.hashCode());
+        result = prime * result + ((this.parentExecutionId == null) ? 0 : this.parentExecutionId.hashCode());
+        result = prime * result + ((this.originalExecutionId == null) ? 0 : this.originalExecutionId.hashCode());
+        result = prime * result + ((this.parentTaskRunId == null) ? 0 : this.parentTaskRunId.hashCode());
+        result = prime * result + ((this.queuedSeq == null) ? 0 : this.queuedSeq.hashCode());
+        result = prime * result + ((this.awaitingCaller == null) ? 0 : this.awaitingCaller.hashCode());
+        result = prime * result + ((this.pendingActions == null) ? 0 : this.pendingActions.hashCode());
+        result = prime * result + ((this.recentEventIds == null) ? 0 : this.recentEventIds.hashCode());
+        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
+        result = prime * result + ((this.outputs == null) ? 0 : this.outputs.hashCode());
         result = prime * result + ((this.startDate == null) ? 0 : this.startDate.hashCode());
         result = prime * result + ((this.endDate == null) ? 0 : this.endDate.hashCode());
-        result = prime * result + ((this.fulltext == null) ? 0 : this.fulltext.hashCode());
-        result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
-        result = prime * result + ((this.triggerExecutionId == null) ? 0 : this.triggerExecutionId.hashCode());
-        result = prime * result + ((this.kind == null) ? 0 : this.kind.hashCode());
-        result = prime * result + ((this.triggerId == null) ? 0 : this.triggerId.hashCode());
-        result = prime * result + ((this.parentId == null) ? 0 : this.parentId.hashCode());
-        result = prime * result + ((this.loopRunIndex == null) ? 0 : this.loopRunIndex.hashCode());
-        result = prime * result + ((this.loopRunTaskId == null) ? 0 : this.loopRunTaskId.hashCode());
-        result = prime * result + ((this.stateDuration == null) ? 0 : this.stateDuration.hashCode());
+        result = prime * result + ((this.updatedAt == null) ? 0 : this.updatedAt.hashCode());
+        result = prime * result + ((this.deleted == null) ? 0 : this.deleted.hashCode());
         return result;
     }
 
@@ -516,22 +578,25 @@ public class ExecutionsObject extends JooqPojo implements Serializable {
     public LinkedHashMap<String, Object> toMap() {
         LinkedHashMap<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("key", key);
-        map.put("value", value);
-        map.put("deleted", deleted);
+        map.put("tenant_id", tenantId);
         map.put("id", id);
         map.put("flow_id", flowId);
+        map.put("flow_revision", flowRevision);
+        map.put("kind", kind);
         map.put("state_current", stateCurrent);
+        map.put("parent_execution_id", parentExecutionId);
+        map.put("original_execution_id", originalExecutionId);
+        map.put("parent_task_run_id", parentTaskRunId);
+        map.put("queued_seq", queuedSeq);
+        map.put("awaiting_caller", awaitingCaller);
+        map.put("pending_actions", pendingActions);
+        map.put("recent_event_ids", recentEventIds);
+        map.put("value", value);
+        map.put("outputs", outputs);
         map.put("start_date", startDate);
         map.put("end_date", endDate);
-        map.put("fulltext", fulltext);
-        map.put("tenant_id", tenantId);
-        map.put("trigger_execution_id", triggerExecutionId);
-        map.put("kind", kind);
-        map.put("trigger_id", triggerId);
-        map.put("parent_id", parentId);
-        map.put("loop_run_index", loopRunIndex);
-        map.put("loop_run_task_id", loopRunTaskId);
-        map.put("state_duration", stateDuration);
+        map.put("updated_at", updatedAt);
+        map.put("deleted", deleted);
         return map;
     }
 

@@ -9,12 +9,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.data.annotation.Transient;
 
 import java.io.Serializable;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 
 import org.flow.gen.flow.Tables;
 import org.flow.gen.flow.records.TaskOutputsRecord;
 import org.flow.gen.flow.tables.TaskOutputsTable;
+import org.jooq.JSONB;
 import org.x9.jooq.common.JooqPojo;
 
 
@@ -27,37 +27,53 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
     public static final long serialVersionUID = 1L;
 
     public String key;
-    public String taskRunId;
     public String tenantId;
     public String executionId;
-    public byte[] value;
-    public String uri;
+    public String taskId;
+    public String taskRunId;
+    public Integer attempt;
+    public String outcomeState;
+    public JSONB value;
+    public String errorMessage;
+    public Long createdAt;
 
     public TaskOutputsObject() {}
 
     public TaskOutputsObject(TaskOutputsObject value) {
         this.key = value.key;
-        this.taskRunId = value.taskRunId;
         this.tenantId = value.tenantId;
         this.executionId = value.executionId;
+        this.taskId = value.taskId;
+        this.taskRunId = value.taskRunId;
+        this.attempt = value.attempt;
+        this.outcomeState = value.outcomeState;
         this.value = value.value;
-        this.uri = value.uri;
+        this.errorMessage = value.errorMessage;
+        this.createdAt = value.createdAt;
     }
 
     public TaskOutputsObject(
         String key,
-        String taskRunId,
         String tenantId,
         String executionId,
-        byte[] value,
-        String uri
+        String taskId,
+        String taskRunId,
+        Integer attempt,
+        String outcomeState,
+        JSONB value,
+        String errorMessage,
+        Long createdAt
     ) {
         this.key = key;
-        this.taskRunId = taskRunId;
         this.tenantId = tenantId;
         this.executionId = executionId;
+        this.taskId = taskId;
+        this.taskRunId = taskRunId;
+        this.attempt = attempt;
+        this.outcomeState = outcomeState;
         this.value = value;
-        this.uri = uri;
+        this.errorMessage = errorMessage;
+        this.createdAt = createdAt;
     }
 
     /**
@@ -72,20 +88,6 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
      */
     public void setKey(String key) {
         this.key = key;
-    }
-
-    /**
-     * Getter for <code>task_outputs.task_run_id</code>.
-     */
-    public String getTaskRunId() {
-        return this.taskRunId;
-    }
-
-    /**
-     * Setter for <code>task_outputs.task_run_id</code>.
-     */
-    public void setTaskRunId(String taskRunId) {
-        this.taskRunId = taskRunId;
     }
 
     /**
@@ -117,31 +119,101 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
     }
 
     /**
+     * Getter for <code>task_outputs.task_id</code>.
+     */
+    public String getTaskId() {
+        return this.taskId;
+    }
+
+    /**
+     * Setter for <code>task_outputs.task_id</code>.
+     */
+    public void setTaskId(String taskId) {
+        this.taskId = taskId;
+    }
+
+    /**
+     * Getter for <code>task_outputs.task_run_id</code>.
+     */
+    public String getTaskRunId() {
+        return this.taskRunId;
+    }
+
+    /**
+     * Setter for <code>task_outputs.task_run_id</code>.
+     */
+    public void setTaskRunId(String taskRunId) {
+        this.taskRunId = taskRunId;
+    }
+
+    /**
+     * Getter for <code>task_outputs.attempt</code>.
+     */
+    public Integer getAttempt() {
+        return this.attempt;
+    }
+
+    /**
+     * Setter for <code>task_outputs.attempt</code>.
+     */
+    public void setAttempt(Integer attempt) {
+        this.attempt = attempt;
+    }
+
+    /**
+     * Getter for <code>task_outputs.outcome_state</code>.
+     */
+    public String getOutcomeState() {
+        return this.outcomeState;
+    }
+
+    /**
+     * Setter for <code>task_outputs.outcome_state</code>.
+     */
+    public void setOutcomeState(String outcomeState) {
+        this.outcomeState = outcomeState;
+    }
+
+    /**
      * Getter for <code>task_outputs.value</code>.
      */
-    public byte[] getValue() {
+    public JSONB getValue() {
         return this.value;
     }
 
     /**
      * Setter for <code>task_outputs.value</code>.
      */
-    public void setValue(byte[] value) {
+    public void setValue(JSONB value) {
         this.value = value;
     }
 
     /**
-     * Getter for <code>task_outputs.uri</code>.
+     * Getter for <code>task_outputs.error_message</code>.
      */
-    public String getUri() {
-        return this.uri;
+    public String getErrorMessage() {
+        return this.errorMessage;
     }
 
     /**
-     * Setter for <code>task_outputs.uri</code>.
+     * Setter for <code>task_outputs.error_message</code>.
      */
-    public void setUri(String uri) {
-        this.uri = uri;
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    /**
+     * Getter for <code>task_outputs.created_at</code>.
+     */
+    public Long getCreatedAt() {
+        return this.createdAt;
+    }
+
+    /**
+     * Setter for <code>task_outputs.created_at</code>.
+     */
+    public void setCreatedAt(Long createdAt) {
+        this.createdAt = createdAt;
     }
 
     @Override
@@ -159,12 +231,6 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
         }
         else if (!this.key.equals(other.key))
             return false;
-        if (this.taskRunId == null) {
-            if (other.taskRunId != null)
-                return false;
-        }
-        else if (!this.taskRunId.equals(other.taskRunId))
-            return false;
         if (this.tenantId == null) {
             if (other.tenantId != null)
                 return false;
@@ -177,17 +243,47 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
         }
         else if (!this.executionId.equals(other.executionId))
             return false;
+        if (this.taskId == null) {
+            if (other.taskId != null)
+                return false;
+        }
+        else if (!this.taskId.equals(other.taskId))
+            return false;
+        if (this.taskRunId == null) {
+            if (other.taskRunId != null)
+                return false;
+        }
+        else if (!this.taskRunId.equals(other.taskRunId))
+            return false;
+        if (this.attempt == null) {
+            if (other.attempt != null)
+                return false;
+        }
+        else if (!this.attempt.equals(other.attempt))
+            return false;
+        if (this.outcomeState == null) {
+            if (other.outcomeState != null)
+                return false;
+        }
+        else if (!this.outcomeState.equals(other.outcomeState))
+            return false;
         if (this.value == null) {
             if (other.value != null)
                 return false;
         }
-        else if (!Arrays.equals(this.value, other.value))
+        else if (!this.value.equals(other.value))
             return false;
-        if (this.uri == null) {
-            if (other.uri != null)
+        if (this.errorMessage == null) {
+            if (other.errorMessage != null)
                 return false;
         }
-        else if (!this.uri.equals(other.uri))
+        else if (!this.errorMessage.equals(other.errorMessage))
+            return false;
+        if (this.createdAt == null) {
+            if (other.createdAt != null)
+                return false;
+        }
+        else if (!this.createdAt.equals(other.createdAt))
             return false;
         return true;
     }
@@ -197,11 +293,15 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
         final int prime = 31;
         int result = 1;
         result = prime * result + ((this.key == null) ? 0 : this.key.hashCode());
-        result = prime * result + ((this.taskRunId == null) ? 0 : this.taskRunId.hashCode());
         result = prime * result + ((this.tenantId == null) ? 0 : this.tenantId.hashCode());
         result = prime * result + ((this.executionId == null) ? 0 : this.executionId.hashCode());
-        result = prime * result + ((this.value == null) ? 0 : Arrays.hashCode(this.value));
-        result = prime * result + ((this.uri == null) ? 0 : this.uri.hashCode());
+        result = prime * result + ((this.taskId == null) ? 0 : this.taskId.hashCode());
+        result = prime * result + ((this.taskRunId == null) ? 0 : this.taskRunId.hashCode());
+        result = prime * result + ((this.attempt == null) ? 0 : this.attempt.hashCode());
+        result = prime * result + ((this.outcomeState == null) ? 0 : this.outcomeState.hashCode());
+        result = prime * result + ((this.value == null) ? 0 : this.value.hashCode());
+        result = prime * result + ((this.errorMessage == null) ? 0 : this.errorMessage.hashCode());
+        result = prime * result + ((this.createdAt == null) ? 0 : this.createdAt.hashCode());
         return result;
     }
 
@@ -228,11 +328,15 @@ public class TaskOutputsObject extends JooqPojo implements Serializable {
     public LinkedHashMap<String, Object> toMap() {
         LinkedHashMap<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("key", key);
-        map.put("task_run_id", taskRunId);
         map.put("tenant_id", tenantId);
         map.put("execution_id", executionId);
+        map.put("task_id", taskId);
+        map.put("task_run_id", taskRunId);
+        map.put("attempt", attempt);
+        map.put("outcome_state", outcomeState);
         map.put("value", value);
-        map.put("uri", uri);
+        map.put("error_message", errorMessage);
+        map.put("created_at", createdAt);
         return map;
     }
 

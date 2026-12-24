@@ -28,7 +28,6 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -61,19 +60,14 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
     public final TableField<FlowsRecord, String> KEY = createField(DSL.name("key"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
-     * The column <code>flows.value</code>.
+     * The column <code>flows.tenant_id</code>.
      */
-    public final TableField<FlowsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
-
-    /**
-     * The column <code>flows.deleted</code>.
-     */
-    public final TableField<FlowsRecord, Boolean> DELETED = createField(DSL.name("deleted"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<FlowsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
 
     /**
      * The column <code>flows.id</code>.
      */
-    public final TableField<FlowsRecord, String> ID = createField(DSL.name("id"), SQLDataType.VARCHAR(100).nullable(false), this, "");
+    public final TableField<FlowsRecord, String> ID = createField(DSL.name("id"), SQLDataType.VARCHAR(150).nullable(false), this, "");
 
     /**
      * The column <code>flows.revision</code>.
@@ -81,15 +75,9 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
     public final TableField<FlowsRecord, Integer> REVISION = createField(DSL.name("revision"), SQLDataType.INTEGER.nullable(false), this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>flows.value</code>.
      */
-    @Deprecated
-    public final TableField<FlowsRecord, Object> FULLTEXT = createField(DSL.name("fulltext"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tsvector\""), this, "");
+    public final TableField<FlowsRecord, JSONB> VALUE = createField(DSL.name("value"), SQLDataType.JSONB.nullable(false), this, "");
 
     /**
      * The column <code>flows.source_code</code>.
@@ -97,24 +85,24 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
     public final TableField<FlowsRecord, String> SOURCE_CODE = createField(DSL.name("source_code"), SQLDataType.CLOB.nullable(false), this, "");
 
     /**
-     * The column <code>flows.tenant_id</code>.
-     */
-    public final TableField<FlowsRecord, String> TENANT_ID = createField(DSL.name("tenant_id"), SQLDataType.VARCHAR(250).nullable(false), this, "");
-
-    /**
-     * The column <code>flows.updated</code>.
-     */
-    public final TableField<FlowsRecord, String> UPDATED = createField(DSL.name("updated"), SQLDataType.VARCHAR(250), this, "");
-
-    /**
      * The column <code>flows.draft</code>.
      */
-    public final TableField<FlowsRecord, Boolean> DRAFT = createField(DSL.name("draft"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<FlowsRecord, Boolean> DRAFT = createField(DSL.name("draft"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
     /**
      * The column <code>flows.disabled</code>.
      */
-    public final TableField<FlowsRecord, Boolean> DISABLED = createField(DSL.name("disabled"), SQLDataType.BOOLEAN.nullable(false), this, "");
+    public final TableField<FlowsRecord, Boolean> DISABLED = createField(DSL.name("disabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>flows.deleted</code>.
+     */
+    public final TableField<FlowsRecord, Boolean> DELETED = createField(DSL.name("deleted"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>flows.updated_at</code>.
+     */
+    public final TableField<FlowsRecord, Long> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.BIGINT.nullable(false), this, "");
 
     private FlowsTable(Name alias, Table<FlowsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -147,7 +135,7 @@ public class FlowsTable extends TableImpl<FlowsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.FLOWS_DRAFT, Indexes.FLOWS_FULLTEXT, Indexes.FLOWS_TENANT__ID__REVISION);
+        return Arrays.asList(Indexes.IDX_FLOWS_LATEST_PUBLISHED, Indexes.UQ_FLOWS_TENANT_ID_REVISION);
     }
 
     @Override

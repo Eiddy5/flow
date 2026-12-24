@@ -9,9 +9,7 @@ import org.flow.core.models.flows.State;
 import org.flow.core.models.property.Property;
 import org.flow.core.models.tasks.RunnableTask;
 import org.flow.core.models.tasks.Task;
-import org.flow.core.runners.DefaultRunContext;
 import org.flow.core.runners.RunContext;
-import org.flow.core.services.ExecutionService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -97,27 +95,9 @@ public class PurgeExecutions extends Task implements RunnableTask<PurgeExecution
 
     @Override
     public PurgeExecutions.Output run(RunContext runContext) throws Exception {
-        ExecutionService executionService = ((DefaultRunContext) runContext).services().additionalService(ExecutionService.class);
-
-        var flowInfo = runContext.flowInfo();
-
-        ExecutionService.PurgeResult purgeResult = executionService.purge(
-            runContext.render(this.purgeExecution).as(Boolean.class).orElseThrow(),
-            runContext.render(this.purgeStorage).as(Boolean.class).orElseThrow(),
-            flowInfo.tenantId(),
-            runContext.render(flowId).as(String.class).orElse(null),
-            runContext.render(startDate).as(String.class).map(ZonedDateTime::parse).orElse(null),
-            ZonedDateTime.parse(runContext.render(endDate).as(String.class).orElseThrow()),
-            this.states == null ? null : runContext.render(this.states).asList(State.Type.class),
-            runContext.render(this.batchSize).as(Integer.class).orElseThrow()
+        throw new UnsupportedOperationException(
+            "PurgeExecutions is retired in v3; historical execution retention is managed by database archival policy"
         );
-
-        return Output.builder()
-            .executionsCount(purgeResult.getExecutionsCount())
-            .taskOutputsCount(purgeResult.getTaskOutputsCount())
-            .executionOutputsCount(purgeResult.getExecutionOutputsCount())
-            .storagesCount(purgeResult.getStoragesCount())
-            .build();
     }
 
     @SuperBuilder(toBuilder = true)
