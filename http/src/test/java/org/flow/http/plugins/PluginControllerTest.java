@@ -34,7 +34,6 @@ import org.paas.session.DefaultSession;
 import org.paas.session.DefaultSessionFactory;
 import org.paas.session.SessionFactory;
 import org.paas.session.User;
-import org.paas.websocket.index.WebsocketGrid;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -250,12 +249,6 @@ class PluginControllerTest {
         @Replaces(ServerServiceImpl.class)
         ServerServiceImpl<?, ?> diagnosticService() {
             return mock(ServerServiceImpl.class);
-        }
-
-        @Singleton
-        @Replaces(WebsocketGrid.class)
-        WebsocketGrid websocketGrid() {
-            return mock(WebsocketGrid.class);
         }
     }
 
