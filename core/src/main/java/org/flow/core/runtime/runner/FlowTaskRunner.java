@@ -96,7 +96,7 @@ public class FlowTaskRunner implements AutoCloseable {
     /** {@code TASK_RESULT} 的 {@code triggerMeta} 中标记是否超时的键名。 */
     public static final String RESULT_META_TIMED_OUT = "timedOut";
     /** 失败回执在 {@code task_outputs.value} 中持久化错误元数据的受控内置键名（绝不暴露给业务输出）。 */
-    public static final String RECEIPT_FAILURE_META_KEY = "__flow_failure_meta";
+    public static final String RECEIPT_FAILURE_META_KEY = TaskOutputReceipt.INTERNAL_FAILURE_META_KEY;
 
     /** 超时失败错误码。 */
     public static final String ERROR_CODE_TIMEOUT = "TASK_TIMEOUT";
@@ -793,7 +793,7 @@ public class FlowTaskRunner implements AutoCloseable {
      */
     private TaskExecutionOutcome replayExistingReceipt(FlowTaskDispatchEvent event, TaskOutputReceipt receipt) {
         long now = clock.nowMillis();
-        Map<String, Object> businessOutputs = stripInternalReceiptMeta(receipt.values());
+        Map<String, Object> businessOutputs = receipt.businessValues();
         ReceiptFailureMeta failureMeta = extractFailureMeta(receipt.values());
         FlowAdvanceEvent replayEvent;
         if (failureMeta != null) {
@@ -875,31 +875,6 @@ public class FlowTaskRunner implements AutoCloseable {
         String errorCode = codeObj instanceof String code && !code.isBlank() ? code : null;
         boolean timedOut = Boolean.TRUE.equals(metaMap.get(RESULT_META_TIMED_OUT));
         return new ReceiptFailureMeta(errorCode, retryable, timedOut);
-    }
-
-    /**
-     * 从回执值映射中剥离内置失败元数据键，确保业务可见的 {@code outputs} 映射干净无污染。
-     *
-     * @param receiptValues 原始回执值映射；允许为 {@code null}
-     * @return 不含 {@value #RECEIPT_FAILURE_META_KEY} 的不可变业务输出映射
-     */
-    private static Map<String, Object> stripInternalReceiptMeta(@Nullable Map<String, Object> receiptValues) {
-        if (receiptValues == null || receiptValues.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        if (!receiptValues.containsKey(RECEIPT_FAILURE_META_KEY)) {
-            return receiptValues;
-        }
-        if (receiptValues.size() == 1) {
-            return Collections.emptyMap();
-        }
-        Map<String, Object> cleaned = new LinkedHashMap<>(receiptValues.size());
-        for (Map.Entry<String, Object> entry : receiptValues.entrySet()) {
-            if (!RECEIPT_FAILURE_META_KEY.equals(entry.getKey())) {
-                cleaned.put(entry.getKey(), entry.getValue());
-            }
-        }
-        return Collections.unmodifiableMap(cleaned);
     }
 
     /**
@@ -1309,7 +1284,7 @@ public class FlowTaskRunner implements AutoCloseable {
         }
         if (upstreamOutputs != null && !upstreamOutputs.isEmpty()) {
             for (Map.Entry<String, TaskOutputReceipt> entry : upstreamOutputs.entrySet()) {
-                outputsVar.put(entry.getKey(), stripInternalReceiptMeta(entry.getValue().values()));
+                outputsVar.put(entry.getKey(), entry.getValue().businessValues());
             }
         }
         variables.put("outputs", Collections.unmodifiableMap(outputsVar));

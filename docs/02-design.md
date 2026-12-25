@@ -162,6 +162,7 @@ classDiagram
         +Map values
         +String errorMessage
         +long createdAt
+        +Map businessValues()
     }
 
     class TriggerRecord {
@@ -186,6 +187,7 @@ classDiagram
         +String taskRunId()
         +int attempt()
         +String idempotencyKey(String action)
+        +String taskRunIdempotencyKey(String action)
         +T render(Property~T~ prop)
         +Optional~Object~ hostSession()
     }

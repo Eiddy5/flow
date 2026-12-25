@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import org.flow.core.exceptions.IllegalVariableEvaluationException;
 import org.flow.core.models.executions.Execution;
@@ -34,6 +36,13 @@ import org.flow.core.runtime.model.ExecutionEnvelope;
 import org.flow.core.runtime.model.ExecutionKind;
 import org.flow.core.runtime.model.FlowClock;
 import org.flow.core.runtime.model.LoopRunMeta;
+import org.flow.core.runtime.model.TaskOutputReceipt;
+import org.flow.core.runtime.persistence.ExecutionCasRepository;
+import org.flow.core.runtime.persistence.FlowDefinitionRepository;
+import org.flow.core.runtime.persistence.OutboundDispatchCoordinator;
+import org.flow.core.runtime.persistence.TaskOutputRepository;
+import org.flow.core.runtime.persistence.TriggerRepository;
+import org.flow.jdbc.JooqDSLContextWrapper;
 import org.flow.plugin.core.debug.Return;
 import org.flow.plugin.core.execution.Exit;
 import org.flow.plugin.core.execution.Fail;
@@ -54,6 +63,7 @@ import org.flow.plugin.core.flow.Switch;
 import org.flow.plugin.core.output.OutputValues;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.paas.common.util.StringUtil;
 
 import jakarta.validation.ConstraintViolationException;
@@ -63,6 +73,11 @@ import lombok.experimental.SuperBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link FlowAdvanceEngine} 纯内存无锁状态机全场景单元测试，
@@ -1587,6 +1602,92 @@ public class FlowAdvanceEngineTest {
             assertThat(act.kind()).isEqualTo(OutboundAction.Kind.SPAWN_CHILD);
             assertThat(act.childExecutionId()).isEqualTo(origChildId);
         });
+    }
+
+    /**
+     * 验证 {@link FlowAdvanceProcessor} 加载 {@code task_outputs} 供状态机表达式求值时，
+     * 统一经由 {@link TaskOutputReceipt#businessValues()} 剥离内部保留键 {@code __flow_failure_meta}，
+     * 杜绝失败回执的内部元数据泄漏至后续条件判断或流程级 {@code outputs}。
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void advanceProcessorStripsInternalFailureMetaFromLoadedTaskOutputs() {
+        FlowAdvanceEngine mockEngine = mock(FlowAdvanceEngine.class);
+        ExecutionStartCoordinator mockStartCoordinator = mock(ExecutionStartCoordinator.class);
+        FlowDefinitionRepository mockFlowRepo = mock(FlowDefinitionRepository.class);
+        ExecutionCasRepository mockCasRepo = mock(ExecutionCasRepository.class);
+        TaskOutputRepository mockOutputRepo = mock(TaskOutputRepository.class);
+        TriggerRepository mockTriggerRepo = mock(TriggerRepository.class);
+        OutboundDispatchCoordinator mockOutboundCoordinator = mock(OutboundDispatchCoordinator.class);
+        JooqDSLContextWrapper mockDsl = mock(JooqDSLContextWrapper.class);
+
+        FlowAdvanceProcessor processor = new FlowAdvanceProcessor(
+            mockEngine,
+            mockStartCoordinator,
+            mockFlowRepo,
+            mockCasRepo,
+            mockOutputRepo,
+            mockTriggerRepo,
+            mockOutboundCoordinator,
+            EngineExpressionEvaluator.standalone(),
+            mockDsl,
+            clock
+        );
+
+        FlowWithSource flow = FlowWithSource.builder()
+            .tenantId(TENANT)
+            .id("strip-meta-flow")
+            .revision(1)
+            .source("id: strip-meta-flow\noutputs:\n  - id: out\n    value: \"{{ outputs.failed_only }} {{ outputs.failed_mixed.partial }}\"")
+            .tasks(List.of())
+            .build();
+        ExecutionEnvelope env = newEnvelope(flow, Map.of());
+        String execId = env.execution().getId();
+        FlowAdvanceEvent event = FlowAdvanceEvent.start(StringUtil.newId(), TENANT, execId, clock.nowMillis());
+
+        TaskOutputReceipt failedOnly = TaskOutputReceipt.from(
+            TENANT,
+            execId,
+            "failed_only",
+            "tr-failed-only",
+            1,
+            State.Type.FAILED,
+            Map.of(TaskOutputReceipt.INTERNAL_FAILURE_META_KEY, Map.of("retryable", false, "errorCode", "E1")),
+            "boom",
+            clock.nowMillis()
+        );
+        TaskOutputReceipt failedMixed = TaskOutputReceipt.from(
+            TENANT,
+            execId,
+            "failed_mixed",
+            "tr-failed-mixed",
+            1,
+            State.Type.FAILED,
+            Map.of(
+                "partial", "kept",
+                TaskOutputReceipt.INTERNAL_FAILURE_META_KEY, Map.of("retryable", true, "errorCode", "E2")
+            ),
+            "partial boom",
+            clock.nowMillis()
+        );
+
+        when(mockCasRepo.loadEnvelope(TENANT, execId)).thenReturn(Optional.of(env));
+        when(mockFlowRepo.findByRevision(TENANT, "strip-meta-flow", 1, true)).thenReturn(Optional.of(flow));
+        when(mockOutputRepo.findLatestByTaskIds(TENANT, execId, Set.of("failed_only", "failed_mixed")))
+            .thenReturn(Map.of("failed_only", failedOnly, "failed_mixed", failedMixed));
+        when(mockEngine.advance(eq(env), eq(flow), eq(event), any())).thenReturn(AdvanceResult.unchanged(env));
+
+        processor.process(event);
+
+        ArgumentCaptor<Map<String, Map<String, Object>>> outputsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(mockEngine).advance(eq(env), eq(flow), eq(event), outputsCaptor.capture());
+
+        Map<String, Map<String, Object>> loadedOutputs = outputsCaptor.getValue();
+        assertThat(loadedOutputs).doesNotContainKey("failed_only");
+        assertThat(loadedOutputs).containsKey("failed_mixed");
+        assertThat(loadedOutputs.get("failed_mixed"))
+            .containsExactlyEntriesOf(Map.of("partial", "kept"))
+            .doesNotContainKey(TaskOutputReceipt.INTERNAL_FAILURE_META_KEY);
     }
 
     /**

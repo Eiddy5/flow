@@ -193,6 +193,12 @@ class FlowTaskRunnerTest {
             assertThat(nodeContext.attempt()).isEqualTo(1);
             assertThatThrownBy(() -> nodeContext.idempotencyKey("   "))
                 .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> nodeContext.taskRunIdempotencyKey("   "))
+                .isInstanceOf(IllegalArgumentException.class);
+            assertThat(nodeContext.taskRunIdempotencyKey("charge"))
+                .isEqualTo(TENANT_ID + ":" + executionId + ":" + taskRunId + ":charge");
+            assertThat(proxyContext.taskRunIdempotencyKey("charge"))
+                .isEqualTo(TENANT_ID + ":" + executionId + ":" + taskRunId + ":charge");
 
             capturedIdempotencyKey.set(nodeContext.idempotencyKey("charge"));
             capturedRendered.set(nodeContext.render(sharedTemplateProp, String.class));
@@ -1154,6 +1160,51 @@ class FlowTaskRunnerTest {
         } finally {
             callerPool.shutdownNow();
         }
+    }
+
+    /**
+     * 验证同一 {@code taskRunId} 跨 {@code attempt=1} 与 {@code attempt=2} 重试时，
+     * {@link FlowNodeContext#taskRunIdempotencyKey(String)} 保持完全一致，而
+     * {@link FlowNodeContext#idempotencyKey(String)} 随尝试序号变化。
+     */
+    @Test
+    void taskRunIdempotencyKeyRemainsStableAcrossAttemptsWhileAttemptKeyDiffers() {
+        String executionId = StringUtil.newId();
+        String taskRunId = StringUtil.newId();
+        registerExecution(executionId, State.Type.RUNNING, List.of());
+
+        List<String> capturedTaskRunKeys = new ArrayList<>();
+        List<String> capturedAttemptKeys = new ArrayList<>();
+        ContextualFlowNodeContext proxyContext = new ContextualFlowNodeContext();
+
+        InlineRunnableTask task = InlineRunnableTask.of("retryable_charge", runContext -> {
+            FlowNodeContext nodeContext = FlowNodeContextHolder.requireCurrent();
+            String taskRunKey = nodeContext.taskRunIdempotencyKey("charge");
+            String attemptKey = nodeContext.idempotencyKey("charge");
+            assertThat(proxyContext.taskRunIdempotencyKey("charge")).isEqualTo(taskRunKey);
+            assertThat(proxyContext.idempotencyKey("charge")).isEqualTo(attemptKey);
+            capturedTaskRunKeys.add(taskRunKey);
+            capturedAttemptKeys.add(attemptKey);
+            return MapOutput.of(Map.of("attempt", nodeContext.attempt()));
+        });
+
+        TaskExecutionOutcome firstOutcome = runner.execute(
+            buildDispatchEvent(executionId, "retryable_charge", taskRunId, 1, 3_000L, task)
+        );
+        TaskExecutionOutcome secondOutcome = runner.execute(
+            buildDispatchEvent(executionId, "retryable_charge", taskRunId, 2, 3_000L, task)
+        );
+
+        assertThat(firstOutcome.outcomeState()).isEqualTo(State.Type.SUCCESS);
+        assertThat(secondOutcome.outcomeState()).isEqualTo(State.Type.SUCCESS);
+        assertThat(capturedTaskRunKeys).hasSize(2);
+        assertThat(capturedTaskRunKeys.get(0)).isEqualTo(capturedTaskRunKeys.get(1));
+        assertThat(capturedTaskRunKeys.get(0))
+            .isEqualTo(TENANT_ID + ":" + executionId + ":" + taskRunId + ":charge");
+        assertThat(capturedAttemptKeys).containsExactly(
+            TENANT_ID + ":" + executionId + ":" + taskRunId + ":1:charge",
+            TENANT_ID + ":" + executionId + ":" + taskRunId + ":2:charge"
+        );
     }
 
     /**

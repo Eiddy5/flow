@@ -1008,8 +1008,9 @@ public class FlowAdvanceProcessor {
         }
         Map<String, Map<String, Object>> result = new LinkedHashMap<>(latestByTaskId.size());
         for (Map.Entry<String, TaskOutputReceipt> entry : latestByTaskId.entrySet()) {
-            if (!entry.getValue().values().isEmpty()) {
-                result.put(entry.getKey(), new LinkedHashMap<>(entry.getValue().values()));
+            Map<String, Object> businessOutputs = entry.getValue().businessValues();
+            if (!businessOutputs.isEmpty()) {
+                result.put(entry.getKey(), new LinkedHashMap<>(businessOutputs));
             }
         }
         return result;

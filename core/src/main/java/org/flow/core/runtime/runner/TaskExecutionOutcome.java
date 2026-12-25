@@ -262,19 +262,6 @@ public record TaskExecutionOutcome(
     }
 
     /**
-     * 基于已有持久化回执构造 C8 幂等重放结果（不含扩展失败元数据时使用）。
-     *
-     * @param receipt 已落盘的尝试级回执；不能为 {@code null}
-     * @param replayedAt 重放补发时的 UTC 毫秒时间戳
-     * @return {@code replayedFromReceipt} 为 {@code true} 的 {@link TaskExecutionOutcome} 实例
-     * @throws NullPointerException 当 {@code receipt} 为 {@code null} 时抛出
-     */
-    public static TaskExecutionOutcome replayed(TaskOutputReceipt receipt, long replayedAt) {
-        Objects.requireNonNull(receipt, "receipt must not be null");
-        return replayed(receipt, receipt.values(), null, false, false, replayedAt);
-    }
-
-    /**
      * 基于已有持久化回执与还原后的业务产出、错误元数据构造 C8 幂等重放结果。
      *
      * @param receipt 已落盘的尝试级回执；不能为 {@code null}

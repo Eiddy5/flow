@@ -588,7 +588,7 @@ public class ExecutionService {
             Map<String, Object> outputs = Collections.emptyMap();
             String errorMessage = null;
             if (receipt != null) {
-                outputs = receipt.values();
+                outputs = receipt.businessValues();
                 errorMessage = receipt.errorMessage();
             } else if (inlineOutputs.containsKey(run.getTaskId())) {
                 outputs = inlineOutputs.get(run.getTaskId());

@@ -551,8 +551,22 @@ class ExecutionServiceTest {
                 )
             ))
             .build();
+        TaskRun tr3 = TaskRun.builder()
+            .tenantId("tenant-a")
+            .id("tr-3")
+            .executionId("exec-q1")
+            .flowId("approval_flow")
+            .taskId("step3")
+            .state(new State(
+                State.Type.FAILED,
+                List.of(
+                    new State.History(State.Type.CREATED, Instant.ofEpochMilli(FIXED_NOW - 200L)),
+                    new State.History(State.Type.FAILED, Instant.ofEpochMilli(FIXED_NOW - 50L))
+                )
+            ))
+            .build();
         when(executionCasRepository.loadEnvelope("tenant-a", "exec-q1"))
-            .thenReturn(Optional.of(envelopeOf("exec-q1", State.Type.FAILED, List.of(tr1, tr2), "700")));
+            .thenReturn(Optional.of(envelopeOf("exec-q1", State.Type.FAILED, List.of(tr1, tr2, tr3), "700")));
 
         TaskOutputReceipt receipt1 = TaskOutputReceipt.from(
             "tenant-a", "exec-q1", "step1", "tr-1", 1, State.Type.SUCCESS, Map.of("v", "a"), null, FIXED_NOW - 700L
@@ -561,14 +575,36 @@ class ExecutionServiceTest {
             "tenant-a", "exec-q1", "step2", "tr-2", 1, State.Type.FAILED, Map.of(), "err-1", FIXED_NOW - 300L
         );
         TaskOutputReceipt receipt2Attempt2 = TaskOutputReceipt.from(
-            "tenant-a", "exec-q1", "step2", "tr-2", 2, State.Type.FAILED, Map.of(), "err-2", FIXED_NOW - 100L
+            "tenant-a",
+            "exec-q1",
+            "step2",
+            "tr-2",
+            2,
+            State.Type.FAILED,
+            Map.of(TaskOutputReceipt.INTERNAL_FAILURE_META_KEY, Map.of("retryable", false, "errorCode", "BIZ_ERR")),
+            "err-2",
+            FIXED_NOW - 100L
+        );
+        TaskOutputReceipt receipt3Mixed = TaskOutputReceipt.from(
+            "tenant-a",
+            "exec-q1",
+            "step3",
+            "tr-3",
+            1,
+            State.Type.FAILED,
+            Map.of(
+                "partial", "kept",
+                TaskOutputReceipt.INTERNAL_FAILURE_META_KEY, Map.of("retryable", true, "errorCode", "TEMP_ERR")
+            ),
+            "err-3",
+            FIXED_NOW - 50L
         );
         when(taskOutputRepository.findByExecutionId("tenant-a", "exec-q1"))
-            .thenReturn(List.of(receipt1, receipt2Attempt1, receipt2Attempt2));
+            .thenReturn(List.of(receipt1, receipt2Attempt1, receipt2Attempt2, receipt3Mixed));
 
         List<NodeTrace> traces = executionService.findNodeTraces(session, "exec-q1");
 
-        assertThat(traces).hasSize(2);
+        assertThat(traces).hasSize(3);
         assertThat(traces.get(0).taskId()).isEqualTo("step1");
         assertThat(traces.get(0).attempt()).isEqualTo(1);
         assertThat(traces.get(0).durationMillis()).isEqualTo(300L);
@@ -577,7 +613,16 @@ class ExecutionServiceTest {
         assertThat(traces.get(1).taskId()).isEqualTo("step2");
         assertThat(traces.get(1).attempt()).isEqualTo(2);
         assertThat(traces.get(1).errorMessage()).isEqualTo("err-2");
+        assertThat(traces.get(1).outputs()).isEmpty();
         assertThat(traces.get(1).durationMillis()).isEqualTo(500L);
+
+        assertThat(traces.get(2).taskId()).isEqualTo("step3");
+        assertThat(traces.get(2).attempt()).isEqualTo(1);
+        assertThat(traces.get(2).errorMessage()).isEqualTo("err-3");
+        assertThat(traces.get(2).outputs())
+            .containsExactlyEntriesOf(Map.of("partial", "kept"))
+            .doesNotContainKey(TaskOutputReceipt.INTERNAL_FAILURE_META_KEY);
+        assertThat(traces.get(2).durationMillis()).isEqualTo(150L);
 
         // 严格确认仅执行 1 次批量 SQL，消灭 N+1
         verify(taskOutputRepository, times(1)).findByExecutionId("tenant-a", "exec-q1");

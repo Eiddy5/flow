@@ -31,6 +31,9 @@ public record TaskOutputReceipt(
     String errorMessage,
     long createdAt
 ) {
+    /** 失败或终止回执在 {@code task_outputs.value} 中持久化错误元数据的受控内置保留键（绝不暴露给业务输出）。 */
+    public static final String INTERNAL_FAILURE_META_KEY = "__flow_failure_meta";
+
     /**
      * 紧凑构造方法，校验必填字段与尝试序号并对输出映射做防御性不可变复制。
      *
@@ -111,6 +114,31 @@ public record TaskOutputReceipt(
      */
     public String primaryKey() {
         return buildKey(tenantId, taskRunId, attempt);
+    }
+
+    /**
+     * 返回剥离内部保留键 {@value #INTERNAL_FAILURE_META_KEY} 后的不可变业务输出映射，
+     * 供状态机表达式求值、任务上游输出加载、C8 幂等重放与节点轨迹查询统一消费。
+     *
+     * @return 不含内部失败元数据键的不可变业务输出映射；无业务字段时返回空映射
+     */
+    public Map<String, Object> businessValues() {
+        if (values.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        if (!values.containsKey(INTERNAL_FAILURE_META_KEY)) {
+            return values;
+        }
+        if (values.size() == 1) {
+            return Collections.emptyMap();
+        }
+        Map<String, Object> cleaned = new LinkedHashMap<>(values.size());
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            if (!INTERNAL_FAILURE_META_KEY.equals(entry.getKey())) {
+                cleaned.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return Collections.unmodifiableMap(cleaned);
     }
 
     /**
