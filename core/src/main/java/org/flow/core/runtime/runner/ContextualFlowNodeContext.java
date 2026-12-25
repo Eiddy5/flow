@@ -76,15 +76,27 @@ public class ContextualFlowNodeContext implements FlowNodeContext {
     }
 
     /**
-     * 委托当前线程上下文生成业务动作幂等键。
+     * 委托当前线程上下文生成业务动作尝试级幂等键。
      *
      * @param action 业务动作标识；不能为 {@code null} 或空白
-     * @return 稳定幂等键字符串
+     * @return 尝试级幂等键字符串
      * @throws IllegalStateException 当当前线程未绑定 {@link FlowNodeContext} 时抛出
      */
     @Override
     public String idempotencyKey(String action) {
         return FlowNodeContextHolder.requireCurrent().idempotencyKey(action);
+    }
+
+    /**
+     * 委托当前线程上下文生成跨重试稳定的步骤级幂等键。
+     *
+     * @param action 业务动作标识；不能为 {@code null} 或空白
+     * @return 步骤级稳定幂等键字符串
+     * @throws IllegalStateException 当当前线程未绑定 {@link FlowNodeContext} 时抛出
+     */
+    @Override
+    public String taskRunIdempotencyKey(String action) {
+        return FlowNodeContextHolder.requireCurrent().taskRunIdempotencyKey(action);
     }
 
     /**

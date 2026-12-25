@@ -45,12 +45,21 @@ public interface FlowNodeContext {
     int attempt();
 
     /**
-     * 生成与当前执行、步骤运行记录及业务动作绑定的稳定幂等键，用于下游外部写操作防重。
+     * 生成与当前执行、步骤运行记录及尝试序号绑定的尝试级幂等键（包含 {@code attempt}），用于单次尝试去重。
      *
      * @param action 业务动作标识；不能为 {@code null} 或空白
-     * @return 稳定的幂等键字符串
+     * @return 尝试级幂等键字符串
      */
     String idempotencyKey(String action);
+
+    /**
+     * 生成与当前执行及步骤运行记录绑定的步骤级幂等键（不含 {@code attempt}），
+     * 在同一次步骤的重试之间保持稳定，用于下游外部写操作跨重试防重。
+     *
+     * @param action 业务动作标识；不能为 {@code null} 或空白
+     * @return 步骤级稳定幂等键字符串
+     */
+    String taskRunIdempotencyKey(String action);
 
     /**
      * 在当前上下文变量作用域内渲染 {@link Property}，自动跳过属性实例内缓存以避免并发或循环串值。

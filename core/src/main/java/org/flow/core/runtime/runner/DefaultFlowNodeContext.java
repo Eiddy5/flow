@@ -157,16 +157,29 @@ public class DefaultFlowNodeContext implements FlowNodeContext {
     }
 
     /**
-     * 拼装格式为 {@code tenantId:executionId:taskRunId:attempt:action} 的稳定幂等键。
+     * 拼装格式为 {@code tenantId:executionId:taskRunId:attempt:action} 的尝试级幂等键。
      *
      * @param action 业务动作标识；不能为 {@code null} 或空白
-     * @return 稳定幂等键字符串
+     * @return 尝试级幂等键字符串
      * @throws IllegalArgumentException 当 {@code action} 为 {@code null} 或空白时抛出
      */
     @Override
     public String idempotencyKey(String action) {
         requireText(action, "action");
         return tenantId + ":" + executionId + ":" + taskRunId + ":" + attempt + ":" + action;
+    }
+
+    /**
+     * 拼装格式为 {@code tenantId:executionId:taskRunId:action} 的步骤级稳定幂等键（跨重试保持一致）。
+     *
+     * @param action 业务动作标识；不能为 {@code null} 或空白
+     * @return 步骤级稳定幂等键字符串
+     * @throws IllegalArgumentException 当 {@code action} 为 {@code null} 或空白时抛出
+     */
+    @Override
+    public String taskRunIdempotencyKey(String action) {
+        requireText(action, "action");
+        return tenantId + ":" + executionId + ":" + taskRunId + ":" + action;
     }
 
     /**
