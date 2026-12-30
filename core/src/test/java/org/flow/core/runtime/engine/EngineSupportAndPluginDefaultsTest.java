@@ -28,13 +28,25 @@ import org.flow.core.models.flows.input.URIInput;
 import org.flow.core.models.flows.input.ValueOption;
 import org.flow.core.models.flows.input.YamlInput;
 import org.flow.core.models.property.Property;
+import org.flow.core.models.tasks.RunnableTask;
+import org.flow.core.models.tasks.Task;
+import org.flow.core.models.tasks.VoidOutput;
+import org.flow.core.runners.RunContext;
 import org.flow.core.runtime.engine.support.EngineExpressionEvaluator;
 import org.flow.core.runtime.engine.support.EngineInputResolver;
+import org.flow.core.serializers.YamlParser;
+import org.flow.plugin.api.annotations.Plugin;
+import org.flow.plugin.core.debug.Return;
 import org.flow.plugin.core.flow.OnChildFailureInterface;
 import org.flow.plugin.core.flow.Parallel;
 import org.junit.jupiter.api.Test;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
+import lombok.experimental.SuperBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -151,5 +163,117 @@ public class EngineSupportAndPluginDefaultsTest {
             OnChildFailureInterface.OnChildFailure.class
         );
         assertThat(defaultPolicy).contains(OnChildFailureInterface.OnChildFailure.CONTINUE);
+    }
+
+    /**
+     * 验证流程未声明 {@code inputs} 或仅声明部分业务字段时，调用方传入的未声明上下文入参原样保留透传，
+     * 且已声明输入的默认值表达式可直接引用未声明入参。
+     */
+    @Test
+    void shouldPreserveUndeclaredRawInputsWhenInputsEmptyOrPartiallyDeclared() {
+        EngineInputResolver resolver = EngineInputResolver.standalone();
+        Map<String, Object> systemAndBizRaw = Map.of(
+            "approvalId", "apv-001",
+            "initiatorId", "user-initiator",
+            "templateVersion", 3L,
+            "title", "差旅报销",
+            "amount", "1280.5",
+            "form", Map.of("declaredField", "100", "extraContext", "keep-me")
+        );
+
+        Map<String, Object> passthroughWhenEmpty = resolver.resolveAndValidateInputs(
+            List.of(),
+            systemAndBizRaw,
+            Map.of()
+        );
+        assertThat(passthroughWhenEmpty)
+            .containsEntry("approvalId", "apv-001")
+            .containsEntry("initiatorId", "user-initiator")
+            .containsEntry("templateVersion", 3L)
+            .containsEntry("title", "差旅报销");
+
+        List<org.flow.core.models.flows.Input<?>> partialDeclared = List.of(
+            FloatInput.builder().id("amount").type(Type.FLOAT).required(true).build(),
+            IntInput.builder().id("form.declaredField").type(Type.INT).required(true).build(),
+            StringInput.builder()
+                .id("summary")
+                .type(Type.STRING)
+                .defaults(Property.ofExpression("{{ inputs.title }}:{{ inputs.initiatorId }}"))
+                .build()
+        );
+
+        Map<String, Object> mixedResolved = resolver.resolveAndValidateInputs(
+            partialDeclared,
+            systemAndBizRaw,
+            Map.of()
+        );
+        assertThat(mixedResolved.get("amount")).isEqualTo(1280.5f);
+        assertThat(mixedResolved.get("summary")).isEqualTo("差旅报销:user-initiator");
+        assertThat(mixedResolved.get("approvalId")).isEqualTo("apv-001");
+        assertThat(mixedResolved.get("initiatorId")).isEqualTo("user-initiator");
+        assertThat(mixedResolved.get("templateVersion")).isEqualTo(3L);
+        assertThat(mixedResolved.get("form")).isInstanceOf(Map.class);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nestedForm = (Map<String, Object>) mixedResolved.get("form");
+        assertThat(nestedForm)
+            .containsEntry("declaredField", 100)
+            .containsEntry("extraContext", "keep-me");
+    }
+
+    /**
+     * 验证标注 {@code allow-failure-default} 标签的插件节点在未显式配置 {@code allowFailure} 时默认允许失败，
+     * 显式配置 {@code allowFailure: false} 时严格按阻断语义生效，且普通节点默认仍为 {@code false}。
+     */
+    @Test
+    void shouldHonorAllowFailureDefaultPluginTagUnlessExplicitlyDisabled() {
+        DefaultAllowFailureTask builderDefault = DefaultAllowFailureTask.builder()
+            .id("notify_1")
+            .type(DefaultAllowFailureTask.class.getName())
+            .build();
+        assertThat(builderDefault.isAllowFailure()).isTrue();
+        assertThat(builderDefault.toBuilder().build().isAllowFailure()).isTrue();
+
+        DefaultAllowFailureTask builderExplicitFalse = DefaultAllowFailureTask.builder()
+            .id("notify_2")
+            .type(DefaultAllowFailureTask.class.getName())
+            .allowFailure(false)
+            .build();
+        assertThat(builderExplicitFalse.isAllowFailure()).isFalse();
+        assertThat(builderExplicitFalse.toBuilder().build().isAllowFailure()).isFalse();
+
+        DefaultAllowFailureTask yamlOmitted = YamlParser.parse(
+            """
+            id: notify_yaml_default
+            type: "%s"
+            """.formatted(DefaultAllowFailureTask.class.getName()),
+            DefaultAllowFailureTask.class
+        );
+        assertThat(yamlOmitted.isAllowFailure()).isTrue();
+
+        DefaultAllowFailureTask yamlExplicitFalse = YamlParser.parse(
+            """
+            id: notify_yaml_false
+            type: "%s"
+            allowFailure: false
+            """.formatted(DefaultAllowFailureTask.class.getName()),
+            DefaultAllowFailureTask.class
+        );
+        assertThat(yamlExplicitFalse.isAllowFailure()).isFalse();
+
+        Return ordinaryTask = Return.builder().id("ret_1").type(Return.class.getName()).build();
+        assertThat(ordinaryTask.isAllowFailure()).isFalse();
+    }
+
+    @Plugin(tags = {"action", Task.TAG_ALLOW_FAILURE_DEFAULT})
+    @SuperBuilder(toBuilder = true)
+    @Getter
+    @NoArgsConstructor
+    @ToString
+    @EqualsAndHashCode(callSuper = true)
+    public static class DefaultAllowFailureTask extends Task implements RunnableTask<VoidOutput> {
+        @Override
+        public VoidOutput run(RunContext runContext) {
+            return null;
+        }
     }
 }

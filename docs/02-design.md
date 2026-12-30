@@ -52,7 +52,7 @@
 | 操作入口 | 入口层纯内存校验（零 DB 访问） | 应用 / 领域 / 仓储层查库与状态校验 |
 | --- | --- | --- |
 | `FlowService.create` / `update` / `delete` | 会话非空及 `companyId`/`actorId` 非空（`DEF-10`/`SEC-03`）；YAML 解析、`flowId` 格式、`tasks` 非空、步骤重名、DAG 环路与孤立依赖校验（`DEF-03`）；`update` 比对 `targetFlowId == parsed.id`（`DEF-05`）；强制剥离伪造租户（`DEF-09`） | 同企业唯一性冲突检测（`DEF-02`）；`update` 基于 `expectedRevision` 乐观锁比对（`DEF-04`）；宿主 `FlowNodeValidator` SPI 业务预检 |
-| `ExecutionService.create` | 会话校验（`SEC-03`）；自定义 `executionId` 非空格式校验 | 查目标正式/历史/草稿版本存在且未禁用未删除（`RUN-01`~`05`）；非法草稿拒绝（`RUN-03`）；`FlowInputOutput` 16 类非文件输入解析与必填/枚举校验（`RUN-06`~`07`）；`Check` 前检求值按优先级裁决（`RUN-08`~`11`）；同企业自定义编号查重（`RUN-16`）；并发限流占槽判定（`CON-01`~`07`） |
+| `ExecutionService.create` | 会话校验（`SEC-03`）；自定义 `executionId` 非空格式校验 | 查目标正式/历史/草稿版本存在且未禁用未删除（`RUN-01`~`05`）；非法草稿拒绝（`RUN-03`）；`FlowInputOutput` 16 类已声明非文件输入解析与必填/枚举校验，未声明的调用方传入入参原样保留透传（`RUN-06`~`07`）；`Check` 前检求值按优先级裁决（`RUN-08`~`11`）；同企业自定义编号查重（`RUN-16`）；并发限流占槽判定（`CON-01`~`07`） |
 | `ExecutionService.pause` / `resume` / `restart` / `replay` / `kill` | 会话校验（`SEC-03`）；入参非空校验 | 按 `(tenantId, executionId)` 加载快照（越权/不存在同步抛异常 `SEC-02`）；同步状态前置校验（`pause` 仅 `RUNNING`；`resume` 仅 `PAUSED` + 目标 `TaskRun` 为 `PAUSED` + `onResume` 输入校验；`restart` 仅 `FAILED` + 新版本结构兼容性校验；`INT-01`~`03`/`15`/`18`/`21`/`25`）；并发 CAS 写入过渡态 |
 | `FlowWebhookService.handle` | 路径/请求体/凭证格式非空校验 | 查同企业启用非草稿正式版本及对应 Webhook 触发配置 + 常量时间凭证比对（`TRG-07`）；复用 `ExecutionStartCoordinator` 完成输入解析、前检与并发限流（`TRG-05`/`06`/`08`） |
 

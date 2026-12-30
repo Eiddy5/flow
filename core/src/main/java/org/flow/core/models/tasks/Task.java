@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -43,6 +44,25 @@ abstract public class Task implements TaskInterface {
      * persisted as {@code task_id} in the log store.
      */
     public static final int ID_MAX_LENGTH = 256;
+
+    /** 插件声明默认允许失败语义的标准标签名（未显式指定 {@code allowFailure} 时默认生效）。 */
+    public static final String TAG_ALLOW_FAILURE_DEFAULT = "allow-failure-default";
+
+    private static final ClassValue<Boolean> ALLOW_FAILURE_DEFAULT_CACHE = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            Plugin plugin = type.getAnnotation(Plugin.class);
+            if (plugin == null || plugin.tags() == null) {
+                return Boolean.FALSE;
+            }
+            for (String tag : plugin.tags()) {
+                if (TAG_ALLOW_FAILURE_DEFAULT.equals(tag)) {
+                    return Boolean.TRUE;
+                }
+            }
+            return Boolean.FALSE;
+        }
+    };
 
     @Size(max = ID_MAX_LENGTH, message = "Task id must be at most " + ID_MAX_LENGTH + " characters")
     protected String id;
@@ -84,9 +104,9 @@ abstract public class Task implements TaskInterface {
     @PluginProperty(hidden = true, group = "logging")
     private Level logLevel;
 
-    @Builder.Default
     @PluginProperty(hidden = true, group = "reliability")
-    private boolean allowFailure = false;
+    @Getter(AccessLevel.NONE)
+    private Boolean allowFailure;
 
     @Builder.Default
     @PluginProperty(hidden = true, group = "logging")
@@ -165,6 +185,19 @@ abstract public class Task implements TaskInterface {
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * 判断当前步骤是否允许失败：显式配置（含显式 {@code false}）优先；未显式配置时，
+     * 若插件类声明了 {@link #TAG_ALLOW_FAILURE_DEFAULT} 标签则默认返回 {@code true}，否则返回 {@code false}。
+     *
+     * @return 允许失败返回 {@code true}
+     */
+    public boolean isAllowFailure() {
+        if (this.allowFailure != null) {
+            return this.allowFailure.booleanValue();
+        }
+        return ALLOW_FAILURE_DEFAULT_CACHE.get(this.getClass()).booleanValue();
     }
 
     @JsonIgnore

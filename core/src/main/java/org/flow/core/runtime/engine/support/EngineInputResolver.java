@@ -69,12 +69,13 @@ public class EngineInputResolver {
     /**
      * 解析并校验声明的输入列表（支持全部 16 类非文件输入：STRING、INT、FLOAT、BOOL、SELECT、MULTISELECT、
      * ARRAY、DATE、TIME、DATETIME、DURATION、URI、EMAIL、JSON、YAML、ION、FORM、SECRET），
-     * 完成默认值补齐、依赖条件判断、类型转换与输入约束校验，最终输出嵌套结构映射。
+     * 完成默认值补齐、依赖条件判断、类型转换与输入约束校验；调用方传入但未在 {@code declaredInputs}
+     * 中声明的入参原样保留透传，最终输出嵌套结构映射。
      *
-     * @param declaredInputs 流程或暂停节点声明的输入列表；为空时直接返回空映射
+     * @param declaredInputs 流程或暂停节点声明的输入列表；为空时原样保留 {@code rawInputs}
      * @param rawInputs 调用方传入的原始输入映射；允许为 {@code null}
      * @param baseContext 基础表达式上下文（用于渲染默认值与动态选项）；允许为 {@code null}
-     * @return 通过解析、默认值补齐与校验的嵌套输入映射
+     * @return 通过解析、默认值补齐、校验并合并未声明原始入参后的嵌套输入映射
      * @throws ConstraintViolationException 当缺失必填项、类型不匹配、越出枚举或违反输入校验规则时抛出
      */
     public Map<String, Object> resolveAndValidateInputs(
@@ -83,7 +84,7 @@ public class EngineInputResolver {
         Map<String, Object> baseContext
     ) {
         if (declaredInputs == null || declaredInputs.isEmpty()) {
-            return Collections.emptyMap();
+            return copyNonBlankRawInputs(rawInputs);
         }
         Map<String, Object> flatRaw = flattenInputData(rawInputs);
         List<Input<?>> leaves = Input.expandToLeaves(declaredInputs);
@@ -91,6 +92,10 @@ public class EngineInputResolver {
         for (Input<?> leaf : leaves) {
             byId.put(leaf.getId(), leaf);
         }
+
+        Map<String, Object> undeclaredBase = new LinkedHashMap<>();
+        mergeUndeclaredRawInputs(rawInputs, "", byId.keySet(), undeclaredBase);
+        Map<String, Object> effectiveBaseContext = enrichBaseContextWithUndeclaredInputs(baseContext, undeclaredBase);
 
         Map<String, Object> resolvedFlat = new LinkedHashMap<>();
         Map<String, Boolean> enabledById = new LinkedHashMap<>();
@@ -102,7 +107,7 @@ public class EngineInputResolver {
                 leaf,
                 byId,
                 flatRaw,
-                baseContext == null ? Collections.emptyMap() : baseContext,
+                effectiveBaseContext,
                 resolvedFlat,
                 enabledById,
                 resolving,
@@ -113,7 +118,9 @@ public class EngineInputResolver {
         if (!violations.isEmpty()) {
             throw new FlowConstraintViolationException(violations);
         }
-        return MapUtils.flattenToNestedMap(resolvedFlat);
+        Map<String, Object> resolved = new LinkedHashMap<>(MapUtils.flattenToNestedMap(resolvedFlat));
+        mergeUndeclaredRawInputs(rawInputs, "", byId.keySet(), resolved);
+        return resolved;
     }
 
     /**
@@ -452,6 +459,95 @@ public class EngineInputResolver {
     }
 
     /**
+     * 拷贝非空白键名的原始输入映射（供流程未声明任何 {@code inputs} 时原样透传调用方入参）。
+     *
+     * @param rawInputs 调用方传入的原始输入映射；允许为 {@code null}
+     * @return 保留插入顺序的输入映射
+     */
+    private static Map<String, Object> copyNonBlankRawInputs(Map<String, ?> rawInputs) {
+        if (rawInputs == null || rawInputs.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Object> copy = new LinkedHashMap<>();
+        for (Map.Entry<String, ?> entry : rawInputs.entrySet()) {
+            String key = entry.getKey();
+            if (key != null && !key.isBlank()) {
+                copy.put(key, entry.getValue());
+            }
+        }
+        return copy;
+    }
+
+    /**
+     * 将调用方传入但未在 {@code declaredLeafIds} 中声明的入参递归合并至目标映射，绝不覆盖已声明键的解析结果。
+     *
+     * @param rawSource 原始输入映射
+     * @param prefix 当前点分路径前缀
+     * @param declaredLeafIds 已声明的叶子输入标识集合
+     * @param target 目标合并映射
+     */
+    private static void mergeUndeclaredRawInputs(
+        Map<?, ?> rawSource,
+        String prefix,
+        Set<String> declaredLeafIds,
+        Map<String, Object> target
+    ) {
+        if (rawSource == null || rawSource.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<?, ?> entry : rawSource.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || key.isBlank()) {
+                continue;
+            }
+            String fullPath = prefix.isEmpty() ? key : prefix + "." + key;
+            if (declaredLeafIds.contains(fullPath)) {
+                continue;
+            }
+            Object rawVal = entry.getValue();
+            Object existingVal = target.get(key);
+            if (rawVal instanceof Map<?, ?> rawNested && existingVal instanceof Map<?, ?> existingNested) {
+                Map<String, Object> mergedChild = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> childEntry : existingNested.entrySet()) {
+                    if (childEntry.getKey() instanceof String childKey) {
+                        mergedChild.put(childKey, childEntry.getValue());
+                    }
+                }
+                mergeUndeclaredRawInputs(rawNested, fullPath, declaredLeafIds, mergedChild);
+                target.put(key, mergedChild);
+            } else if (!target.containsKey(key)) {
+                target.put(key, rawVal);
+            }
+        }
+    }
+
+    /**
+     * 将未声明的透传入参预先注入基础求值上下文，使已声明输入的 {@code defaults} 与 {@code dependsOn} 也可引用它们。
+     *
+     * @param baseContext 原始基础上下文
+     * @param undeclaredBase 未声明的透传入参映射
+     * @return 增强后的基础上下文
+     */
+    private static Map<String, Object> enrichBaseContextWithUndeclaredInputs(
+        Map<String, Object> baseContext,
+        Map<String, Object> undeclaredBase
+    ) {
+        Map<String, Object> ctx = baseContext == null ? new LinkedHashMap<>() : new LinkedHashMap<>(baseContext);
+        if (!undeclaredBase.isEmpty()) {
+            Map<String, Object> seedInputs = new LinkedHashMap<>();
+            if (ctx.get("inputs") instanceof Map<?, ?> existingInputs) {
+                for (Map.Entry<?, ?> entry : existingInputs.entrySet()) {
+                    if (entry.getKey() instanceof String key) {
+                        seedInputs.put(key, entry.getValue());
+                    }
+                }
+            }
+            seedInputs.putAll(undeclaredBase);
+            ctx.put("inputs", seedInputs);
+        }
+        return ctx;
+    }
+
+    /**
      * 构造输入依赖求值时的表达式上下文。
      *
      * @param baseContext 基础上下文
@@ -463,7 +559,16 @@ public class EngineInputResolver {
         Map<String, Object> resolvedFlat
     ) {
         Map<String, Object> ctx = new LinkedHashMap<>(baseContext);
-        ctx.put("inputs", MapUtils.flattenToNestedMap(resolvedFlat));
+        Map<String, Object> mergedInputs = new LinkedHashMap<>();
+        if (ctx.get("inputs") instanceof Map<?, ?> seedInputs) {
+            for (Map.Entry<?, ?> entry : seedInputs.entrySet()) {
+                if (entry.getKey() instanceof String key) {
+                    mergedInputs.put(key, entry.getValue());
+                }
+            }
+        }
+        mergedInputs.putAll(MapUtils.flattenToNestedMap(resolvedFlat));
+        ctx.put("inputs", mergedInputs);
         return ctx;
     }
 
