@@ -17,22 +17,22 @@ import org.flow.gen.flow.tables.TriggersTable;
 public class Tables {
 
     /**
-     * The table <code>executions</code>.
+     * 流程执行实例及运行结果记录
      */
     public static final ExecutionsTable EXECUTIONS = ExecutionsTable.EXECUTIONS;
 
     /**
-     * The table <code>flows</code>.
+     * 流程定义及历史版本记录
      */
     public static final FlowsTable FLOWS = FlowsTable.FLOWS;
 
     /**
-     * The table <code>task_outputs</code>.
+     * 流程步骤单次执行的产出与结果记录
      */
     public static final TaskOutputsTable TASK_OUTPUTS = TaskOutputsTable.TASK_OUTPUTS;
 
     /**
-     * The table <code>triggers</code>.
+     * 流程触发规则配置及多条件汇聚状态记录
      */
     public static final TriggersTable TRIGGERS = TriggersTable.TRIGGERS;
 }
